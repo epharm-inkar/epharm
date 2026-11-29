@@ -104,6 +104,14 @@ class PosmPharmacistIdentityService(
             )
         }
 
+        // A shared Standard-N account (USER_ID -1 and other negative ids: the profile's own admin login) is not a
+        // person: whoever sold under it is unknown, even when the profile named it after someone (INK-209, owner
+        // 29.11.2026). Only an explicit HQ mapping above may still give it a seller.
+        if (reportedId.isSharedStandardNAccount()) {
+            return PosmPharmacistIdentity("", reportedName ?: reportedId, PharmacistIdentitySource.STANDARDN_UNMAPPED,
+                reportedId, reportedName)
+        }
+
         fromDirectory(useDirectory, pharmacyId, reportedId, reportedName)?.let { return it }
 
         val nameMatch = reportedName?.let { name ->
@@ -143,6 +151,8 @@ class PosmPharmacistIdentityService(
         reportedId: String?,
         reportedName: String?,
     ): PosmPharmacistIdentity? {
+        // The shared account (-1) never resolves to the person the profile named it after.
+        if (reportedId.isSharedStandardNAccount()) return null
         val person = (if (useDirectory) directory?.find(pharmacyId, reportedId) else null) ?: return null
         // A person may sell in several pharmacies: the IIN, not the home pharmacy, identifies them.
         // A card still pending from the old registration is taken over by the directory person (INK-209).
@@ -168,6 +178,8 @@ class PosmPharmacistIdentityService(
     }
 
     private fun String?.clean(): String? = this?.trim()?.takeIf { it.isNotEmpty() }?.take(255)
+
+    private fun String?.isSharedStandardNAccount(): Boolean = this?.toLongOrNull()?.let { it < 0 } == true
 
     private fun String?.validIin(): String? = this?.trim()?.takeIf { IIN.matches(it) }
 

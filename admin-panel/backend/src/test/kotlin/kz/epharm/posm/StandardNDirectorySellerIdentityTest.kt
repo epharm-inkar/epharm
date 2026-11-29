@@ -88,6 +88,28 @@ class StandardNDirectorySellerIdentityTest {
         verify { directory wasNot Called }
     }
 
+    @Test fun `the shared Standard-N account -1 is nobody, even with a directory row and a matching name (INK-209)`() {
+        every { mappings.findByPharmacyIdAndExternalUserIdAndActiveTrue("ph", "-1") } returns null
+        every { bindings.resolve("ph", "device", any(), "-1", at, "41", "ws") } returns SourceStaffBindingService.Resolution(false)
+        every { directory.find("ph", "-1") } returns directoryPerson
+        every { people.findAllByPharmacyIdAndNameIgnoreCaseAndStatusRaw("ph", "Synthetic Registered", any()) } returns
+            listOf(person("ph_person", pharmacy = "ph"))
+        val result = service.resolve("ph", "-1", "Synthetic Registered", "device", namespace, at, "41", "ws", useDirectory = true)
+        assertEquals("", result.pharmacistId)
+        assertEquals(PharmacistIdentitySource.STANDARDN_UNMAPPED, result.source)
+        assertNull(result.sellerIin)
+        verify(exactly = 0) { directory.find(any(), "-1") }
+    }
+
+    @Test fun `an old binding of the shared account -1 does not reach the directory either`() {
+        every { mappings.findByPharmacyIdAndExternalUserIdAndActiveTrue("ph", "-1") } returns null
+        every { bindings.resolve("ph", "device", any(), "-1", at, "41", "ws") } returns SourceStaffBindingService.Resolution(true)
+        every { directory.find("ph", any()) } returns directoryPerson
+        val result = service.resolve("ph", "-1", null, "device", namespace, at, "41", "ws", useDirectory = true)
+        assertEquals("", result.pharmacistId)
+        assertEquals(PharmacistIdentitySource.STANDARDN_UNMAPPED, result.source)
+    }
+
     @Test fun `no directory row falls back to the old unmapped result`() {
         every { directory.find("ph", "34") } returns null
         val result = receipt()
