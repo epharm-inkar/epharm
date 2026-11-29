@@ -77,7 +77,7 @@ describe('CoursePreview', () => {
     await user.selectOptions(select(), 'l-test')
     const inside = await phone()
     await waitFor(() => expect(inside.getByText('Урок 3 из 4')).toBeInTheDocument())
-    expect(inside.getByRole('heading', { level: 2, name: 'Итоговый тест' })).toBeInTheDocument()
+    expect(inside.getByRole('heading', { level: 1, name: 'Итоговый тест' })).toBeInTheDocument()
     expect(select().value).toBe('l-test')
     // And back to the course from the same list.
     await user.selectOptions(select(), 'course')
