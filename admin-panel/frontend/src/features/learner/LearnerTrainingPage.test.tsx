@@ -622,12 +622,16 @@ describe('learner training portal', () => {
     const home = renderPortal()
 
     expect(await screen.findByText('42 000 ₸')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Что предлагать покупателю' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Что предлагать покупателю' }),
+    ).not.toBeInTheDocument()
     // «Советы» are out of the menu since 26.11.2026; the page still opens by its address.
     expect(screen.queryByRole('button', { name: 'Советы' })).not.toBeInTheDocument()
     home.unmount()
     renderPortal('/learn/recommendations')
-    expect(await screen.findByRole('heading', { name: 'Что предлагать покупателю' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Что предлагать покупателю' }),
+    ).toBeInTheDocument()
     expect(screen.getByText('Пример кампании')).toBeInTheDocument()
     expect(screen.getByText(/Название группы/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Товар-пример' })).toBeInTheDocument()
@@ -1022,6 +1026,100 @@ describe('learner training portal', () => {
     expect(localStorage.getItem('epharm.learner.tokens')).toBeNull()
   })
 
+  describe('Petrovax-like course (29.11.2026)', () => {
+    const video = {
+      id: 'lesson-video',
+      title: 'Модуль 1. Полиоксидоний: видеоурок',
+      kind: 'video',
+      videoUrl: '/lesson.mp4',
+      durationMin: 5,
+      order: 0,
+      progressPct: 100,
+      completedAt: '2026-11-29T05:00:00Z',
+      attachments: [],
+    }
+    const quiz = {
+      id: 'lesson-quiz',
+      title: 'Модуль 1. Полиоксидоний: мини-тест',
+      kind: 'quiz',
+      durationMin: 5,
+      order: 1,
+      progressPct: 0,
+      quizPassingScore: 75,
+      quizQuestions: [{ id: 'q1', prompt: 'Сколько дней курс?', options: ['5', '7', '10'] }],
+      attachments: [],
+    }
+    const assignment = {
+      id: 'assignment-petrovax',
+      programName: 'Петровакс: 7 решений для первого стола',
+      status: 'in_progress',
+      format: 'online',
+      progressPct: 10,
+      startedAt: '2026-11-29T05:00:00Z',
+      stages: [
+        {
+          id: 'stage-1',
+          title: 'Курс',
+          type: 'online_course',
+          status: 'in_progress',
+          progressPct: 10,
+          course: {
+            id: 'course-1',
+            title: 'Петровакс: 7 решений для первого стола',
+            lessons: [video, quiz],
+            handoutUrl: '/downloads/petrovax-7-resheniy-2026-11.pdf',
+            handoutTitle: 'Презентация Петровакс «7 решений для первого стола»',
+          },
+        },
+      ],
+    }
+
+    function mockPortal() {
+      localStorage.setItem('epharm.learner.tokens', JSON.stringify(tokens))
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const path = String(input)
+        if (path === '/api/mobile/auth/me')
+          return json({ id: 'ph-1', name: 'Айжан', phone: '+77070000000' })
+        if (path === '/api/mobile/training')
+          return json({
+            total: 1,
+            inProgress: 1,
+            completed: 0,
+            overdue: 0,
+            assignments: [assignment],
+          })
+        if (path === '/api/mobile/training/assignments/assignment-petrovax') return json(assignment)
+        if (path === '/api/mobile/me/balance') return json({ balanceKzt: 0 })
+        if (path === '/api/mobile/promotions') return json([])
+        return json({ items: [] })
+      })
+    }
+
+    it('opens the course page from the course card and offers the deck at the top', async () => {
+      mockPortal()
+      renderPortal('/learn/training')
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Петровакс: 7 решений для первого стола' }),
+      )
+      const deck = await screen.findByRole('link', { name: /Презентация Петровакс/ })
+      expect(deck).toHaveAttribute('href', '/downloads/petrovax-7-resheniy-2026-11.pdf')
+      expect(deck).toHaveAttribute('download')
+      expect(deck).toHaveTextContent('Скачать PDF')
+      // «Продолжить» and the lesson name are two lines of one button, not one line running out of it.
+      expect(screen.getByRole('button', { name: /Продолжить.*мини-тест/ })).toBeEnabled()
+    })
+
+    it('shows no dead «Сначала пройдите тест» under an unpassed lesson test', async () => {
+      mockPortal()
+      renderPortal('/learn/course/assignment-petrovax/lesson/lesson-quiz')
+      expect(await screen.findByText('Тест урока')).toBeInTheDocument()
+      expect(screen.getByText('Чтобы пройти, ответьте верно на 1 из 1')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /Сначала пройдите тест/ }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
   it('saves the final lesson through the server progress endpoint', async () => {
     localStorage.setItem('epharm.learner.tokens', JSON.stringify(tokens))
     const assignment = {
@@ -1299,7 +1397,13 @@ describe('learner training portal', () => {
         }
         if (path === '/api/mobile/training/assignments/assignment-1') return json(assignment)
         if (path === '/api/mobile/training' && (!init?.method || init.method === 'GET')) {
-          return json({ total: 1, inProgress: 1, completed: 0, overdue: 0, assignments: [assignment] })
+          return json({
+            total: 1,
+            inProgress: 1,
+            completed: 0,
+            overdue: 0,
+            assignments: [assignment],
+          })
         }
         if (path.endsWith('/stages/stage-1/lessons/lesson-video') && init?.method === 'PATCH') {
           saves.push(JSON.parse(String(init.body)))
@@ -1675,7 +1779,9 @@ describe('learner training portal', () => {
     expect(screen.queryByText('Ближайшие события')).not.toBeInTheDocument()
     expect(screen.queryByText('Препараты и бонусы')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Каталог' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Что предлагать покупателю' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Что предлагать покупателю' }),
+    ).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Советы' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Сертификаты' }))
@@ -1821,7 +1927,14 @@ describe('learner training portal', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const path = String(input)
       if (path === '/api/mobile/auth/me')
-        return json({ id: 'ph-1', name: 'Айжан', phone: '+77070000000', iin: '', pharmacyName: 'Аптека', city: 'Алматы' })
+        return json({
+          id: 'ph-1',
+          name: 'Айжан',
+          phone: '+77070000000',
+          iin: '',
+          pharmacyName: 'Аптека',
+          city: 'Алматы',
+        })
       if (path === '/api/mobile/training')
         return json({ total: 0, inProgress: 0, completed: 0, overdue: 0, assignments: [] })
       return json({ items: [], page: 0, size: 20, total: 0, currency: 'KZT' })
@@ -1861,7 +1974,8 @@ describe('learner training portal', () => {
 
   describe('язык в карточке фармацевта (26.11.2026)', () => {
     type Call = { path: string; method: string; body?: string }
-    const languageCalls = (calls: Call[]) => calls.filter((call) => call.path === '/api/mobile/me/language')
+    const languageCalls = (calls: Call[]) =>
+      calls.filter((call) => call.path === '/api/mobile/me/language')
 
     function signedIn(card: string | null, calls: Call[]) {
       localStorage.setItem('epharm.learner.tokens', JSON.stringify(tokens))
@@ -1870,7 +1984,14 @@ describe('learner training portal', () => {
         const body = typeof init?.body === 'string' ? init.body : undefined
         calls.push({ path, method: init?.method ?? 'GET', body })
         if (path === '/api/mobile/auth/me')
-          return json({ id: 'ph-1', name: 'Айжан', phone: '+77070000000', pharmacyName: 'Аптека', city: 'Алматы', language: card })
+          return json({
+            id: 'ph-1',
+            name: 'Айжан',
+            phone: '+77070000000',
+            pharmacyName: 'Аптека',
+            city: 'Алматы',
+            language: card,
+          })
         if (path === '/api/mobile/training')
           return json({ total: 0, inProgress: 0, completed: 0, overdue: 0, assignments: [] })
         if (path === '/api/mobile/me/balance') return json({ balanceKzt: 1500 })
@@ -1890,7 +2011,9 @@ describe('learner training portal', () => {
 
       await user.click(within(row).getByRole('button', { name: 'Қаз' }))
       await waitFor(() =>
-        expect(languageCalls(calls)).toEqual([{ path: '/api/mobile/me/language', method: 'PUT', body: '{"language":"kk"}' }]),
+        expect(languageCalls(calls)).toEqual([
+          { path: '/api/mobile/me/language', method: 'PUT', body: '{"language":"kk"}' },
+        ]),
       )
       expect(document.documentElement.lang).toBe('kk')
       expect(screen.getByTestId('profile-language')).toHaveTextContent('Тіл')
@@ -1912,7 +2035,9 @@ describe('learner training portal', () => {
       signedIn(null, calls)
       renderPortal('/learn/profile')
       await waitFor(() =>
-        expect(languageCalls(calls)).toEqual([{ path: '/api/mobile/me/language', method: 'PUT', body: '{"language":"kk"}' }]),
+        expect(languageCalls(calls)).toEqual([
+          { path: '/api/mobile/me/language', method: 'PUT', body: '{"language":"kk"}' },
+        ]),
       )
     })
 
