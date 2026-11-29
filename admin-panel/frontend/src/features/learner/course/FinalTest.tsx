@@ -38,6 +38,7 @@ export function FinalTest({
   lessonTitles,
   onSubmit,
   onOpenLesson,
+  isLessonTest = false,
 }: {
   lessonId: string
   questions: TestQuestion[]
@@ -48,6 +49,8 @@ export function FinalTest({
   lessonTitles: Record<string, string>
   onSubmit: (answers: Record<string, number>) => Promise<TestResult | null>
   onOpenLesson: (lessonId: string) => void
+  /** A lesson's own mini-test (`quiz`), not the course's final test: named «Тест урока» (29.11.2026). */
+  isLessonTest?: boolean
 }) {
   const t = useLearnerT()
   const [stage, setStage] = useState<'intro' | 'question' | 'review' | 'result'>('intro')
@@ -166,7 +169,7 @@ export function FinalTest({
             <ListChecks size={22} />
           </span>
           <div>
-            <div className="text-lg font-extrabold text-ink-900">{t('Итоговый тест')}</div>
+            <div className="text-lg font-extrabold text-ink-900">{isLessonTest ? t('Тест урока') : t('Итоговый тест')}</div>
             <div className="text-sm font-semibold text-ink-500">
               {attemptsUsed > 0
                 ? t('Попытка {attempt}', { attempt: attemptsUsed + 1 })

@@ -135,12 +135,14 @@ class EarnServiceTest {
         assertEquals(ErrorCode.NOT_FOUND, error.code)
     }
 
-    @Test fun `today's sales, the bonus of sales after suggestions, own receipts with promo products marked, a status`() {
+    @Test fun `today's sales, the bonus of every sale with suggestions only counted, own receipts with promo products marked, a status`() {
         every { data.pharmacistSold("ph-me", any(), any()) } returns listOf(
             sold(barcode = "4600001", quantity = 2, name = "Тантум Верде спрей"),
             sold(sku = "1", quantity = 5, name = "Парацетамол"),
         )
-        every { data.hintTotals("ph-me", any()) } returns (400L to 2)
+        every { data.saleBonusTotals("ph-me", any()) } returns (400L to 3)
+        every { data.saleBonusRecent("ph-me", any(), any()) } returns listOf(EarnHintSaleDto(Instant.parse("2026-11-26T09:30:00Z"), "Полиоксидоний", 150))
+        every { data.hintTotals("ph-me", any()) } returns (999L to 2)
         every { data.pharmacistReceipts("ph-me", any()) } returns 31
         every { data.hintSales("ph-me", any(), any()) } returns listOf(EarnHintSaleDto(Instant.parse("2026-11-26T09:00:00Z"), "Тантум Верде спрей", 200))
         every { data.leaders(any(), false) } returns listOf(
@@ -150,8 +152,10 @@ class EarnServiceTest {
 
         val today = service.summary("ph-me")
         assertEquals(Instant.parse("2026-11-25T19:00:00Z"), today.from, "the day starts at midnight in Almaty")
-        assertEquals(400L, today.earnedKzt)
+        assertEquals(400L, today.earnedKzt, "the bonus counts every sale, not the suggestions' own figure")
+        assertEquals(3, today.bonusSales)
         assertEquals(2, today.hintSales)
+        assertEquals(listOf("Полиоксидоний"), today.recentBonusSales.map { it.productName })
         assertEquals(31, today.receipts)
         assertEquals(BigDecimal.valueOf(7), today.units)
         assertEquals(listOf(true, false), today.products.map { it.promo })
@@ -164,6 +168,8 @@ class EarnServiceTest {
     @Test fun `the week starts on Monday and the month on the 1st`() {
         every { data.pharmacistSold(any(), any(), any()) } returns emptyList()
         every { data.hintTotals(any(), any()) } returns (0L to 0)
+        every { data.saleBonusTotals(any(), any()) } returns (0L to 0)
+        every { data.saleBonusRecent(any(), any(), any()) } returns emptyList()
         every { data.pharmacistReceipts(any(), any()) } returns 0
         every { data.hintSales(any(), any(), any()) } returns emptyList()
         every { data.leaders(any(), any()) } returns emptyList()

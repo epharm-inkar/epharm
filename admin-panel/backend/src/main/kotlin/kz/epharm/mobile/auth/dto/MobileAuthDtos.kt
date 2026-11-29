@@ -159,6 +159,8 @@ data class MeDto(
     val joinedAt: LocalDate,
     /** `ru` or `kk`: the cabinet's language, kept on the card; null when the pharmacist has not chosen one yet. */
     val language: String? = null,
+    /** A course reviewer's test card (V129): the cabinet lets the video wind forward and the text not wait. */
+    val courseReviewer: Boolean = false,
 ) {
     companion object {
         fun of(e: PharmacistEntity): MeDto = MeDto(
@@ -179,6 +181,7 @@ data class MeDto(
             coursesTotal = e.coursesTotal,
             joinedAt = e.joinedAt,
             language = e.language,
+            courseReviewer = e.courseReviewer,
         )
     }
 }

@@ -26,8 +26,12 @@ export function LessonReader({
   /** True on the first reading: each new part waits for its reading time. */
   gated: boolean
   onFinished: () => void
-  /** Text of the button on the last part, e.g. «К самопроверке». */
-  finishLabel: string
+  /**
+   * Text of the button on the last part, e.g. «К самопроверке». Null when nothing follows the text in the
+   * lesson: the last part then finishes by itself once read, and the lesson's own button below takes over
+   * (29.11.2026: «зачем здесь готово? Кнопка же в самом конце есть»).
+   */
+  finishLabel: string | null
 }) {
   const t = useLearnerT()
   const sections = useMemo(() => lessonSections(content), [content])
@@ -52,8 +56,17 @@ export function LessonReader({
     return () => window.clearInterval(timer)
   }, [waiting, part])
 
-  if (!current) return null
   const last = part === sections.length - 1
+  const autoFinish = finishLabel === null
+  const finishedRef = useRef(false)
+
+  useEffect(() => {
+    if (!autoFinish || !last || !currentRead || finishedRef.current) return
+    finishedRef.current = true
+    onFinished()
+  }, [autoFinish, last, currentRead, onFinished])
+
+  if (!current) return null
 
   const go = (next: number) => {
     if (currentRead) setReadParts((done) => new Set(done).add(part))
@@ -108,35 +121,49 @@ export function LessonReader({
         </div>
       </div>
 
-      <div className="mt-7 flex items-center justify-between gap-3 border-t border-ink-100 pt-5">
-        <button
-          type="button"
-          className="btn btn-outline btn-md"
-          disabled={part === 0}
-          onClick={() => go(Math.max(0, part - 1))}
-        >
-          <ArrowLeft size={16} /> {t('Назад')}
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary btn-md min-w-[9.5rem]"
-          disabled={remaining > 0}
-          aria-live="polite"
-          onClick={() => (last ? onFinished() : go(part + 1))}
-        >
-          {remaining > 0 ? (
-            t('Читайте ещё {seconds} с', { seconds: remaining })
-          ) : last ? (
-            <>
-              <Check size={17} /> {finishLabel}
-            </>
+      {/* Nothing below the text when it finishes by itself and there is no part to go back to. */}
+      {!(autoFinish && last && part === 0 && remaining === 0) && (
+        <div className="mt-7 flex items-center justify-between gap-3 border-t border-ink-100 pt-5">
+          {part > 0 ? (
+            <button
+              type="button"
+              className="btn btn-outline btn-md"
+              onClick={() => go(Math.max(0, part - 1))}
+            >
+              <ArrowLeft size={16} /> {t('Назад')}
+            </button>
           ) : (
-            <>
-              {t('Дальше')} <ChevronRight size={17} />
-            </>
+            <span />
           )}
-        </button>
-      </div>
+          {autoFinish && last ? (
+            remaining > 0 && (
+              <span className="text-sm font-semibold text-ink-400" aria-live="polite">
+                {t('Читайте ещё {seconds} с', { seconds: remaining })}
+              </span>
+            )
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary btn-md min-w-[9.5rem]"
+              disabled={remaining > 0}
+              aria-live="polite"
+              onClick={() => (last ? onFinished() : go(part + 1))}
+            >
+              {remaining > 0 ? (
+                t('Читайте ещё {seconds} с', { seconds: remaining })
+              ) : last ? (
+                <>
+                  <Check size={17} /> {finishLabel}
+                </>
+              ) : (
+                <>
+                  {t('Дальше')} <ChevronRight size={17} />
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      )}
     </section>
   )
 }

@@ -1551,6 +1551,23 @@ class TrainingIntegrationTest {
             .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("Видео засчитается через ")))
     }
 
+    @Test
+    fun `a course reviewer's test card finishes a video without waiting for it`() {
+        // 29.11.2026: «я как админ хочу быстренько проходить курсы… 5 минут я же не буду смотреть».
+        val path = startedVideoLesson(mediaStorage.upload(TestMp4.clip(90), "video/mp4", "module.mp4"), plannedMinutes = 2)
+        val card = pharmacistRepository.findById("ph_training").orElseThrow()
+        card.courseReviewer = true
+        pharmacistRepository.save(card)
+
+        mockMvc.perform(
+            patch(path).header("Authorization", pharmacistBearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"progressPct":100,"positionSeconds":90,"mediaDurationSeconds":90}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.stages[0].course.lessons[0].completedAt").isNotEmpty)
+    }
+
     /** Assigns the program, starts it and opens the video lesson: the first save, at 0%, is what starts the clock. */
     private fun startedVideoLesson(videoUrl: String, plannedMinutes: Int): String {
         val lesson = courseLessonRepository.findById("cls_training_intro").orElseThrow()

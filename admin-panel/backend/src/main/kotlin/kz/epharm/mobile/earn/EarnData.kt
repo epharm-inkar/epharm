@@ -11,7 +11,14 @@ import java.math.BigDecimal
 import java.sql.Timestamp
 import java.time.Instant
 
-/** The reads of the «Бонусы» tab: receipts (`pos_sales`) and sales after the till's suggestions (`recommendation_events`). */
+/**
+ * The reads of the «Бонусы» tab: receipts (`pos_sales`) and sales after the till's suggestions (`recommendation_events`).
+ *
+ * The bonus is earned by any sale of a product of the month's premium matrix (`sales_premium_matrix`), whether the till
+ * suggested it or not (Grigoriy with Dmitry, 28.11.2026: «зачисляем бонусы за любую продажу, неважно, было уведомление
+ * или нет»). A receipt line finds its matrix product by its barcode in the Standard-N catalogue (`acc_catalog_barcodes`,
+ * the matrix is keyed by WARE_ID). Sales after a suggestion stay a separate figure for analysis only.
+ */
 interface EarnData {
     /** How a receipt line names a product: catalogue id, barcode, Standard-N id (any may be empty). */
     data class ItemKeys(val productIds: Collection<String>, val barcodes: Collection<String>, val skus: Collection<String>)
@@ -40,7 +47,13 @@ interface EarnData {
     /** Bonus and number of sales after the till's suggestions since [since]. */
     fun hintTotals(pharmacistId: String, since: Instant): Pair<Long, Int>
 
-    /** Pharmacists (or pharmacies) by the bonus of their sales after suggestions since [since], the best first. */
+    /** Bonus of every sale of matrix products since [since] and how many receipts carried one. */
+    fun saleBonusTotals(pharmacistId: String, since: Instant): Pair<Long, Int>
+
+    /** The latest receipt lines that earned a bonus, newest first. */
+    fun saleBonusRecent(pharmacistId: String, since: Instant, limit: Int): List<EarnHintSaleDto>
+
+    /** Pharmacists (or pharmacies) by the bonus of all their sales since [since], the best first. */
     fun leaders(since: Instant, byPharmacy: Boolean): List<LeaderRow>
 }
 
@@ -122,29 +135,39 @@ class JdbcEarnData(private val jdbc: JdbcTemplate) : EarnData {
         { rs, _ -> rs.getLong(1) to rs.getInt(2) }, pharmacistId, Timestamp.from(since),
     ) ?: (0L to 0)
 
+    override fun saleBonusTotals(pharmacistId: String, since: Instant): Pair<Long, Int> = jdbc.queryForObject(
+        """
+        $BONUS_LINES
+        select coalesce(round(sum(bonus)), 0), count(distinct sale_id) from lines
+        """.trimIndent(),
+        { rs, _ -> rs.getLong(1) to rs.getInt(2) },
+        Timestamp.from(since), pharmacistId,
+    ) ?: (0L to 0)
+
+    override fun saleBonusRecent(pharmacistId: String, since: Instant, limit: Int): List<EarnHintSaleDto> = jdbc.query(
+        """
+        $BONUS_LINES
+        select printed_at, name, round(bonus) from lines order by printed_at desc, name limit ?
+        """.trimIndent(),
+        { rs, _ -> EarnHintSaleDto(rs.getTimestamp(1).toInstant(), rs.getString(2) ?: "", rs.getInt(3)) },
+        Timestamp.from(since), pharmacistId, limit,
+    )
+
     override fun leaders(since: Instant, byPharmacy: Boolean): List<LeaderRow> {
-        val sql = if (byPharmacy) {
-            """
-            select e.pharmacy_id as id, coalesce(max(ph.name), '') as name, max(ph.name) as pharmacy, max(ph.city) as city,
-                   sum(e.bonus) as earned, count(*) as sales
-              from recommendation_events e
-              left join pharmacies ph on ph.id = e.pharmacy_id
-             where e.sold_at >= ? and coalesce(e.pharmacy_id, '') <> ''
-             group by e.pharmacy_id
+        val key = if (byPharmacy) "pharmacy_id" else "pharmacist_id"
+        val sql = """
+            ${BONUS_LINES.replace("and s.pharmacist_id = ?", "")}
+            select l.$key as id,
+                   ${if (byPharmacy) "coalesce(max(ph.name), '')" else "max(p.name)"} as name,
+                   max(ph.name) as pharmacy, max(ph.city) as city,
+                   round(sum(l.bonus)) as earned, count(distinct l.sale_id) as sales
+              from lines l
+              ${if (byPharmacy) "" else "join pharmacists p on p.id = l.pharmacist_id"}
+              left join pharmacies ph on ph.id = l.pharmacy_id
+             where coalesce(l.$key, '') <> ''
+             group by l.$key
              order by earned desc, sales desc, id
-            """
-        } else {
-            """
-            select e.pharmacist_id as id, max(p.name) as name, max(ph.name) as pharmacy, max(ph.city) as city,
-                   sum(e.bonus) as earned, count(*) as sales
-              from recommendation_events e
-              join pharmacists p on p.id = e.pharmacist_id
-              left join pharmacies ph on ph.id = e.pharmacy_id
-             where e.sold_at >= ? and coalesce(e.pharmacist_id, '') <> ''
-             group by e.pharmacist_id
-             order by earned desc, sales desc, id
-            """
-        }
+        """
         return jdbc.query(
             sql.trimIndent(),
             { rs, _ ->
@@ -155,5 +178,30 @@ class JdbcEarnData(private val jdbc: JdbcTemplate) : EarnData {
             },
             Timestamp.from(since),
         )
+    }
+
+    private companion object {
+        /**
+         * Receipt lines since the first parameter (of the pharmacist in the second) that earn a bonus: the line's
+         * barcode leads to a matrix product of the receipt's month (Almaty time); a barcode of several products takes
+         * the highest bonus once. Pieces of a pack (qty 0.5) earn their share.
+         */
+        val BONUS_LINES = """
+            with matrix as (
+                select b.barcode, m.period, max(m.bonus_per_pack) as bonus_per_pack
+                  from acc_catalog_barcodes b
+                  join acc_catalog_state st on st.active_snapshot_id = b.snapshot_id
+                  join sales_premium_matrix m on upper(m.ware_id) = upper(b.ware_id)
+                 group by 1, 2
+            ), lines as (
+                select s.id as sale_id, s.pharmacist_id, s.pharmacy_id, s.printed_at, i->>'name' as name,
+                       coalesce((i->>'qty')::numeric, 1) * mx.bonus_per_pack as bonus
+                  from pos_sales s
+                 cross join lateral jsonb_array_elements(case when jsonb_typeof(s.items) = 'array' then s.items else '[]'::jsonb end) i
+                  join matrix mx on mx.barcode = i->>'barcode'
+                   and mx.period = to_char(s.printed_at at time zone 'Asia/Almaty', 'YYYY-MM')
+                 where s.printed_at >= ? and s.pharmacist_id <> '' and s.pharmacist_id = ?
+            )
+        """.trimIndent()
     }
 }

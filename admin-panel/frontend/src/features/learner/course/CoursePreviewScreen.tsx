@@ -11,6 +11,7 @@ import {
   type Tokens,
 } from '../LearnerTrainingPage'
 import { CoursePath } from './CoursePath'
+import { lessonCountKey, lessonGroups } from './lessonGroups'
 import { gradePreviewTest, previewAssignment } from './coursePreview'
 import { scrollToTopOf } from './frameWindow'
 
@@ -118,7 +119,7 @@ export function CoursePreviewScreen({
             <div className="mt-5 flex items-center gap-3">
               <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-paper-input" />
               <strong className="shrink-0 text-sm text-brand-green-700">
-                {t('{done} из {total} уроков', { done: 0, total: lessons.length })}
+                {t('{done} из {total} уроков', { done: 0, total: lessonGroups(lessons).total })}
               </strong>
             </div>
             {lessons[0] && (
@@ -138,7 +139,7 @@ export function CoursePreviewScreen({
                   {t('Уроки курса')}
                 </span>
                 <div className="mt-3 text-xs font-semibold text-ink-400">
-                  {t('{count} урока · {minutes} мин', { count: lessons.length, minutes })}
+                  {t(lessonCountKey(lessonGroups(lessons).total), { count: lessonGroups(lessons).total, minutes })}
                 </div>
               </div>
               <div className="p-3">

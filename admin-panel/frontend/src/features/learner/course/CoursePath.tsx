@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useLearnerT } from '../learner-i18n'
 import { lessonMinutes } from './lessonContent'
+import { lessonGroups } from './lessonGroups'
 
 export type PathLesson = {
   id: string
@@ -42,6 +43,8 @@ export function CoursePath({
 }) {
   const t = useLearnerT()
   const nextIndex = lessons.findIndex((lesson) => !lesson.done && !lesson.locked)
+  // A video and its mini-test are one lesson: the test carries the lesson's number as a sub-step.
+  const groups = lessonGroups(lessons)
 
   const kindOf = (lesson: PathLesson) => {
     const test = lesson.kind === 'test' || lesson.kind === 'quiz'
@@ -93,8 +96,10 @@ export function CoursePath({
                 <Check size={18} strokeWidth={3} />
               ) : lesson.locked ? (
                 <Lock size={15} />
+              ) : groups.joined[lesson.id] ? (
+                <ListChecks size={15} />
               ) : (
-                index + 1
+                groups.numberOf[lesson.id]
               )}
             </span>
             <button
