@@ -82,13 +82,18 @@ data class EarnStatusDto(
 data class EarnSummaryDto(
     val period: String,
     val from: Instant,
-    /** Bonus for sales after the till's suggestions in the period. */
+    /** Bonus for every sale of a matrix product in the period, suggested by the till or not (28.11.2026). */
     val earnedKzt: Long,
+    /** Receipts that earned a bonus. */
+    val bonusSales: Int,
+    /** Sales right after the till's suggestion: a figure for analysis, it does not change the bonus. */
     val hintSales: Int,
     val receipts: Int,
     val units: BigDecimal,
     val products: List<EarnSoldProductDto>,
     val recentHintSales: List<EarnHintSaleDto>,
+    /** The latest receipt lines that earned a bonus. */
+    val recentBonusSales: List<EarnHintSaleDto>,
     val status: EarnStatusDto,
     /** The pharmacist's place among all pharmacists by bonus this week; null without a bonus this week. */
     val weekPlace: Int?,

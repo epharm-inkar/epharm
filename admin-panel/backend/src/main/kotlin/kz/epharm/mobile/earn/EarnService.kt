@@ -107,8 +107,10 @@ class EarnService(
         val from = periodStart(period)
         val keys = keysOf(offers())
         val sold = data.pharmacistSold(me.id, from, SOLD_LIMIT)
-        val (earned, hintSales) = data.hintTotals(me.id, from)
-        val month = if (period == PERIOD_MONTH) earned else data.hintTotals(me.id, periodStart(PERIOD_MONTH)).first
+        // The bonus is for any sale of a matrix product; sales after a suggestion are only counted, for analysis.
+        val (earned, bonusSales) = data.saleBonusTotals(me.id, from)
+        val hintSales = data.hintTotals(me.id, from).second
+        val month = if (period == PERIOD_MONTH) earned else data.saleBonusTotals(me.id, periodStart(PERIOD_MONTH)).first
         val weekPlace = leaderboard(me.id, PERIOD_WEEK, SCOPE_PHARMACISTS).let { board ->
             (board.items + listOfNotNull(board.me)).firstOrNull { it.me }?.takeIf { it.earnedKzt > 0 }?.place
         }
@@ -116,12 +118,14 @@ class EarnService(
             period = period,
             from = from,
             earnedKzt = earned,
+            bonusSales = bonusSales,
             hintSales = hintSales,
             receipts = data.pharmacistReceipts(me.id, from),
             units = sold.fold(BigDecimal.ZERO) { sum, item -> sum + item.quantity },
             products = sold.map { EarnSoldProductDto(it.name, it.quantity, it.sumKzt, it.receipts, keys.productOf(it) != null) },
             recentHintSales = data.hintSales(me.id, from, RECENT_LIMIT),
-            status = status(period, earned, hintSales, month),
+            recentBonusSales = data.saleBonusRecent(me.id, from, RECENT_LIMIT),
+            status = status(period, earned, bonusSales, month),
             weekPlace = weekPlace,
         )
     }
@@ -219,10 +223,10 @@ class EarnService(
             current.first to LEVELS.firstOrNull { it.second > month }?.second
         }
         val (title, message) = when {
-            earned > 0 && period == PERIOD_TODAY -> "Хорошо идёте!" to "Сегодня продаж по подсказкам: $sales, бонус $earned ₸."
-            earned > 0 -> "Отличный темп!" to "Продаж по подсказкам: $sales, бонус $earned ₸."
+            earned > 0 && period == PERIOD_TODAY -> "Хорошо идёте!" to "Сегодня чеков с бонусом: $sales, бонус $earned ₸."
+            earned > 0 -> "Отличный темп!" to "Чеков с бонусом: $sales, бонус $earned ₸."
             month > 0 -> "Вы уже в игре" to "В этом месяце бонус $month ₸. Предложите товар с бонусом следующему покупателю."
-            else -> "Начните с первой продажи" to "Посмотрите товары с бонусом и предложите один из них, когда касса подскажет."
+            else -> "Начните с первой продажи" to "Бонус за любую продажу товара из списка. Посмотрите товары с бонусом и предложите один из них."
         }
         return EarnStatusDto(level, title, message, month, next)
     }

@@ -104,6 +104,10 @@ class PharmacistEntity(
     /** The language the pharmacist chose in the cabinet: `ru`, `kk` or null when not chosen yet (V128). */
     @Column(name = "language", length = 2)
     var language: String? = null,
+
+    /** A course reviewer's test card (V129): the lesson video winds forward and no watch-time check applies. */
+    @Column(name = "course_reviewer", nullable = false)
+    var courseReviewer: Boolean = false,
 ) {
     var tier: PharmacistTier
         get() = PharmacistTier.valueOf(tierRaw)

@@ -1445,7 +1445,11 @@ class TrainingService(
             startedAt = now,
         )
         val requestedProgress = maxOf(progress.progressPct, req.progressPct)
-        if (lesson.kind == CourseLessonKind.video && lesson.durationMin > 0 && requestedProgress > progress.progressPct) {
+        // A course reviewer's test card (V129) winds the video forward: no real-time check for it.
+        val reviewer = pharmacistRepository.findById(pharmacistId).map { it.courseReviewer }.orElse(false)
+        if (!reviewer && lesson.kind == CourseLessonKind.video && lesson.durationMin > 0 &&
+            requestedProgress > progress.progressPct
+        ) {
             val elapsedSeconds = Duration.between(progress.startedAt, now).seconds.coerceAtLeast(0)
             // The length the server read from the file wins: a clip shorter than the planned minutes is
             // finished when it has been watched, and nobody can claim a shorter clip than the real one.

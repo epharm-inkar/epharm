@@ -50,14 +50,16 @@ const summary = (earned: number): EarnSummary => ({
   period: 'today',
   from: '2026-11-25T19:00:00Z',
   earnedKzt: earned,
-  hintSales: earned ? 2 : 0,
+  bonusSales: earned ? 2 : 0,
+  hintSales: earned ? 1 : 0,
   receipts: 31,
   units: 7,
   products: [
     { name: 'Тантум Верде спрей 0,15%', quantity: 2, sumKzt: 5780, receipts: 2, promo: true },
     { name: 'Парацетамол', quantity: 5, sumKzt: 900, receipts: 5, promo: false },
   ],
-  recentHintSales: earned
+  recentHintSales: [],
+  recentBonusSales: earned
     ? [{ at: '2026-11-26T09:00:00Z', productName: 'Тантум Верде спрей 0,15%', bonusKzt: 200 }]
     : [],
   status: { level: 'start', title: '', message: '', monthEarnedKzt: earned, nextLevelKzt: 1000 },

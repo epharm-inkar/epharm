@@ -62,12 +62,17 @@ export interface EarnStatus {
 export interface EarnSummary {
   period: EarnPeriod
   from: string
+  /** Bonus for every sale of a bonus product, suggested by the till or not (28.11.2026). */
   earnedKzt: number
+  /** Receipts that earned a bonus. */
+  bonusSales: number
+  /** Sales right after a suggestion: kept for analysis, not shown to the pharmacist. */
   hintSales: number
   receipts: number
   units: number
   products: EarnSoldProduct[]
   recentHintSales: EarnHintSale[]
+  recentBonusSales: EarnHintSale[]
   status: EarnStatus
   weekPlace: number | null
 }

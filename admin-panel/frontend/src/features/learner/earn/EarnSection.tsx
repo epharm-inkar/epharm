@@ -195,8 +195,8 @@ function statusText(t: Translate, s: EarnSummary) {
   if (s.earnedKzt > 0)
     return {
       title: t('Хорошо идёте!'),
-      message: t('Сегодня продаж по подсказкам: {count}, бонус {sum}.', {
-        count: s.hintSales,
+      message: t('Чеков с бонусом: {count}, бонус {sum}.', {
+        count: s.bonusSales,
         sum: money(s.earnedKzt),
       }),
     }
@@ -324,7 +324,7 @@ function ProductsTab({ fetchJson }: { fetchJson: EarnFetch }) {
       <p className="mt-4 flex items-start gap-2 text-[11px] leading-4 text-ink-400">
         <Info size={14} className="mt-px shrink-0" />
         {t(
-          'Бонус засчитывается за упаковку, проданную по подсказке кассы в том же чеке. Справочная информация не заменяет инструкцию и решение врача.',
+          'Бонус засчитывается за каждую проданную упаковку товара из списка, с подсказкой кассы или без неё. Справочная информация не заменяет инструкцию и решение врача.',
         )}
       </p>
       {open ? (
@@ -631,17 +631,17 @@ function SalesTab({ fetchJson }: { fetchJson: EarnFetch }) {
       ) : s ? (
         <>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Tile label={t('Бонус по подсказкам')} value={money(s.earnedKzt)} accent />
-            <Tile label={t('Продаж по подсказкам')} value={String(s.hintSales)} />
+            <Tile label={t('Бонус за продажи')} value={money(s.earnedKzt)} accent />
+            <Tile label={t('Чеков с бонусом')} value={String(s.bonusSales)} />
             <Tile label={t('Чеков')} value={String(s.receipts)} />
             <Tile label={t('Упаковок')} value={qty(s.units)} />
           </div>
           <h3 className="mt-6 flex items-center gap-1.5 text-sm font-black text-ink-900">
-            <Coins size={16} className="text-brand-green-600" /> {t('Продажи по подсказкам')}
+            <Coins size={16} className="text-brand-green-600" /> {t('Продажи с бонусом')}
           </h3>
-          {s.recentHintSales.length ? (
+          {s.recentBonusSales.length ? (
             <ul className="mt-2 divide-y divide-ink-100">
-              {s.recentHintSales.map((sale, index) => (
+              {s.recentBonusSales.map((sale, index) => (
                 <li
                   key={`${sale.at}-${index}`}
                   className="flex items-center justify-between gap-3 py-2 text-sm"
@@ -764,7 +764,7 @@ export function RatingTab({ fetchJson }: { fetchJson: EarnFetch }) {
         <PeriodSwitch value={period} onChange={setPeriod} />
       </div>
       <p className="mt-3 text-[11px] text-ink-500">
-        {t('По бонусу за продажи по подсказкам кассы, по всему Казахстану')}
+        {t('По бонусу за продажи товаров из списка, по всему Казахстану')}
       </p>
       {board.loading ? (
         <Loading text={t('Загружаем рейтинг…')} />
@@ -819,7 +819,7 @@ export function RatingTab({ fetchJson }: { fetchJson: EarnFetch }) {
       ) : (
         <Empty
           icon={<Trophy size={28} />}
-          text={t('За этот период ещё никто не продал по подсказке. Станьте первым!')}
+          text={t('За этот период ещё никто не продал товар с бонусом. Станьте первым!')}
         />
       )}
     </div>

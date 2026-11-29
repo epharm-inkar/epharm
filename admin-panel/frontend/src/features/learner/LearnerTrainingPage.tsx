@@ -30,7 +30,6 @@ import {
   Headphones,
   Home,
   IdCard,
-  Image,
   Languages,
   Lock,
   LogOut,
@@ -65,6 +64,8 @@ import { videoProgressToSave } from './guardedVideoRules'
 import { CoursePath } from './course/CoursePath'
 import { FinalTest } from './course/FinalTest'
 import { LessonBlock, LessonReader } from './course/LessonReader'
+import { ImageViewer } from './course/ImageViewer'
+import { lessonGroups, lessonGroupsDone } from './course/lessonGroups'
 import { documentOf, scrollToTopOf } from './course/frameWindow'
 import { lessonMinutes, lessonSections } from './course/lessonContent'
 import { SelfCheck, type SelfCheckQuestion } from './course/SelfCheck'
@@ -95,6 +96,8 @@ type Pharmacist = {
   earned30d?: number
   /** The language kept on the card (26.11.2026): `ru`, `kk`, or null when never chosen. */
   language?: string | null
+  /** A course reviewer's test card (29.11.2026): videos wind forward, texts do not wait. */
+  courseReviewer?: boolean
 }
 
 type PersonalBalance = {
@@ -1656,6 +1659,7 @@ export default function LearnerTrainingPage() {
               busy={busy}
               tokens={tokens}
               lifecycle={tokenLifecycle}
+              reviewer={!!pharmacist?.courseReviewer}
               onBack={() => navigate(`/learn/course/${selected.id}`)}
               onOpenLesson={(nextLessonId) =>
                 navigate(`/learn/course/${selected.id}/lesson/${nextLessonId}`)
@@ -2983,8 +2987,8 @@ function OverviewView({
                   <span className="shrink-0 text-xs font-bold text-ink-500">
                     {lessons.length > 0
                       ? t('{done} из {total} уроков', {
-                          done: lessons.filter(lessonCompleted).length,
-                          total: lessons.length,
+                          done: lessonGroupsDone(lessons, lessonCompleted),
+                          total: lessonGroups(lessons).total,
                         })
                       : `${assignment.progressPct}%`}
                   </span>
@@ -3725,7 +3729,10 @@ function AssignmentView({
           </div>
           <strong className="shrink-0 text-sm text-brand-green-700">
             {courseLessons.length > 0
-              ? t('{done} из {total} уроков', { done: doneLessons, total: courseLessons.length })
+              ? t('{done} из {total} уроков', {
+                  done: lessonGroupsDone(courseLessons, lessonCompleted),
+                  total: lessonGroups(courseLessons).total,
+                })
               : `${assignment.progressPct}%`}
           </strong>
         </div>
@@ -3918,7 +3925,6 @@ function StageCard({
     () => [...(stage.course?.lessons ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
     [stage.course?.lessons],
   )
-  const completedLessonCount = lessons.filter(lessonCompleted).length
   const completed = stage.status === 'completed' || stage.progressPct >= 100
   const canCompleteDirectly =
     !completed &&
@@ -3966,7 +3972,7 @@ function StageCard({
         {lessons.length > 0 && (
           <div className="mt-3 text-xs font-semibold text-ink-400">
             {t('{count} урока · {minutes} мин', {
-              count: lessons.length,
+              count: lessonGroups(lessons).total,
               minutes:
                 stage.course?.durationMin ??
                 stage.course?.totalDurationMin ??
@@ -4012,7 +4018,7 @@ function StageCard({
         <div className="border-t border-ink-100 bg-paper-hover p-5 text-xs font-semibold text-ink-500">
           {t(
             'Завершайте обязательные уроки по порядку. Прогресс сохраняется на сервере автоматически: {done} из {total}.',
-            { done: completedLessonCount, total: lessons.length },
+            { done: lessonGroupsDone(lessons, lessonCompleted), total: lessonGroups(lessons).total },
           )}
         </div>
       )}
@@ -4042,6 +4048,7 @@ export function LessonPage({
   tokens,
   lifecycle,
   preview = false,
+  reviewer = false,
   onBack,
   onOpenLesson,
   onSaveProgress,
@@ -4058,6 +4065,12 @@ export function LessonPage({
    * does not wait for its reading time, and a live lesson shows a card instead of the live room.
    */
   preview?: boolean
+  /**
+   * A course reviewer's card (test accounts, 29.11.2026: «я как админ хочу быстренько проходить курсы»): the
+   * pass counts as usual, but the video winds forward and the text does not wait; the server skips the
+   * watch-time check for such a card too.
+   */
+  reviewer?: boolean
   onBack: () => void
   onOpenLesson: (lessonId: string) => void
   onSaveProgress: (
@@ -4075,6 +4088,7 @@ export function LessonPage({
   ) => Promise<QuizSubmissionResult | null>
 }) {
   const t = useLearnerT()
+  const [viewerAt, setViewerAt] = useState<number | null>(null)
   // In the preview nothing blocks the way on, and the lesson is drawn in a frame of its own.
   const enforced = !preview
   const articleRef = useRef<HTMLElement | null>(null)
@@ -4124,7 +4138,6 @@ export function LessonPage({
   }
 
   const currentStage = stage
-  const previous = lessons[index - 1]
   const next = lessons[index + 1]
   const allAttachments = lesson.attachments ?? []
   const promotedVideoAttachment = lesson.videoUrl
@@ -4136,6 +4149,10 @@ export function LessonPage({
   const attachments = promotedVideoAttachment
     ? allAttachments.filter((attachment) => attachment.id !== promotedVideoAttachment.id)
     : allAttachments
+  const viewerImages = attachments
+    .filter((attachment) => attachment.kind === 'image')
+    .map((attachment) => ({ id: attachment.id, src: attachment.mediaUrl, title: attachment.title }))
+  const groups = lessonGroups(lessons)
   const read = stage.status === 'completed' || lessonCompleted(lesson)
   const videoLesson = lesson.kind === 'video' || !!primaryVideoUrl
   const quizLesson = lesson.kind === 'quiz' || lesson.kind === 'test'
@@ -4293,7 +4310,11 @@ export function LessonPage({
       <div className="learner-lesson-card overflow-hidden rounded-3xl bg-white shadow-card">
         <header className="learner-lesson-hero border-b border-ink-100 p-5 sm:p-8">
           <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-brand-green-700">
-            {t('Урок {current} из {total}', { current: index + 1, total: lessons.length })}
+            {t('Урок {current} из {total}', {
+              current: groups.numberOf[lesson.id] ?? index + 1,
+              total: groups.total,
+            })}
+            {groups.joined[lesson.id] && ` · ${t('тест урока')}`}
           </div>
           <h2 className="mt-2 text-2xl font-extrabold text-ink-900 sm:text-3xl">{lesson.title}</h2>
           {lesson.description && (
@@ -4348,7 +4369,7 @@ export function LessonPage({
                   className="aspect-video max-h-[70vh] w-full bg-black object-contain"
                   src={primaryVideoUrl}
                   resumeAtSeconds={lesson.lastPositionSeconds ?? 0}
-                  unrestricted={read || preview}
+                  unrestricted={read || preview || reviewer}
                   onPlay={(progress) => {
                     void persistVideoProgress(
                       Math.max(lastSyncedProgress.current[lesson.id] ?? 0, lesson.progressPct ?? 0),
@@ -4427,15 +4448,13 @@ export function LessonPage({
             <LessonReader
               key={lesson.id}
               content={lesson.content}
-              gated={!read && enforced}
-              finishLabel={selfCheckQuestions.length > 0 ? t('К самопроверке') : t('Готово')}
+              gated={!read && enforced && !reviewer}
+              // Without a self-check the lesson's own button below finishes it: no second «Готово» here.
+              finishLabel={selfCheckQuestions.length > 0 ? t('К самопроверке') : null}
               onFinished={() => {
                 setReaderDone((current) => ({ ...current, [lesson.id]: true }))
-                scrollToStep(
-                  selfCheckQuestions.length > 0
-                    ? `self-check-${lesson.id}`
-                    : `lesson-finish-${lesson.id}`,
-                )
+                // The text finishing by itself must not pull the page away from what the person reads.
+                if (selfCheckQuestions.length > 0) scrollToStep(`self-check-${lesson.id}`)
               }}
             />
           )}
@@ -4482,22 +4501,27 @@ export function LessonPage({
               <div className="grid gap-3 sm:grid-cols-2">
                 {attachments.map((attachment) =>
                   attachment.kind === 'image' ? (
-                    <a
+                    <button
+                      type="button"
                       key={attachment.id}
-                      href={attachment.mediaUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="overflow-hidden rounded-xl border border-ink-100 bg-paper-hover"
+                      onClick={() =>
+                        setViewerAt(viewerImages.findIndex((image) => image.id === attachment.id))
+                      }
+                      className="overflow-hidden rounded-xl border border-ink-100 bg-paper-hover text-left transition hover:border-brand-green-300"
                     >
                       <img
                         className="aspect-video w-full object-cover"
                         src={attachment.mediaUrl}
                         alt={attachment.title}
+                        loading="lazy"
                       />
-                      <div className="flex items-center gap-2 p-3 text-sm font-bold text-ink-700">
-                        <Image size={17} /> {attachment.title}
+                      <div className="flex items-start gap-2 p-3 text-sm font-bold text-ink-700">
+                        <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-brand-green-100 px-1.5 text-xs font-extrabold text-brand-green-700">
+                          {viewerImages.findIndex((image) => image.id === attachment.id) + 1}
+                        </span>
+                        <span className="min-w-0">{attachment.title}</span>
                       </div>
-                    </a>
+                    </button>
                   ) : attachment.kind === 'video' ? (
                     <div key={attachment.id} className="rounded-xl border border-ink-100 p-3">
                       <video
@@ -4562,15 +4586,9 @@ export function LessonPage({
 
         <footer
           id={`lesson-finish-${lesson.id}`}
-          className="scroll-mt-24 border-t border-ink-100 bg-paper-hover p-5 sm:flex sm:items-center sm:justify-between sm:gap-4 sm:p-6"
+          className="scroll-mt-24 border-t border-ink-100 bg-paper-hover p-5 sm:flex sm:items-center sm:justify-end sm:p-6"
         >
-          <div className="mb-3 flex gap-2 sm:mb-0">
-            {previous && (
-              <button className="btn btn-outline btn-md" onClick={() => onOpenLesson(previous.id)}>
-                <ArrowLeft size={17} /> {t('Назад')}
-              </button>
-            )}
-          </div>
+          {/* No «Назад» here: «К содержанию курса» at the top already leads back (29.11.2026). */}
           <button
             className="btn btn-primary btn-md w-full sm:w-auto"
             disabled={
@@ -4604,6 +4622,9 @@ export function LessonPage({
           </button>
         </footer>
       </div>
+      {viewerAt !== null && viewerAt >= 0 && (
+        <ImageViewer images={viewerImages} startIndex={viewerAt} onClose={() => setViewerAt(null)} />
+      )}
     </article>
   )
 }

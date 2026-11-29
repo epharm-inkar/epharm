@@ -1665,7 +1665,8 @@ describe('learner training portal', () => {
     })
     renderPortal('/learn/training')
     expect(await screen.findByRole('heading', { name: active.programName })).toBeInTheDocument()
-    expect(screen.getByText('0 из 2 уроков')).toBeInTheDocument()
+    // A text and its mini-test are one lesson to the pharmacist (29.11.2026).
+    expect(screen.getByText('0 из 1 уроков')).toBeInTheDocument()
     expect(screen.getByText('Дальше: Практический пример')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: completed.programName })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'История обучения 2' }))
