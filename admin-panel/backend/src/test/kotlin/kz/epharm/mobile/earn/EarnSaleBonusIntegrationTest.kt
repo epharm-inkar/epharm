@@ -72,13 +72,13 @@ class EarnSaleBonusIntegrationTest {
                 snapshot, UUID.randomUUID().toString().replace("-", "").repeat(2), "bonus.xlsx", 2, 2,
             )
         }
-        jdbc.update("insert into acc_catalog_barcodes(snapshot_id,ware_id,barcode) values(?,?,?)", active, "aaaa-1", "4600001")
-        jdbc.update("insert into acc_catalog_barcodes(snapshot_id,ware_id,barcode) values(?,?,?)", active, "bbbb-2", "4600002")
+        jdbc.update("insert into acc_catalog_barcodes(snapshot_id,ware_id,barcode) values(?,?,?)", active, "aaaaaaaa-0000-4000-8000-000000000001", "4600001")
+        jdbc.update("insert into acc_catalog_barcodes(snapshot_id,ware_id,barcode) values(?,?,?)", active, "bbbbbbbb-0000-4000-8000-000000000002", "4600002")
         // An old snapshot maps another barcode to the same product: it must not count.
-        jdbc.update("insert into acc_catalog_barcodes(snapshot_id,ware_id,barcode) values(?,?,?)", stale, "aaaa-1", "4600099")
+        jdbc.update("insert into acc_catalog_barcodes(snapshot_id,ware_id,barcode) values(?,?,?)", stale, "aaaaaaaa-0000-4000-8000-000000000001", "4600099")
         jdbc.update("update acc_catalog_state set active_snapshot_id=? where singleton=1", active)
-        jdbc.update("insert into sales_premium_matrix(period, ware_id, name, bonus_per_pack) values (?, 'AAAA-1', 'Полиоксидоний', 200)", month)
-        jdbc.update("insert into sales_premium_matrix(period, ware_id, name, bonus_per_pack) values (?, 'BBBB-2', 'Лонгидаза', 100)", month)
+        jdbc.update("insert into sales_premium_matrix(period, ware_id, name, bonus_per_pack) values (?, 'AAAAAAAA-0000-4000-8000-000000000001', 'Полиоксидоний', 200)", month)
+        jdbc.update("insert into sales_premium_matrix(period, ware_id, name, bonus_per_pack) values (?, 'BBBBBBBB-0000-4000-8000-000000000002', 'Лонгидаза', 100)", month)
     }
 
     @Test
