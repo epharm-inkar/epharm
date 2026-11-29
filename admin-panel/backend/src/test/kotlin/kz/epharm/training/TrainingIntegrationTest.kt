@@ -152,6 +152,8 @@ class TrainingIntegrationTest {
                 description = "Безопасная рекомендация категории",
                 lessons = 1,
                 durationMin = 8,
+                handoutUrl = "/downloads/training-deck.pdf",
+                handoutTitle = "Презентация производителя",
             ).also {
                 it.status = CourseStatus.published
             },
@@ -677,6 +679,9 @@ class TrainingIntegrationTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.status").value("waiting_online"))
             .andExpect(jsonPath("$.stages[0].course.title").value("Основы продукта"))
+            // The producer's deck is offered at the top of the course page (V130).
+            .andExpect(jsonPath("$.stages[0].course.handoutUrl").value("/downloads/training-deck.pdf"))
+            .andExpect(jsonPath("$.stages[0].course.handoutTitle").value("Презентация производителя"))
             .andExpect(jsonPath("$.stages[0].course.lessons[0].title").value("Введение"))
             .andExpect(jsonPath("$.stages[0].course.lessons[0].kind").value("video"))
             .andExpect(

@@ -147,6 +147,9 @@ data class CourseContentDto(
     val description: String,
     val durationMin: Int,
     val lessons: List<CourseLessonDto>,
+    /** The course's own handout to download from the top of its page (V130), or null. */
+    val handoutUrl: String? = null,
+    val handoutTitle: String? = null,
 ) {
     companion object {
         fun of(
@@ -167,6 +170,8 @@ data class CourseContentDto(
                     includeQuizAnswers = it.kind !in GRADED_QUIZ_KINDS,
                 )
             },
+            handoutUrl = entity.handoutUrl?.takeIf { it.isNotBlank() },
+            handoutTitle = entity.handoutTitle?.takeIf { it.isNotBlank() },
         )
     }
 }
