@@ -65,12 +65,20 @@ cp -p "$RELEASE_ROOT/docker-compose.prod.yml" "$stage/docker-compose.prod.yml"
 cp -p "$RELEASE_ROOT/Caddyfile" "$stage/Caddyfile"
 chmod 600 "$stage"/*
 
+# The dump and the two image archives read different things, so they run at the same time: about a minute less per
+# release than one after another (29.11.2026: «выпуск весь занимал 2 минуты»). Each one's exit status is checked.
 docker exec epharm-postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' \
-  > "$stage/epharm.dump"
+  > "$stage/epharm.dump" &
+dump_pid=$!
+( set -o pipefail; docker image save "epharm/backend:$backend_tag" | gzip -1 > "$stage/backend-${backend_tag}.tar.gz" ) &
+backend_pid=$!
+( set -o pipefail; docker image save "epharm/frontend:$frontend_tag" | gzip -1 > "$stage/frontend-${frontend_tag}.tar.gz" ) &
+frontend_pid=$!
+wait "$dump_pid" || { echo 'ERROR: PostgreSQL dump failed' >&2; exit 1; }
+wait "$backend_pid" || { echo 'ERROR: backend image archive failed' >&2; exit 1; }
+wait "$frontend_pid" || { echo 'ERROR: frontend image archive failed' >&2; exit 1; }
 [[ -s "$stage/epharm.dump" ]] || { echo 'ERROR: PostgreSQL dump is empty' >&2; exit 1; }
 docker exec -i epharm-postgres pg_restore --list < "$stage/epharm.dump" > /dev/null
-docker image save "epharm/backend:$backend_tag" | gzip -1 > "$stage/backend-${backend_tag}.tar.gz"
-docker image save "epharm/frontend:$frontend_tag" | gzip -1 > "$stage/frontend-${frontend_tag}.tar.gz"
 gzip -t "$stage/backend-${backend_tag}.tar.gz" "$stage/frontend-${frontend_tag}.tar.gz"
 [[ "$running_backend_id" == "$(docker image inspect --format '{{.Id}}' "epharm/backend:$backend_tag")" \
    && "$running_frontend_id" == "$(docker image inspect --format '{{.Id}}' "epharm/frontend:$frontend_tag")" ]] || {

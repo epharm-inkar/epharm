@@ -214,18 +214,26 @@ prebuild() {  # <tag> <commit> <archive> <archive-sha256>
   export RELEASE_ID="$tag" RELEASE_COMMIT="$commit" BACKEND_RELEASE_ID="$tag" BACKEND_RELEASE_COMMIT="$commit" \
     FRONTEND_RELEASE_ID="$tag" FRONTEND_RELEASE_COMMIT="$commit"
   local compose=(docker compose -p epharm-build --env-file "$APP/.env.prod" -f "$build/docker-compose.prod.yml")
-  local images_at=$SECONDS backend_pid frontend_pid frontend_seconds
+  local images_at=$SECONDS backend_pid frontend_pid frontend_seconds package_pid="" package_log="$OPS/prebuild-$twelve-package.log"
+  # The rollback package backs up what runs now (database, running images), so it is made while the new images
+  # build instead of after them (29.11.2026: 95 s after 58 s of images, now both at once).
+  if cmp -s "$build/docker-compose.prod.yml" "$APP/docker-compose.prod.yml"; then
+    "$APP/tools/release/prepare-backend-only-backup.sh" "$run_backend" "$run_frontend" "$BACKUPS" > "$package_log" 2>&1 &
+    package_pid=$!
+  fi
   "${compose[@]}" build backend > "$OPS/prebuild-$twelve-backend.log" 2>&1 &
   backend_pid=$!
   "${compose[@]}" build frontend > "$OPS/prebuild-$twelve-frontend.log" 2>&1 &
   frontend_pid=$!
   if ! wait "$frontend_pid"; then
     kill "$backend_pid" 2>/dev/null || true
+    [[ -z "$package_pid" ]] || wait "$package_pid" 2>/dev/null || true
     tail -n 20 "$OPS/prebuild-$twelve-frontend.log"
     fail "the frontend image did not build"
   fi
   frontend_seconds=$((SECONDS - images_at))
   if ! wait "$backend_pid"; then
+    [[ -z "$package_pid" ]] || wait "$package_pid" 2>/dev/null || true
     tail -n 20 "$OPS/prebuild-$twelve-backend.log"
     fail "the backend image did not build"
   fi
@@ -237,14 +245,16 @@ prebuild() {  # <tag> <commit> <archive> <archive-sha256>
       || fail "the $component image labels do not name $tag $commit"
   done
   local package="" out
-  if ! cmp -s "$build/docker-compose.prod.yml" "$APP/docker-compose.prod.yml"; then
+  if [[ -z "$package_pid" ]]; then
     say "no rollback package now: the candidate changes the Compose file, the release makes the package after staging it"
-  elif ! out="$("$APP/tools/release/prepare-backend-only-backup.sh" "$run_backend" "$run_frontend" "$BACKUPS" 2>&1)"; then
-    say "no rollback package now, the release makes one: $(tail -n 1 <<<"$out")"
+  elif ! wait "$package_pid"; then
+    say "no rollback package now, the release makes one: $(tail -n 1 "$package_log")"
   else
+    out="$(cat "$package_log")"
     package="$(sed -n 's/^Verified backend-only backup: //p' <<<"$out" | tail -n 1)"
     step package "$package"
   fi
+  rm -f "$package_log"
   {
     printf 'TAG=%s\nCOMMIT=%s\nBUILD=%s\n' "$tag" "$commit" "$build"
     printf 'BACKEND_ID=%s\nFRONTEND_ID=%s\n' "$(image_id "epharm/backend:$tag")" "$(image_id "epharm/frontend:$tag")"

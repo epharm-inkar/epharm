@@ -17,9 +17,6 @@ RUN --mount=type=cache,id=epharm-gradle,target=/root/.gradle,sharing=locked \
     chmod +x gradlew && ./gradlew --no-daemon clean bootJar verifyMerchandisingArtifact -x test
 
 FROM eclipse-temurin:22-jre AS runtime
-# curl нужен для HEALTHCHECK (в JRE-образе его нет). Слой до ARG выпуска, чтобы он не собирался заново.
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
 ARG RELEASE_ID=dev
 ARG RELEASE_COMMIT=unknown
 LABEL org.opencontainers.image.title="Epharm backend" \
@@ -31,7 +28,9 @@ ENV RELEASE_ID="$RELEASE_ID" \
 COPY --from=build /app/build/libs/app.jar app.jar
 EXPOSE 8080
 # Старт может занять время (Flyway-миграции) → start-period.
-HEALTHCHECK --interval=15s --timeout=5s --retries=10 --start-period=90s \
-    CMD curl -fsS http://localhost:8080/api/health || exit 1
+# The check uses bash's own /dev/tcp: no curl, so the image needs no Ubuntu archive (29.11.2026 the archive was down
+# and every CI image build failed on apt-get). While starting it looks every 2 s, so a release sees «healthy» sooner.
+HEALTHCHECK --interval=15s --timeout=5s --retries=10 --start-period=90s --start-interval=2s \
+    CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200'"]
 # Bound heap within the 2 GiB production budget even when JVM ergonomics see host RAM.
 ENTRYPOINT ["java", "-Xmx1280m", "-jar", "/app/app.jar"]
