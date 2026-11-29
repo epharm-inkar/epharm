@@ -49,6 +49,13 @@ class CourseEntity(
     @Column(name = "bonus", nullable = false)
     var bonus: Int = 0,
 
+    /** File downloaded from the top of the course page (the producer's deck), V130. */
+    @Column(name = "handout_url", columnDefinition = "TEXT")
+    var handoutUrl: String? = null,
+
+    @Column(name = "handout_title", columnDefinition = "TEXT")
+    var handoutTitle: String? = null,
+
     @Column(name = "created_by", nullable = false, length = 64)
     var createdBy: String = "",
 

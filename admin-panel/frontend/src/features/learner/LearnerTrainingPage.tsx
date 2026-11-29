@@ -356,6 +356,9 @@ type Course = {
   durationMin?: number
   totalDurationMin?: number
   lessons: Lesson[]
+  /** The course's own file to download from the top of its page (the producer's deck), V130. */
+  handoutUrl?: string | null
+  handoutTitle?: string | null
 }
 
 type Stage = {
@@ -508,7 +511,11 @@ async function saveCardLanguage(language: Lang, tokens: Tokens, lifecycle: Token
  * After sign-in: a language picked here that the card does not know yet goes to the card; otherwise the card's
  * language (picked on another device) applies here. Never chosen anywhere: Kazakh already used here goes to the card.
  */
-function syncCardLanguage(card: string | null | undefined, tokens: Tokens, lifecycle: TokenLifecycle) {
+function syncCardLanguage(
+  card: string | null | undefined,
+  tokens: Tokens,
+  lifecycle: TokenLifecycle,
+) {
   const { language, setLanguage } = useUiStore.getState()
   const saved = card === 'ru' || card === 'kk' ? card : null
   if (languageUnsaved() || (saved === null && language === 'kk')) {
@@ -1578,7 +1585,10 @@ export default function LearnerTrainingPage() {
                 <span className="h-1.5 w-1.5 rounded-full bg-brand-green-500" />{' '}
                 {t('Кабинет фармацевта')}
               </div>
-              <h1 className="mt-1 truncate text-2xl font-extrabold tracking-tight text-ink-900 sm:text-[28px]">
+              <h1
+                // A course name may be long: two lines on a phone instead of «Петровакс: 7 решений дл…» (29.11.2026).
+                className={`mt-1 font-extrabold tracking-tight text-ink-900 ${selected ? 'line-clamp-2 text-lg leading-6 sm:text-[28px] sm:leading-9' : 'truncate text-2xl sm:text-[28px]'}`}
+              >
                 {selected ? selected.programName : sectionTitle[portalSection]}
               </h1>
               {!selected && portalSection === 'home' && (
@@ -2497,7 +2507,10 @@ function ProfileView({
               })}
             />
             {/* The language is kept on the card: the till shows notices from HQ in it (26.11.2026). */}
-            <div className="flex flex-wrap items-center gap-3 py-4 last:pb-0" data-testid="profile-language">
+            <div
+              className="flex flex-wrap items-center gap-3 py-4 last:pb-0"
+              data-testid="profile-language"
+            >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-paper-hover text-brand-green-700">
                 <Languages size={19} />
               </span>
@@ -2586,7 +2599,9 @@ function ProfileRow({
       <span className="min-w-0 flex-1">
         <span className="block text-xs font-bold text-ink-400">{label}</span>
         {/* The whole value, wrapped: the pharmacy with its address was cut with «...» (owner, 26.11.2026). */}
-        <span className="mt-0.5 block break-words text-sm font-extrabold text-ink-800">{value}</span>
+        <span className="mt-0.5 block break-words text-sm font-extrabold text-ink-800">
+          {value}
+        </span>
       </span>
     </div>
   )
@@ -2962,11 +2977,23 @@ function OverviewView({
             return (
               <article
                 key={assignment.id}
-                className="learner-course-card flex flex-col rounded-2xl bg-white p-4 shadow-card sm:p-5"
+                // Tapping the course opens its page; the button below still goes straight to the next lesson
+                // (29.11.2026: «Когда я нажимаю на курс… почему он не открывается?»).
+                className="learner-course-card flex cursor-pointer flex-col rounded-2xl bg-white p-4 shadow-card transition-shadow hover:shadow-lg sm:p-5"
+                onClick={(event) => {
+                  if ((event.target as HTMLElement).closest('button, a')) return
+                  onOpen(assignment)
+                }}
               >
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="line-clamp-3 text-base font-extrabold leading-6 text-ink-900 sm:text-lg">
-                    {assignment.programName}
+                    <button
+                      type="button"
+                      className="text-left hover:text-brand-green-700"
+                      onClick={() => onOpen(assignment)}
+                    >
+                      {assignment.programName}
+                    </button>
                   </h3>
                   {assignment.required && !completed && (
                     <span className="shrink-0 rounded-full bg-paper-hover px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-ink-400">
@@ -3691,6 +3718,10 @@ function AssignmentView({
   const nextLesson = completed
     ? undefined
     : courseLessons.find((lesson) => !lessonCompleted(lesson))
+  const handoutCourse = assignment.stages.find((stage) => stage.course?.handoutUrl)?.course
+  const handout = handoutCourse?.handoutUrl
+    ? { url: handoutCourse.handoutUrl, title: handoutCourse.handoutTitle }
+    : null
   const openNext = async () => {
     if (!nextLesson) return
     if (canStart) await onStart()
@@ -3715,6 +3746,26 @@ function AssignmentView({
             <span className="chip chip-red">{t('Критический приоритет')}</span>
           )}
         </div>
+        {handout && (
+          // The producer's deck right at the top of the course (29.11.2026: «чтобы её можно было где-то скачать сверху»).
+          <a
+            className="mt-4 flex items-center gap-3 rounded-2xl border border-brand-green-100 bg-brand-green-50 px-4 py-3 text-left transition-colors hover:bg-brand-green-100"
+            href={handout.url}
+            download
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-green-700">
+              <Download size={20} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-extrabold leading-5 text-ink-900">
+                {handout.title || t('Презентация курса')}
+              </span>
+              <span className="mt-0.5 block text-xs font-semibold text-ink-500">
+                {/\.pdf$/i.test(handout.url) ? t('Скачать PDF') : t('Скачать')}
+              </span>
+            </span>
+          </a>
+        )}
         {assignment.programShortDescription && (
           <p className="mt-4 max-w-3xl text-sm leading-6 text-ink-600">
             {assignment.programShortDescription}
@@ -3740,10 +3791,12 @@ function AssignmentView({
           <span className="flex items-center gap-1.5">
             <Clock3 size={14} /> {t('Срок: {date}', { date: formatDate(assignment.dueAt) })}
           </span>
-          <span className="flex items-center gap-1.5">
-            <MapPin size={14} />{' '}
-            {[assignment.pharmacyName, assignment.city].filter(Boolean).join(' · ')}
-          </span>
+          {(assignment.pharmacyName || assignment.city) && (
+            <span className="flex items-center gap-1.5">
+              <MapPin size={14} />{' '}
+              {[assignment.pharmacyName, assignment.city].filter(Boolean).join(' · ')}
+            </span>
+          )}
           {assignment.score != null && (
             <span className="flex items-center gap-1.5">
               <Award size={14} /> {t('Результат: {score}%', { score: assignment.score })}
@@ -3752,16 +3805,24 @@ function AssignmentView({
         </div>
         {nextLesson ? (
           <button
-            className="btn btn-primary btn-lg mt-5 w-full sm:w-auto"
+            // A long lesson name wraps under «Продолжить» instead of running out of the button (29.11.2026).
+            className="btn btn-primary btn-lg mt-5 h-auto min-h-11 w-full whitespace-normal py-2.5 sm:w-auto sm:max-w-xl"
             disabled={busy}
             onClick={() => void openNext()}
           >
-            <PlayCircle size={18} />{' '}
-            {busy
-              ? t('Запускаем…')
-              : doneLessons === 0
-                ? t('Начать курс')
-                : t('Продолжить: {title}', { title: nextLesson.title })}
+            <PlayCircle className="shrink-0" size={18} />{' '}
+            {busy ? (
+              t('Запускаем…')
+            ) : doneLessons === 0 ? (
+              t('Начать курс')
+            ) : (
+              <span className="flex min-w-0 flex-col items-start text-left leading-tight">
+                <span>{t('Продолжить')}</span>
+                <span className="mt-0.5 line-clamp-1 text-xs font-semibold opacity-85">
+                  {nextLesson.title}
+                </span>
+              </span>
+            )}
           </button>
         ) : (
           canStart && (
@@ -4018,7 +4079,10 @@ function StageCard({
         <div className="border-t border-ink-100 bg-paper-hover p-5 text-xs font-semibold text-ink-500">
           {t(
             'Завершайте обязательные уроки по порядку. Прогресс сохраняется на сервере автоматически: {done} из {total}.',
-            { done: lessonGroupsDone(lessons, lessonCompleted), total: lessonGroups(lessons).total },
+            {
+              done: lessonGroupsDone(lessons, lessonCompleted),
+              total: lessonGroups(lessons).total,
+            },
           )}
         </div>
       )}
@@ -4494,6 +4558,11 @@ export function LessonPage({
               onSubmit={(answers) => onSubmitQuiz(currentStage, lesson, answers)}
               onOpenLesson={onOpenLesson}
               isLessonTest={lesson.kind === 'quiz'}
+              backToLesson={
+                lesson.kind === 'quiz' && groups.joined[lesson.id] && index > 0
+                  ? () => onOpenLesson(lessons[index - 1].id)
+                  : null
+              }
             />
           )}
 
@@ -4588,46 +4657,53 @@ export function LessonPage({
             )}
         </div>
 
-        <footer
-          id={`lesson-finish-${lesson.id}`}
-          className="scroll-mt-24 border-t border-ink-100 bg-paper-hover p-5 sm:flex sm:items-center sm:justify-end sm:p-6"
-        >
-          {/* No «Назад» here: «К содержанию курса» at the top already leads back (29.11.2026). */}
-          <button
-            className="btn btn-primary btn-md w-full sm:w-auto"
-            disabled={
-              enforced &&
-              (busy ||
-                saving ||
-                (videoLesson && !read && effectiveProgress < threshold) ||
-                (quizLesson && !read) ||
-                (liveLesson && !read && !liveEnded) ||
-                !readerFinished ||
-                !selfCheckFinished)
-            }
-            onClick={finishLesson}
+        {/* An unpassed test has its own buttons; a dead «Сначала пройдите тест» below only confused (29.11.2026). */}
+        {!(enforced && quizLesson && !read) && (
+          <footer
+            id={`lesson-finish-${lesson.id}`}
+            className="scroll-mt-24 border-t border-ink-100 bg-paper-hover p-5 sm:flex sm:items-center sm:justify-end sm:p-6"
           >
-            <Check size={17} />{' '}
-            {enforced && quizLesson && !read
-              ? t('Сначала пройдите тест')
-              : enforced && liveLesson && !read && !liveEnded
-                ? t('Дождитесь окончания эфира')
-                : enforced && videoLesson && !read && effectiveProgress < threshold
-                  ? t('Досмотрите видео')
-                  : enforced && !readerFinished
-                    ? t('Дочитайте урок')
-                    : enforced && !selfCheckFinished
-                      ? t('Ответьте на вопросы самопроверки')
-                      : next
-                        ? read
-                          ? t('Следующий урок')
-                          : t('Урок изучен, дальше')
-                        : t('Завершить курс')}
-          </button>
-        </footer>
+            {/* No «Назад» here: «К содержанию курса» at the top already leads back (29.11.2026). */}
+            <button
+              className="btn btn-primary btn-md w-full sm:w-auto"
+              disabled={
+                enforced &&
+                (busy ||
+                  saving ||
+                  (videoLesson && !read && effectiveProgress < threshold) ||
+                  (quizLesson && !read) ||
+                  (liveLesson && !read && !liveEnded) ||
+                  !readerFinished ||
+                  !selfCheckFinished)
+              }
+              onClick={finishLesson}
+            >
+              <Check size={17} />{' '}
+              {enforced && quizLesson && !read
+                ? t('Сначала пройдите тест')
+                : enforced && liveLesson && !read && !liveEnded
+                  ? t('Дождитесь окончания эфира')
+                  : enforced && videoLesson && !read && effectiveProgress < threshold
+                    ? t('Досмотрите видео')
+                    : enforced && !readerFinished
+                      ? t('Дочитайте урок')
+                      : enforced && !selfCheckFinished
+                        ? t('Ответьте на вопросы самопроверки')
+                        : next
+                          ? read
+                            ? t('Следующий урок')
+                            : t('Урок изучен, дальше')
+                          : t('Завершить курс')}
+            </button>
+          </footer>
+        )}
       </div>
       {viewerAt !== null && viewerAt >= 0 && (
-        <ImageViewer images={viewerImages} startIndex={viewerAt} onClose={() => setViewerAt(null)} />
+        <ImageViewer
+          images={viewerImages}
+          startIndex={viewerAt}
+          onClose={() => setViewerAt(null)}
+        />
       )}
     </article>
   )
