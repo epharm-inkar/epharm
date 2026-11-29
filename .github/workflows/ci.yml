@@ -35,6 +35,7 @@ jobs:
     outputs:
       verified: ${{ steps.tree.outputs.verified }}
       posm: ${{ steps.tree.outputs.posm }}
+      backend: ${{ steps.tree.outputs.backend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +47,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           # Branch protection is strict, so a squash merge has exactly the tree of the pull request head that
           # already passed this whole workflow. Then main only confirms that tree (and still builds the till
@@ -72,10 +74,20 @@ jobs:
               fi
             done
           fi
-          echo "verified=$verified, posm=$posm"
+          # A pull request that changes only the admin frontend or docs cannot change a backend test result: the
+          # eight backend test machines (up to 7 minutes) are skipped for it. Any other file, or any doubt, runs them.
+          backend=true
+          if [[ "$EVENT_NAME" == pull_request && -n "$PR_NUMBER" ]]; then
+            if files="$(gh api "repos/$REPO/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename' 2>/dev/null)" \
+               && [[ -n "$files" ]] && ! grep -Evq '^admin-panel/frontend/|^docs/|\.md$' <<<"$files"; then
+              backend=false
+            fi
+          fi
+          echo "verified=$verified, posm=$posm, backend=$backend"
           {
             echo "verified=$verified"
             echo "posm=$posm"
+            echo "backend=$backend"
           } >> "$GITHUB_OUTPUT"
 
   repo-quality:
@@ -334,7 +346,7 @@ jobs:
     # job before 25.11.2026. The repository is public, so the extra machines cost nothing.
     name: backend / tests ${{ matrix.shard }} of 8
     needs: reuse
-    if: needs.reuse.outputs.verified != 'true'
+    if: needs.reuse.outputs.verified != 'true' && needs.reuse.outputs.backend != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -391,11 +403,17 @@ jobs:
           retention-days: 7
 
   admin-e2e:
-    name: admin / browser e2e against backend
+    # The suite runs one spec at a time against one backend (shared state), 5 minutes in one job: it is dealt out
+    # over three machines, each with its own backend and database (29.11.2026).
+    name: admin / browser e2e ${{ matrix.shard }} of 3
     needs: reuse
     if: needs.reuse.outputs.verified != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       E2E_BACKEND_URL: http://127.0.0.1:18080
       SERVER_PORT: 18080
@@ -419,12 +437,19 @@ jobs:
           # media. Keep this gate independent of the unavailable legacy MinIO
           # image registry. Media/S3 behavior needs its own integration gate.
           docker compose up -d --wait postgres redis
-      - name: Start backend and wait for readiness
+      - name: Start backend
         env:
           SPRING_PROFILES_ACTIVE: dev
         run: |
           nohup admin-panel/backend/gradlew --no-daemon -p admin-panel/backend bootRun >"$RUNNER_TEMP/backend.log" 2>&1 &
           echo $! >"$RUNNER_TEMP/backend.pid"
+      - name: Install browser dependencies while the backend starts
+        working-directory: admin-panel/frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Wait for backend readiness
+        run: |
           for _attempt in {1..90}; do
             if curl --fail --silent "$E2E_BACKEND_URL/api/health" >/dev/null; then
               exit 0
@@ -437,19 +462,14 @@ jobs:
           done
           cat "$RUNNER_TEMP/backend.log" >&2
           exit 1
-      - name: Install browser dependencies
-        working-directory: admin-panel/frontend
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
       - name: Run Playwright suite
         working-directory: admin-panel/frontend
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
       - name: Upload E2E evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: admin-e2e-evidence
+          name: admin-e2e-evidence-${{ matrix.shard }}
           path: |
             admin-panel/frontend/playwright-report/
             admin-panel/frontend/test-results/
@@ -831,6 +851,7 @@ jobs:
           REUSE: ${{ needs.reuse.result }}
           REUSE_VERIFIED: ${{ needs.reuse.outputs.verified }}
           REUSE_POSM: ${{ needs.reuse.outputs.posm }}
+          REUSE_BACKEND: ${{ needs.reuse.outputs.backend }}
           BACKEND_BUILD: ${{ needs.backend-build.result }}
           REPO_QUALITY: ${{ needs.repo-quality.result }}
           OPS_CONTRACT: ${{ needs.ops-contract.result }}
@@ -859,6 +880,11 @@ jobs:
             fi
             echo "Same tree as a green pull request run."
             exit 0
+          fi
+          if [[ "$REUSE_BACKEND" = false ]]; then
+            # Only the admin frontend or docs changed: the backend tests were skipped on purpose.
+            test "$BACKEND" = skipped
+            BACKEND=success
           fi
           required=(
             "$REPO_QUALITY" "$OPS_CONTRACT" "$P0_CONFIG" "$ADMIN" "$STOREFRONT"

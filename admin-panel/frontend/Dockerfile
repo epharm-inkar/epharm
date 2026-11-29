@@ -25,7 +25,9 @@ ENV VITE_RELEASE_ID=$VITE_RELEASE_ID \
 # SENTRY_AUTH_TOKEN is intentionally never accepted as a build argument: Docker
 # build args and layers are not an appropriate secret transport. Upload hidden
 # source maps in CI, then let this image build delete its private copies.
-RUN npm run build
+# Types are checked by CI («admin / lint, typecheck, test and build») on the same tree; here only the bundle is built
+# (29.11.2026: tsc made 40 of the 49 s of this step on the server).
+RUN npx vite build
 # A build without source-map credentials must not publish maps to nginx.
 RUN find dist -type f -name '*.map' -delete
 
