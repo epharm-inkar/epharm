@@ -4180,7 +4180,10 @@ export function LessonPage({
   // Text and video lessons are read part by part; for a link, a file or a test the text is only an
   // instruction and stays a plain block without a reading pause.
   const readingLesson = !lesson.kind || lesson.kind === 'text' || lesson.kind === 'video'
-  const textGated = readingLesson && !!lesson.content?.trim()
+  // The text under a video is read alongside it and never holds the button: the watched video is
+  // enough (29.11.2026: «Как только видео закончено, всё, он может дальше идти»). A reviewer's card
+  // waits for no text at all.
+  const textGated = readingLesson && !videoLesson && !reviewer && !!lesson.content?.trim()
   const readerFinished = read || !textGated || !!readerDone[lesson.id]
   const selfCheckFinished = read || selfCheckQuestions.length === 0 || !!selfCheckDone[lesson.id]
   const lessonTitles = Object.fromEntries(lessons.map((item) => [item.id, item.title]))
@@ -4448,7 +4451,7 @@ export function LessonPage({
             <LessonReader
               key={lesson.id}
               content={lesson.content}
-              gated={!read && enforced && !reviewer}
+              gated={!read && enforced && textGated}
               // Without a self-check the lesson's own button below finishes it: no second «Готово» here.
               finishLabel={selfCheckQuestions.length > 0 ? t('К самопроверке') : null}
               onFinished={() => {

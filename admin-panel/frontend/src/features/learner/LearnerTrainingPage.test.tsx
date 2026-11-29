@@ -1246,6 +1246,88 @@ describe('learner training portal', () => {
     }
   })
 
+  it.each([false, true])(
+    'lets a watched video lesson go on without paging through its text (reviewer: %s)',
+    async (courseReviewer) => {
+      // 29.11.2026: «Как только видео закончено, всё, он может дальше идти». The text under a video
+      // is read alongside it and never holds the lesson's button, for a pharmacist and a reviewer alike.
+      localStorage.setItem('epharm.learner.tokens', JSON.stringify(tokens))
+      const lesson = {
+        id: 'lesson-video',
+        title: 'Видеоурок с текстом',
+        kind: 'video',
+        videoUrl: '/lesson.mp4',
+        content:
+          '2.1. Торговый зал аптеки\n\nПеред началом смены проверьте проходы.\n\n2.2. Действия при пожаре\n\nСообщите руководителю и вызовите 112.',
+        durationMin: 2,
+        order: 0,
+        progressPct: 0,
+        attachments: [],
+      }
+      const assignment = {
+        id: 'assignment-1',
+        programName: 'Быстрый старт',
+        pharmacyName: 'Ауэзова 134',
+        city: 'Алматы',
+        status: 'in_progress',
+        format: 'online',
+        progressPct: 0,
+        startedAt: '2026-11-26T10:00:00Z',
+        stages: [
+          {
+            id: 'stage-1',
+            title: 'Курс',
+            type: 'online_course',
+            status: 'in_progress',
+            progressPct: 0,
+            course: { id: 'course-1', title: 'Курс', lessons: [lesson] },
+          },
+        ],
+      }
+      const saves: Array<{ progressPct: number }> = []
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const path = String(input)
+        if (path === '/api/mobile/auth/me') {
+          return json({
+            id: 'ph-1',
+            name: 'Айжан',
+            phone: '+77070000000',
+            pharmacyName: 'Ауэзова 134',
+            city: 'Алматы',
+            courseReviewer,
+          })
+        }
+        if (path === '/api/mobile/training/assignments/assignment-1') return json(assignment)
+        if (path === '/api/mobile/training' && (!init?.method || init.method === 'GET')) {
+          return json({ total: 1, inProgress: 1, completed: 0, overdue: 0, assignments: [assignment] })
+        }
+        if (path.endsWith('/stages/stage-1/lessons/lesson-video') && init?.method === 'PATCH') {
+          saves.push(JSON.parse(String(init.body)))
+          return json(assignment)
+        }
+        return json({ message: `Unexpected request: ${path}` }, 500)
+      })
+
+      renderPortal('/learn/course/assignment-1/lesson/lesson-video')
+      const video = (await screen.findByLabelText('Видео урока')) as HTMLVideoElement
+      // The text has two parts and stays on the first one: nobody pages through it.
+      expect(screen.getByText(/Часть 1 из 2/)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Читайте ещё/ })).not.toBeInTheDocument()
+      Object.defineProperty(video, 'duration', { configurable: true, value: 6 })
+      Object.defineProperty(video, 'played', {
+        configurable: true,
+        value: { length: 1, start: () => 0, end: () => 6 },
+      })
+      video.currentTime = 6
+      fireEvent.timeUpdate(video)
+
+      // The watched video is saved as finished, and the button leads on.
+      await waitFor(() => expect(saves.some((save) => save.progressPct === 100)).toBe(true))
+      expect(screen.queryByText(/Дочитайте урок/)).not.toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: 'Завершить курс' })).toBeEnabled()
+    },
+  )
+
   it.each([true, false])(
     'shows only the score after a quiz attempt and reload (passed: %s)',
     async (passed) => {
