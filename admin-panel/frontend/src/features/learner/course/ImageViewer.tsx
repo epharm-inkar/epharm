@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useLearnerT } from '../learner-i18n'
 
@@ -126,9 +127,12 @@ export function ImageViewer({
     }
   }
 
-  return (
+  // Rendered into <body> with an opaque backdrop: inside the lesson card a transformed ancestor would turn
+  // `fixed` into «relative to the card», and the translucent backdrop let the page show through (29.11.2026).
+  return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex flex-col bg-black/95 text-white"
+      className="fixed inset-0 z-[80] flex flex-col text-white"
+      style={{ backgroundColor: 'rgb(10, 14, 16)' }}
       role="dialog"
       aria-modal="true"
       aria-label={image.title}
@@ -217,6 +221,7 @@ export function ImageViewer({
           ))}
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   )
 }

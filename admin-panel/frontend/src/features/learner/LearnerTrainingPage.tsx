@@ -65,7 +65,7 @@ import { CoursePath } from './course/CoursePath'
 import { FinalTest } from './course/FinalTest'
 import { LessonBlock, LessonReader } from './course/LessonReader'
 import { ImageViewer } from './course/ImageViewer'
-import { lessonGroups, lessonGroupsDone } from './course/lessonGroups'
+import { lessonGroups, lessonGroupsDone, lessonCountKey } from './course/lessonGroups'
 import { documentOf, scrollToTopOf } from './course/frameWindow'
 import { lessonMinutes, lessonSections } from './course/lessonContent'
 import { SelfCheck, type SelfCheckQuestion } from './course/SelfCheck'
@@ -3971,7 +3971,7 @@ function StageCard({
         </div>
         {lessons.length > 0 && (
           <div className="mt-3 text-xs font-semibold text-ink-400">
-            {t('{count} урока · {minutes} мин', {
+            {t(lessonCountKey(lessonGroups(lessons).total), {
               count: lessonGroups(lessons).total,
               minutes:
                 stage.course?.durationMin ??
@@ -4490,6 +4490,7 @@ export function LessonPage({
               lessonTitles={lessonTitles}
               onSubmit={(answers) => onSubmitQuiz(currentStage, lesson, answers)}
               onOpenLesson={onOpenLesson}
+              isLessonTest={lesson.kind === 'quiz'}
             />
           )}
 

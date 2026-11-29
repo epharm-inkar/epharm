@@ -31,6 +31,16 @@ export function lessonGroups(lessons: readonly GroupableLesson[]): LessonGroups 
   return { numberOf, joined, total }
 }
 
+/** The i18n key for «N уроков · M мин» with the Russian plural form of «урок» (1 урок, 2 урока, 5 уроков). */
+export function lessonCountKey(count: number): string {
+  const tens = count % 100
+  const ones = count % 10
+  if (tens >= 11 && tens <= 14) return '{count} уроков · {minutes} мин'
+  if (ones === 1) return '{count} урок · {minutes} мин'
+  if (ones >= 2 && ones <= 4) return '{count} урока · {minutes} мин'
+  return '{count} уроков · {minutes} мин'
+}
+
 /** Lessons finished: a lesson counts when every record in it is done. */
 export function lessonGroupsDone<T extends GroupableLesson>(
   lessons: readonly T[],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lessonGroups, lessonGroupsDone } from './lessonGroups'
+import { lessonCountKey, lessonGroups, lessonGroupsDone } from './lessonGroups'
 
 const petrovax = [
   { id: 'about', kind: 'video' },
@@ -44,5 +44,13 @@ describe('lessonGroups', () => {
     expect(lessonGroupsDone(petrovax, (lesson) => done.has(lesson.id))).toBe(1)
     done.add('q1')
     expect(lessonGroupsDone(petrovax, (lesson) => done.has(lesson.id))).toBe(2)
+  })
+
+  it('says «1 урок», «3 урока», «10 уроков», «12 уроков», «21 урок»', () => {
+    expect(lessonCountKey(1)).toBe('{count} урок · {minutes} мин')
+    expect(lessonCountKey(3)).toBe('{count} урока · {minutes} мин')
+    expect(lessonCountKey(10)).toBe('{count} уроков · {minutes} мин')
+    expect(lessonCountKey(12)).toBe('{count} уроков · {minutes} мин')
+    expect(lessonCountKey(21)).toBe('{count} урок · {minutes} мин')
   })
 })
