@@ -70,7 +70,7 @@ describe('the course screen', () => {
     render(<Preview course={mixedCourse()} />)
     await user.click(screen.getByRole('button', { name: 'Начать курс' }))
     expect(screen.getByText('Урок 1 из 4')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Введение' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Введение' })).toBeInTheDocument()
   })
 
   it('opens a lesson from the path, also a late one: nothing waits for the lessons before it', async () => {

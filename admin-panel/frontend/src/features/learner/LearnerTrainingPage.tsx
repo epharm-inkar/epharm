@@ -1579,27 +1579,26 @@ export default function LearnerTrainingPage() {
         <div
           className={`learner-content min-w-0 pb-24 lg:pb-4 ${selected ? 'is-focus lg:col-span-2 lg:mx-auto lg:w-full lg:max-w-6xl' : ''}`}
         >
-          <header className="learner-page-header">
-            <div className="min-w-0">
-              <div className="hidden items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-green-700 sm:flex">
-                <span className="h-1.5 w-1.5 rounded-full bg-brand-green-500" />{' '}
-                {t('Кабинет фармацевта')}
+          {/* In a course or lesson the page has its own back button and title: the portal header there only repeated
+              the course name and took a third of a phone screen (29.11.2026: «в Header некрасиво»). */}
+          {!selected && (
+            <header className="learner-page-header">
+              <div className="min-w-0">
+                <div className="hidden items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-green-700 sm:flex">
+                  <span className="h-1.5 w-1.5 rounded-full bg-brand-green-500" />{' '}
+                  {t('Кабинет фармацевта')}
+                </div>
+                <h1 className="mt-1 truncate text-2xl font-extrabold tracking-tight text-ink-900 sm:text-[28px]">
+                  {sectionTitle[portalSection]}
+                </h1>
+                {portalSection === 'home' && (
+                  <p className="mt-1 text-sm text-ink-500">
+                    {pharmacist?.pharmacyName || t('Аптека не назначена')}
+                    {pharmacist?.city ? ` · ${pharmacist.city}` : ''}
+                  </p>
+                )}
               </div>
-              <h1
-                // A course name may be long: two lines on a phone instead of «Петровакс: 7 решений дл…» (29.11.2026).
-                className={`mt-1 font-extrabold tracking-tight text-ink-900 ${selected ? 'line-clamp-2 text-lg leading-6 sm:text-[28px] sm:leading-9' : 'truncate text-2xl sm:text-[28px]'}`}
-              >
-                {selected ? selected.programName : sectionTitle[portalSection]}
-              </h1>
-              {!selected && portalSection === 'home' && (
-                <p className="mt-1 text-sm text-ink-500">
-                  {pharmacist?.pharmacyName || t('Аптека не назначена')}
-                  {pharmacist?.city ? ` · ${pharmacist.city}` : ''}
-                </p>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              {!selected && (
+              <div className="flex items-center gap-2">
                 <button
                   className="btn btn-outline btn-md hidden shrink-0 sm:inline-flex"
                   disabled={busy}
@@ -1607,17 +1606,17 @@ export default function LearnerTrainingPage() {
                 >
                   <RefreshCw className={busy ? 'animate-spin' : ''} size={16} /> {t('Обновить')}
                 </button>
-              )}
-              <LanguageSwitcher compact onPick={pickLanguage} />
-              <button
-                className="btn btn-outline btn-icon shrink-0 lg:hidden"
-                onClick={() => void logout()}
-                aria-label={t('Выйти')}
-              >
-                <LogOut size={17} />
-              </button>
-            </div>
-          </header>
+                <LanguageSwitcher compact onPick={pickLanguage} />
+                <button
+                  className="btn btn-outline btn-icon shrink-0 lg:hidden"
+                  onClick={() => void logout()}
+                  aria-label={t('Выйти')}
+                >
+                  <LogOut size={17} />
+                </button>
+              </div>
+            </header>
+          )}
 
           {!loading && pharmacist?.status === 'pending' && (
             <div
@@ -4383,7 +4382,7 @@ export function LessonPage({
             })}
             {groups.joined[lesson.id] && ` · ${t('тест урока')}`}
           </div>
-          <h2 className="mt-2 text-2xl font-extrabold text-ink-900 sm:text-3xl">{lesson.title}</h2>
+          <h1 className="mt-2 text-2xl font-extrabold text-ink-900 sm:text-3xl">{lesson.title}</h1>
           {lesson.description && (
             <p className="mt-3 max-w-3xl text-sm leading-6 text-ink-500">{lesson.description}</p>
           )}

@@ -70,6 +70,7 @@ function fixture(refreshPending = false) {
       <Routes>
         <Route path="/learn" element={<LearnerTrainingPage />} />
         <Route path="/learn/course/:assignmentId" element={<LearnerTrainingPage />} />
+        <Route path="/learn/training" element={<LearnerTrainingPage />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -93,7 +94,9 @@ async function start(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: 'Начать курс' }))
 }
 async function changeAccount(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Выйти', exact: true }))
+  // A course has no portal header (29.11.2026): the learner goes back to the portal and logs out there.
+  await user.click(screen.getByRole('button', { name: 'Обучение', exact: true }))
+  await user.click(screen.getAllByRole('button', { name: 'Выйти', exact: true })[0])
   await user.type(
     await screen.findByRole('textbox', { name: 'ИИН или номер телефона' }),
     '000000000002',
