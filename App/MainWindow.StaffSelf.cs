@@ -54,6 +54,9 @@ public partial class MainWindow
 
         _selfStatusTimer.Tick += async (_, _) => await RefreshSelfStatusAsync();
         _selfStatusTimer.Start();
+        // While nobody is known at the till, look again every 30 s: the cashier may sign in to Standard-N at any moment.
+        _cashierProbeTimer.Tick += async (_, _) => { if (CurrentSelfUserId().Length == 0) await ProbeCashierAsync(); };
+        _cashierProbeTimer.Start();
         _selfWindowRefresh.Tick += async (_, _) => await RefreshOpenSelfWindowAsync();
         Closed += (_, _) => DisposeStaffSelfTray();
         Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => _ = RefreshSelfStatusAsync()));
@@ -66,6 +69,7 @@ public partial class MainWindow
     private void DisposeStaffSelfTray()
     {
         _selfStatusTimer.Stop();
+        _cashierProbeTimer.Stop();
         _selfWindowRefresh.Stop();
         _selfWindow?.Close();
         DisposeHqMessages();
@@ -87,6 +91,30 @@ public partial class MainWindow
     /// <summary>Standard-N user id of the cashier currently signed in at this till (from the receipt reader).</summary>
     private string CurrentSelfUserId() => (_currentPharmacistId ?? "").Trim();
 
+    /// <summary>
+    /// Shown while ePharm does not know who is signed in at this till. Until 1.0.103 the till learned the cashier only from
+    /// the first scanned product, so a signed-in cashier read «Войдите в Стандарт-Н» (owner 30.11.2026, Kyzylorda Abaya 43).
+    /// </summary>
+    internal const string UnknownCashierNotice =
+        "ePharm ещё не узнал вас. Проверьте, что в Стандарт-Н вы вошли под своим пользователем, и пробейте первый товар в чеке: " +
+        "ePharm узнает вас сам, отдельный вход не нужен.";
+
+    private readonly DispatcherTimer _cashierProbeTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private int _cashierProbeRunning;
+
+    /// <summary>
+    /// Asks the Standard-N database who is signed in at this till, without waiting for a scanned product (owner's «да»
+    /// 27.11.2026: recognise the pharmacist without a receipt). Runs off the UI thread; a database error keeps what is known.
+    /// </summary>
+    private async Task ProbeCashierAsync()
+    {
+        if (CurrentSelfUserId().Length > 0) return;
+        if (System.Threading.Interlocked.Exchange(ref _cashierProbeRunning, 1) == 1) return;
+        try { await Task.Run(RefreshCurrentPharmacistFromStandardNDb); }
+        catch (Exception ex) { Log($"Кассир из БД Стандарт-Н не прочитан: {ex.GetBaseException().Message}"); }
+        finally { System.Threading.Interlocked.Exchange(ref _cashierProbeRunning, 0); }
+    }
+
     private PosmSelfRequestDto? SelfRequest(bool link = true, string? phone = null, string? password = null)
     {
         var user = CurrentSelfUserId();
@@ -99,6 +127,7 @@ public partial class MainWindow
     private async Task RefreshSelfStatusAsync()
     {
         if (_epharm == null || _selfTray == null) return;
+        await ProbeCashierAsync();
         var request = SelfRequest(link: false);
         if (request == null)
         {
@@ -189,11 +218,12 @@ public partial class MainWindow
 
     private async Task<StaffSelfModel> LoadSelfModelAsync()
     {
+        await ProbeCashierAsync();
         var request = SelfRequest(link: true);
         if (request == null)
             return new StaffSelfModel
             {
-                Notice = "Войдите в Стандарт-Н под своим пользователем: ePharm узнает вас автоматически, отдельный вход не нужен.",
+                Notice = UnknownCashierNotice,
                 TasksCount = TasksCountForSelf(), TasksOnline = _taskKioskOnline,
             };
         var result = await _epharm!.GetSelfAsync(request);

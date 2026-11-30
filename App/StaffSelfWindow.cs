@@ -88,6 +88,7 @@ namespace CustomerDisplay
         /// <summary>«Отправить» in the IIN form (1.0.101): the checked IIN (digits only) and the clean full name.</summary>
         public event Action<string, string>? SubmitIdentityRequested;
         private TextBlock? _tasksText;
+        private Button? _tasksOpen;
         private TextBlock? _messagesText;
 
         private readonly TextBox _phone = NewField("+7 ___ ___ __ __");
@@ -446,16 +447,16 @@ namespace CustomerDisplay
         private UIElement BuildTasks(StaffSelfModel model)
         {
             var count = model.TasksCount ?? 0;
-            var row = new Grid { Margin = new Thickness(16, 10, 16, 0) };
+            // The block is the last one in the window: its own bottom margin keeps it off the card edge (owner 30.11.2026).
+            var row = new Grid { Margin = new Thickness(16, 12, 16, 16) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = model.HqTasks.Count > 0 ? "Задания по выкладке" : "Задания", Foreground = Brush("#6B7280"), FontSize = 12 });
             _tasksText = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold };
-            ShowTasks(count, model.TasksOnline);
             text.Children.Add(_tasksText);
             row.Children.Add(text);
-            var open = new Button
+            var open = _tasksOpen = new Button
             {
                 Content = "Открыть", Padding = new Thickness(14, 6, 14, 6), FontSize = 13, FontWeight = FontWeights.SemiBold,
                 Foreground = Brush("#112B33"), Background = Brush("#E7EDEF"), BorderThickness = new Thickness(0), Cursor = Cursors.Hand,
@@ -464,6 +465,7 @@ namespace CustomerDisplay
             open.Click += (_, _) => OpenTasksRequested?.Invoke();
             Grid.SetColumn(open, 1);
             row.Children.Add(open);
+            ShowTasks(count, model.TasksOnline);
             return new Border
             {
                 Margin = new Thickness(0), Padding = new Thickness(0), Child = row,
@@ -547,6 +549,8 @@ namespace CustomerDisplay
             if (_tasksText == null) return;
             _tasksText.Text = !online ? "Нет связи, повторим позже" : count == 0 ? "Новых заданий нет" : count + " " + Plural(count, "задание", "задания", "заданий");
             _tasksText.Foreground = Brush(count > 0 && online ? "#B23127" : "#171A2F");
+            // «Открыть» only when there is something to open (owner 30.11.2026: «Новых заданий нет. Открыть, открыть что?»).
+            if (_tasksOpen != null) _tasksOpen.Visibility = count > 0 && online ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>After a successful save: the typed values are on the server, the inputs start empty.</summary>

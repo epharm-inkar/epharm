@@ -86,6 +86,20 @@ internal static partial class Program
         {
             Notice = "Не нашли вас в справочнике Стандарт-Н: попросите МАС заполнить ИИН в вашей карточке пользователя",
         }),
+        // 1.0.103: nobody known at the till yet (no database access, no product scanned): the new message, the tasks row
+        // without «Открыть» when nothing is new, and with it when there are tasks (owner 30.11.2026).
+        ("staff-self-12-unknown-cashier", new StaffSelfModel
+        {
+            Notice = "ePharm ещё не узнал вас. Проверьте, что в Стандарт-Н вы вошли под своим пользователем, и пробейте первый товар в чеке: " +
+                "ePharm узнает вас сам, отдельный вход не нужен.",
+            TasksCount = 0,
+        }),
+        ("staff-self-13-unknown-cashier-tasks", new StaffSelfModel
+        {
+            Notice = "ePharm ещё не узнал вас. Проверьте, что в Стандарт-Н вы вошли под своим пользователем, и пробейте первый товар в чеке: " +
+                "ePharm узнает вас сам, отдельный вход не нужен.",
+            TasksCount = 2,
+        }),
         // 1.0.101: a Standard-N user without an IIN types it and the full name, the office confirms.
         ("staff-self-9-iin-form", new StaffSelfModel
         {
