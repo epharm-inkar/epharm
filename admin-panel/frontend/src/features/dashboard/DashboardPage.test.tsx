@@ -82,6 +82,22 @@ function mkSummary(over: Partial<DashboardSummaryDto> = {}): DashboardSummaryDto
       { date: '2026-11-02', shown: 0, sold: 0, soldUnder2m: 0, revenue: 0, pharmacies: 0 },
       { date: '2026-11-03', shown: 1000, sold: 400, soldUnder2m: 240, revenue: 50_000, pharmacies: 12 },
     ],
+    promo: {
+      activePromos: 110,
+      receipts: 20_000,
+      revenue: 60_000_000,
+      promoReceipts: 700,
+      packs: 812.6,
+      amount: 1_500_000,
+      bonus: 64_000,
+      pharmacies: 300,
+      pharmacists: 410,
+      daily: [
+        { date: '2026-11-01', receipts: 10_000, revenue: 30_000_000, promoReceipts: 300, packs: 350, amount: 700_000, bonus: 30_000 },
+        { date: '2026-11-02', receipts: 0, revenue: 0, promoReceipts: 0, packs: 0, amount: 0, bonus: 0 },
+        { date: '2026-11-03', receipts: 10_000, revenue: 30_000_000, promoReceipts: 400, packs: 462.6, amount: 800_000, bonus: 34_000 },
+      ],
+    },
     ...over,
   }
 }
@@ -266,14 +282,44 @@ describe('DashboardPage — период для всей страницы', () =
     expect(screen.getByTestId('an-few-days')).toBeInTheDocument()
   })
 
-  it('блок «Как считаются цифры» объясняет показ, продажу, 2 минуты и время Алматы', () => {
+  it('блок «Как считаются цифры» объясняет показ, продажу, промо и время Алматы, без «2 минут»', () => {
     renderPage()
     const how = screen.getByTestId('an-how')
     expect(how).toHaveTextContent('по времени Алматы')
     expect(how).toHaveTextContent('в том же чеке')
     expect(how).toHaveTextContent('Купили следующим чеком: не считается')
-    expect(how).toHaveTextContent('не позже 2 минут')
-    expect(how).toHaveTextContent('отчёт производителю')
+    expect(how).toHaveTextContent('любая продажа, по подсказке или без')
+    expect(how).not.toHaveTextContent('2 минут')
+  })
+
+  it('промо-товары: все продажи по чекам, сколько, на какую сумму, какая доля чеков, бонус', () => {
+    renderPage()
+    const promo = screen.getByTestId('an-promo')
+    expect(promo).toHaveTextContent('Активных промо в админке: 110')
+    const kpis = screen.getByTestId('an-promo-kpis')
+    expect(kpis).toHaveTextContent('Продано промо-товаров, упаковок')
+    expect(kpis).toHaveTextContent('813')
+    expect(kpis).toHaveTextContent('в 700 чеках')
+    expect(kpis).toHaveTextContent('2,5% от суммы всех чеков')
+    expect(kpis).toHaveTextContent('3,5%')
+    expect(kpis).toHaveTextContent('700 из 20 000 чеков')
+    expect(kpis).toHaveTextContent('Бонус фармацевтам за эти продажи')
+    expect(screen.getByTestId('an-promo-small')).toHaveTextContent('410')
+    expect(screen.getByTestId('an-promo-charts')).toBeInTheDocument()
+    // promo goes before the tips
+    expect(promo.compareDocumentPosition(screen.getByTestId('an-hints')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('без блока промо от старого сервера страница не ломается', () => {
+    setSummary(mkSummary({ promo: undefined }))
+    renderPage()
+    expect(screen.queryByTestId('an-promo')).not.toBeInTheDocument()
+    expect(screen.getByTestId('dash-summary-kpis')).toBeInTheDocument()
+  })
+
+  it('панель периода прилипает к верху при прокрутке', () => {
+    renderPage()
+    expect(screen.getByTestId('an-period').className.split(' ')).toEqual(expect.arrayContaining(['sticky', '-top-4']))
   })
 })
 
@@ -313,12 +359,11 @@ describe('DashboardPage — рендер', () => {
     expect(kpis).toHaveTextContent('Показано подсказок')
     expect(kpis).toHaveTextContent('Продано по подсказке')
     expect(kpis).toHaveTextContent('33,3% от показов')
-    expect(kpis).toHaveTextContent('Из них за 2 минуты')
-    expect(kpis).toHaveTextContent('60% от продаж')
+    expect(screen.queryByText(/за 2 минуты/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/медиана/i)).not.toBeInTheDocument()
     expect(screen.queryByText('из 6')).not.toBeInTheDocument()
     expect(screen.queryByText('Активных правил')).not.toBeInTheDocument()
     expect(screen.queryByText(/Отчёты производителю/)).not.toBeInTheDocument()
-    expect(screen.getByTestId('an-small-kpis')).toHaveTextContent('1 мин 54 с')
   })
 
   it('топ-3 списка показывают реальные строки', () => {
@@ -365,7 +410,8 @@ describe('DashboardPage — рендер', () => {
 
   it('на телефоне KPI и топ-списки идут в 2 и 1 колонку, на широком экране как раньше', () => {
     renderPage()
-    expect(screen.getByTestId('dash-summary-kpis').className).toMatch(/\bgrid-cols-2\b.*\blg:grid-cols-4\b/)
+    expect(screen.getByTestId('an-promo-kpis').className).toMatch(/\bgrid-cols-2\b.*\blg:grid-cols-4\b/)
+    expect(screen.getByTestId('dash-summary-kpis').className).toMatch(/\bgrid-cols-2\b.*\blg:grid-cols-3\b/)
     const top = screen.getByTestId('dash-top-rules').closest('.grid') as HTMLElement
     expect(top.className).toMatch(/\bgrid-cols-1\b.*\blg:grid-cols-3\b/)
   })
@@ -495,10 +541,9 @@ describe('DashboardPage — Журнал показов и продаж (V032)',
     expect(within(pos1).getByText('Цитрамон-П табл №10')).toBeInTheDocument()
     expect(screen.getByTestId('recan-units-sale_1#0')).toHaveTextContent('2 шт')
     expect(screen.getByTestId('recan-units-sale_1#1')).toHaveTextContent('1 шт')
-    // конвертированный показ → chip «Продано · 1 мин 5 с» (65 сек)
-    expect(screen.getByText(/Продано · 1 мин 5 с/)).toBeInTheDocument()
-    // чип «через 1 мин 5 с после показа» — ровно на ОДНОЙ позиции (рекомендованный товар)
-    expect(screen.getAllByText(/через 1 мин 5 с после показа/)).toHaveLength(1)
+    // 01.12.2026: время до продажи не показываем, проданный показ отмечен просто «Продажа»
+    expect(within(screen.getByTestId('recan-row-rec_1')).getByText('Продажа')).toBeInTheDocument()
+    expect(screen.getByTestId("recan-table")).not.toHaveTextContent("после показа")
   })
 
   it('пустой период → Empty', () => {
@@ -520,15 +565,15 @@ describe('DashboardPage — Журнал показов и продаж (V032)',
     expect(screen.getByTestId('recan-row-sale_1#0')).not.toHaveTextContent('после показа')
   })
 
-  it('сохраняет достоверный нулевой интервал продажи', () => {
+  it('время до продажи в журнале не показывается и при нулевом интервале', () => {
     const analytics = mkAnalytics()
     analytics.log[0].secondsToSale = 0
     analytics.log[1].secondsToSale = 0
     setAnalytics(analytics)
     renderPage()
 
-    expect(screen.getByTestId('recan-row-rec_1')).toHaveTextContent('Продано · 0 с')
-    expect(screen.getByTestId('recan-row-sale_1#0')).toHaveTextContent('через 0 с после показа')
+    expect(screen.getByTestId('recan-row-rec_1')).not.toHaveTextContent('0 с')
+    expect(screen.getByTestId('recan-row-sale_1#0')).not.toHaveTextContent('после показа')
   })
 
   it('переключает страницы и показывает полный размер журнала', async () => {
@@ -600,15 +645,15 @@ describe('DashboardPage: подсказки «?» и ширина журнала
     expect(screen.getByRole('button', { name: 'Что это? Продано по подсказке' })).toHaveAccessibleDescription(
       /следующий чек уже не считается/,
     )
-    expect(screen.getByRole('button', { name: 'Что это? Из них за 2 минуты' })).toHaveAccessibleDescription(
-      /не позже 2 минут после показа/,
+    expect(screen.getByRole('button', { name: 'Что это? Доля чеков с промо-товаром' })).toHaveAccessibleDescription(
+      /хотя бы один промо-товар/,
     )
     expect(
       screen.getByRole('button', { name: 'Что это? Сумма проданного по подсказкам' }),
     ).toHaveAccessibleDescription(/не выручка чеков и не бонусы/)
     expect(
-      screen.getByRole('button', { name: 'Что это? Время до продажи, медиана' }),
-    ).toHaveAccessibleDescription(/Половина продаж/)
+      screen.getByRole('button', { name: 'Что это? Бонус фармацевтам за эти продажи' }),
+    ).toHaveAccessibleDescription(/бонус за упаковку из карточки промо/)
   })
 
   it('таблица журнала лежит в своём прокручиваемом блоке и тянется на всю его ширину', () => {
@@ -631,9 +676,8 @@ describe('DashboardPage: подсказки «?» и ширина журнала
 
 describe('DashboardPage — маленькие доли', () => {
   it('24 продажи из 74 579 показов это 0,03%, а не «0%»', () => {
-    setSummary(mkSummary({ impressions: 74_579, accepts: 24, convRate: 0, soldUnder2m: 10 }))
+    setSummary(mkSummary({ impressions: 74_579, accepts: 24, convRate: 0 }))
     renderPage()
     expect(screen.getByTestId('dash-summary-kpis')).toHaveTextContent('0,03% от показов')
-    expect(screen.getByTestId('dash-summary-kpis')).toHaveTextContent('41,7% от продаж')
   })
 })

@@ -349,6 +349,49 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$.totalElements").value(3))
     }
 
+    /**
+     * 01.12.2026: promo sales come from receipts, every sale counts. Only ACTIVE promos, matched by any of their
+     * barcodes; bonus = packs × bonus per pack of the promo; receipts outside the chosen days are not counted.
+     */
+    @Test
+    fun `summary counts every sale of active promo products by receipts`() {
+        jdbcTemplate.update("DELETE FROM promos WHERE id LIKE 'pr_dash_%'")
+        val othersActive = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM promos WHERE status = 'active'", Long::class.java)!!
+        fun promo(id: String, status: String, barcode: String, barcodes: String) = jdbcTemplate.update(
+            "INSERT INTO promos (id, title, status, brand, barcode, barcodes, tiers) VALUES (?, ?, ?, 'Brand', ?, CAST(? AS jsonb), CAST(? AS jsonb))",
+            id, "Promo $id", status, barcode, barcodes, """[{"bonus": 100, "price": 1500, "minQty": 1}]""",
+        )
+        promo("pr_dash_active", "active", "111", """["111", "112"]""")
+        promo("pr_dash_paused", "paused", "222", """["222"]""")
+        val today = LocalDate.now(AnalyticsPeriod.ALMATY)
+        fun sale(id: String, daysAgo: Long, total: Long, items: String) = jdbcTemplate.update(
+            "INSERT INTO pos_sales (id, pharmacist_id, pharmacy_id, total_amount, items, printed_at, pharmacist_source) " +
+                "VALUES (?, 'ph_1', 'ph_hi', ?, CAST(? AS jsonb), ?, 'posm_internal')",
+            id, total, items, Timestamp.from(today.minusDays(daysAgo).atTime(12, 0).atZone(AnalyticsPeriod.ALMATY).toInstant()),
+        )
+        sale("dash_s1", 0, 3_500, """[{"qty": 2.0, "barcode": "112", "total": 3000}, {"qty": 1.0, "barcode": "999", "total": 500}]""")
+        sale("dash_s2", 0, 1_000, """[{"qty": 1.0, "barcode": "222", "total": 1000}]""")
+        sale("dash_s3", 20, 1_500, """[{"qty": 1.0, "barcode": "111", "total": 1500}]""")
+
+        mockMvc.perform(
+            get("/api/admin/dashboard/summary").param("from", today.toString()).param("to", today.toString())
+                .header("Authorization", bearer),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.promo.activePromos").value(othersActive + 1))
+            .andExpect(jsonPath("$.promo.receipts").value(2))
+            .andExpect(jsonPath("$.promo.revenue").value(4_500))
+            .andExpect(jsonPath("$.promo.promoReceipts").value(1))
+            .andExpect(jsonPath("$.promo.packs").value(2.0))
+            .andExpect(jsonPath("$.promo.amount").value(3_000))
+            .andExpect(jsonPath("$.promo.bonus").value(200))
+            .andExpect(jsonPath("$.promo.pharmacies").value(1))
+            .andExpect(jsonPath("$.promo.daily.length()").value(1))
+            .andExpect(jsonPath("$.promo.daily[0].packs").value(2.0))
+            .andExpect(jsonPath("$.promo.daily[0].receipts").value(2))
+        jdbcTemplate.update("DELETE FROM promos WHERE id LIKE 'pr_dash_%'")
+    }
+
     @Test
     fun `GET summary без Bearer → 401`() {
         mockMvc.perform(get("/api/admin/dashboard/summary"))

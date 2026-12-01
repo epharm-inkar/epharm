@@ -43,6 +43,7 @@ class DashboardService(
     private val payoutBatchRepository: PayoutBatchRepository,
     private val productRepository: ProductRepository,
     private val recommendationEventRepository: RecommendationEventRepository,
+    private val promoSalesQuery: PromoSalesQuery,
     @Value("\${app.analytics.window-days:90}") private val windowDays: Long,
     private val clock: Clock = Clock.systemUTC(),
 ) {
@@ -154,6 +155,7 @@ class DashboardService(
             pharmacies = totals.pharmacies.toInt(),
             medianSecondsToSale = totals.medianSeconds?.let { Math.round(it).toInt() },
             daily = daily(period),
+            promo = promoSalesQuery.between(period),
         )
     }
 
