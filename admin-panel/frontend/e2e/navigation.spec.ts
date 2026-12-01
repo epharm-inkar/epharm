@@ -5,14 +5,14 @@ import { test, expect, moduleTab, openSidebarModule, sidebarModule } from './fix
 test.describe('Sidebar — навигация', () => {
   test('доступные Brand Manager разделы кликабельны', async ({ loggedInPage }) => {
     const sections = [
-      { module: 'Аналитика', label: 'Дашборд аналитики', url: /\/dashboard/ },
+      // «Аналитика» has one section since 01.12.2026 (lift and campaign reports left the menu).
+      { label: 'Аналитика', url: /\/dashboard/ },
       { module: 'Мотивация фармацевтов', label: 'Промо-кампании', url: /\/promo/ },
       { module: 'Аптеки и товары', label: 'Управление экранами', url: /\/screens/ },
       { module: 'Аптеки и товары', label: 'Сеть аптек', url: /\/pharmacies/ },
       { label: 'Фармацевты', url: /\/pharmacists/ },
       { module: 'Мотивация фармацевтов', label: 'Сверка чеков', url: /\/reconcile/ },
       { module: 'Мотивация фармацевтов', label: 'Финансы / выплаты', url: /\/finance/ },
-      { module: 'Аналитика', label: 'Аналитика lift', url: /\/lift/ },
       { label: 'Управление', url: /\/settings/ },
     ]
     // One level in the sidebar (25.11.2026): a module there, its sections as tabs on the page.
@@ -137,7 +137,7 @@ test.describe('Sidebar — collapse/expand', () => {
 
 test.describe('Empty sections (10 ещё не подключены к backend)', () => {
   const empties = [
-    { url: '/dashboard', title: /Дашборд/ },
+    { url: '/dashboard', title: /Аналитика/ },
     { url: '/screens', title: /Управление экранами/ },
     { url: '/pharmacies', title: /Сеть аптек/ },
     { url: '/pharmacists', title: /Фармацевты/ },

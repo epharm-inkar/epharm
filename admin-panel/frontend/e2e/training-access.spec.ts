@@ -4,7 +4,6 @@ import {
   ACCOUNTS,
   expect,
   test,
-  moduleTab,
   openSidebarModule,
   openTrainingMore,
   sidebarModule,
@@ -28,8 +27,7 @@ test.describe('Role access — обучение и AI-экзамены', () => {
   }) => {
     await loginForRole(freshPage, ACCOUNTS.bauyrzhan, '/dashboard')
 
-    await openSidebarModule(freshPage, 'Аналитика')
-    await expect(moduleTab(freshPage, 'Аналитика', 'Дашборд аналитики')).toBeVisible()
+    await expect(sidebarModule(freshPage, 'Аналитика')).toBeVisible()
     await openSidebarModule(freshPage, 'Обучение')
     await expect(freshPage).toHaveURL(/\/lms$/)
     await expect(trainingTab(freshPage, 'Дашборд')).toHaveAttribute('aria-current', 'page')
@@ -58,7 +56,7 @@ test.describe('Role access — обучение и AI-экзамены', () => {
       freshPage.getByRole('banner').getByRole('button', { name: new RegExp(ACCOUNTS.lms.name) }),
     ).toBeVisible()
     await expect(sidebarModule(freshPage, 'Обучение')).toBeVisible()
-    await expect(freshPage.getByRole('button', { name: /Дашборд аналитики/i })).toHaveCount(0)
+    await expect(sidebarModule(freshPage, 'Аналитика')).toHaveCount(0)
     await expect(freshPage.getByRole('button', { name: /Rules Engine/i })).toHaveCount(0)
 
     for (const section of ['Дашборд', 'Программы', 'Онлайн-курсы', 'Назначения', 'Сертификаты'])
