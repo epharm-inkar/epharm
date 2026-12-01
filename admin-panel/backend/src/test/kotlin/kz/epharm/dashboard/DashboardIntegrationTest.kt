@@ -3,6 +3,8 @@ package kz.epharm.dashboard
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.sql.Timestamp
 import java.time.Instant
+import java.time.LocalDate
+import kz.epharm.dashboard.service.AnalyticsPeriod
 import kz.epharm.auth.domain.AdminRole
 import kz.epharm.auth.domain.AdminUserStatus
 import kz.epharm.auth.dto.LoginRequest
@@ -277,6 +279,76 @@ class DashboardIntegrationTest {
         assertEquals(RecommendationOutcome.shown, eventRepository.findById("sold_1").get().outcome)
     }
 
+    /**
+     * 01.12.2026: the whole Analytics page reads one period of Almaty days. A tip of an archived rule counts (the
+     * tile used to skip it while the journal did not: 590 against 674), a day without tips is a zero, and a tip at
+     * 00:30 Almaty belongs to that Almaty day although in UTC it is the evening before.
+     */
+    @Test
+    fun `summary and journal read the chosen Almaty days, archived rules included`() {
+        eventRepository.deleteAll()
+        val today = LocalDate.now(AnalyticsPeriod.ALMATY)
+        fun at(daysAgo: Long, hour: Int, minute: Int = 0) =
+            today.minusDays(daysAgo).atTime(hour, minute).atZone(AnalyticsPeriod.ALMATY).toInstant()
+        fun event(id: String, ruleId: String, shownAt: Instant, soldAfter: Int?) =
+            RecommendationEventEntity(
+                id = id,
+                sessionId = "s_$id",
+                pharmacistId = "ph_ph_hi",
+                pharmacyId = "ph_hi",
+                ruleId = ruleId,
+                recommendSku = "p_aquamaris",
+                recommendName = "Аквамарис",
+                expectedAmount = 1_000,
+                bonus = 100,
+                shownAt = shownAt,
+                soldAt = soldAfter?.let { shownAt.plusSeconds(it.toLong()) },
+                saleId = soldAfter?.let { "sale_$id" },
+                secondsToSale = soldAfter,
+            )
+        eventRepository.saveAll(
+            listOf(
+                event("today_fast", "r_active", at(0, 0, 1), soldAfter = 40),
+                event("today_archived", "r_archived", at(0, 0, 30), soldAfter = 300),
+                event("two_days_ago_late", "r_active", at(2, 23, 30), soldAfter = null),
+                event("ten_days_ago", "r_active", at(10, 12), soldAfter = 10),
+            ),
+        )
+        eventRepository.flush()
+        val from = today.minusDays(2).toString()
+
+        mockMvc.perform(
+            get("/api/admin/dashboard/summary").param("from", from).param("to", today.toString())
+                .header("Authorization", bearer),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.from").value(from))
+            .andExpect(jsonPath("$.to").value(today.toString()))
+            .andExpect(jsonPath("$.impressions").value(3))
+            .andExpect(jsonPath("$.accepts").value(2))
+            .andExpect(jsonPath("$.soldUnder2m").value(1))
+            .andExpect(jsonPath("$.revenue").value(2_000))
+            .andExpect(jsonPath("$.pharmacies").value(1))
+            .andExpect(jsonPath("$.medianSecondsToSale").value(170))
+            .andExpect(jsonPath("$.daily.length()").value(3))
+            .andExpect(jsonPath("$.daily[0].date").value(from))
+            .andExpect(jsonPath("$.daily[0].shown").value(1))
+            .andExpect(jsonPath("$.daily[1].shown").value(0))
+            .andExpect(jsonPath("$.daily[2].shown").value(2))
+            .andExpect(jsonPath("$.daily[2].sold").value(2))
+            .andExpect(jsonPath("$.daily[2].soldUnder2m").value(1))
+
+        mockMvc.perform(
+            get("/api/admin/dashboard/recommendations").param("from", from).param("to", today.toString())
+                .header("Authorization", bearer),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.from").value(from))
+            .andExpect(jsonPath("$.shown").value(3))
+            .andExpect(jsonPath("$.converted").value(2))
+            .andExpect(jsonPath("$.totalElements").value(3))
+    }
+
     @Test
     fun `GET summary без Bearer → 401`() {
         mockMvc.perform(get("/api/admin/dashboard/summary"))
@@ -383,7 +455,7 @@ class DashboardIntegrationTest {
             Timestamp.from(since), Timestamp.from(since),
         )
         assertEquals(25, expectedIds.size)
-        assertEquals(25L, eventRepository.countJournalRowsSince(since))
+        assertEquals(25L, eventRepository.countJournalRowsBetween(since, FAR_FUTURE))
         for (size in listOf(1, 2, 3, 7)) {
             val actualIds = mutableListOf<String>()
             val pages = (expectedIds.size + size - 1) / size
@@ -401,7 +473,7 @@ class DashboardIntegrationTest {
             assertEquals(expectedIds, actualIds, "page size $size must preserve the original full journal order")
         }
 
-        val allRows = eventRepository.findJournalRowsSince(since, 100, 0)
+        val allRows = eventRepository.findJournalRowsBetween(since, FAR_FUTURE, 100, 0)
         val item = allRows.single { it.id == "sale#11" }
         assertEquals(111L, item.amount)
         assertEquals(11.5, item.units)
@@ -457,7 +529,7 @@ class DashboardIntegrationTest {
         posSaleRepository.flush()
         eventRepository.flush()
 
-        val saleRows = eventRepository.findJournalRowsSince(since, 7, 0)
+        val saleRows = eventRepository.findJournalRowsBetween(since, FAR_FUTURE, 7, 0)
         assertEquals(7, saleRows.size)
         assertTrue(saleRows.all { it.eventType == "sale" })
         val seconds = saleRows.associate { it.id to it.secondsToSale }
@@ -468,7 +540,7 @@ class DashboardIntegrationTest {
         assertNull(seconds["sale_fallback#0"])
         assertNull(seconds["sale_fallback#1"])
         assertEquals(25, seconds["sale_empty"])
-        assertEquals(13L, eventRepository.countJournalRowsSince(since))
+        assertEquals(13L, eventRepository.countJournalRowsBetween(since, FAR_FUTURE))
     }
 
     @Test
@@ -498,7 +570,7 @@ class DashboardIntegrationTest {
         posSaleRepository.flush()
         eventRepository.flush()
 
-        val rows = eventRepository.findJournalRowsSince(at.minusSeconds(100), 20, 0).filter { it.eventType == "sale" }
+        val rows = eventRepository.findJournalRowsBetween(at.minusSeconds(100), FAR_FUTURE, 20, 0).filter { it.eventType == "sale" }
         for (id in listOf("alias_legacy", "alias_resolved")) {
             assertNull(rows.single { it.id == "$id#0" }.secondsToSale)
             assertEquals(20, rows.single { it.id == "$id#1" }.secondsToSale)
@@ -534,7 +606,7 @@ class DashboardIntegrationTest {
             event("invalid_time", "p_other", -5),
         ))
 
-        val rows = eventRepository.findJournalRowsSince(at.minusSeconds(200), 100, 0)
+        val rows = eventRepository.findJournalRowsBetween(at.minusSeconds(200), FAR_FUTURE, 100, 0)
             .filter { it.saleId == "two_products" }
         assertEquals(3, rows.size)
         assertEquals(600L, rows.sumOf { it.amount })
@@ -542,7 +614,7 @@ class DashboardIntegrationTest {
         assertEquals(40, rows.single { it.id == "two_products#1" }.secondsToSale)
         assertNull(rows.single { it.id == "two_products#2" }.secondsToSale)
         assertTrue(rows.all { it.receiptStatus == null })
-        assertEquals(9L, eventRepository.countJournalRowsSince(at.minusSeconds(200)))
+        assertEquals(9L, eventRepository.countJournalRowsBetween(at.minusSeconds(200), FAR_FUTURE))
     }
 
     @Test
@@ -570,7 +642,7 @@ class DashboardIntegrationTest {
             )
         })
 
-        val rows = eventRepository.findJournalRowsSince(at.minusSeconds(200), 100, 0)
+        val rows = eventRepository.findJournalRowsBetween(at.minusSeconds(200), FAR_FUTURE, 100, 0)
         val returned = rows.single { it.saleId == "refund" }
         assertEquals("refund", returned.receiptStatus)
         assertEquals(500L, returned.amount)
@@ -621,3 +693,6 @@ class DashboardIntegrationTest {
         return objectMapper.readValue(result.response.contentAsString, LoginResponse::class.java)
     }
 }
+
+/** Journal queries take an upper bound since 01.12.2026; these tests read everything after `since`. */
+private val FAR_FUTURE: java.time.Instant = java.time.Instant.parse("2100-01-01T00:00:00Z")

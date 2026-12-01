@@ -18,6 +18,27 @@ data class DashboardSummaryDto(
     val topRules: List<TopRuleDto>,
     val topPharmacies: List<TopPharmacyDto>,
     val topProducts: List<TopProductDto>,
+    // ── 01.12.2026: one period for the whole Analytics page (Almaty days, both ends included) ──
+    val from: String = "",
+    val to: String = "",
+    /** Of [accepts]: the receipt was printed within 2 minutes of the tip (the manufacturer report counts these). */
+    val soldUnder2m: Int = 0,
+    /** Offer prices of the tips that ended in a sale, ₸ (not receipt revenue, not bonuses). */
+    val revenue: Long = 0,
+    /** Pharmacies where a till showed at least one tip in the period. */
+    val pharmacies: Int = 0,
+    val medianSecondsToSale: Int? = null,
+    val daily: List<HintDayDto> = emptyList(),
+)
+
+/** One Almaty day of the period; days without tips come as zeros so the chart has no gaps. */
+data class HintDayDto(
+    val date: String,
+    val shown: Int,
+    val sold: Int,
+    val soldUnder2m: Int,
+    val revenue: Long,
+    val pharmacies: Int,
 )
 
 data class TopRuleDto(

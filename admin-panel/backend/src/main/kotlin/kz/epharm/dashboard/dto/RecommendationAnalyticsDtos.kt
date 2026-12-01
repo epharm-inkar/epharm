@@ -22,6 +22,8 @@ data class RecommendationAnalyticsDto(
     val pageSize: Int,
     val totalElements: Long,           // строки после разворачивания чеков в позиции
     val totalPages: Int,
+    val from: String = "",
+    val to: String = "",
 )
 
 /** Корзина распределения времени до продажи (например «< 30 сек», «30 сек – 2 мин»). */

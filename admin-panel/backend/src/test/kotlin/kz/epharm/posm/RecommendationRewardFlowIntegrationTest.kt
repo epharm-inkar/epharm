@@ -1237,7 +1237,7 @@ class RecommendationRewardFlowIntegrationTest {
         assertThat(sales.countByPharmacySince(since).filter { it.pharmacyId == f.employee.pharmacy }).isEmpty()
         assertThat(sales.amountByPharmacySince(since).filter { it.pharmacyId == f.employee.pharmacy }).isEmpty()
         assertThat(sales.countByPharmaciesSince(listOf(f.employee.pharmacy), since)).isZero()
-        val journal = recommendationEvents.findJournalRowsSince(since, 1000, 0)
+        val journal = recommendationEvents.findJournalRowsBetween(since, FAR_FUTURE, 1000, 0)
             .filter { it.saleId == returned.saleId }
         assertThat(journal).hasSize(1)
         assertThat(journal.single().eventType).isEqualTo("sale")
@@ -1480,3 +1480,6 @@ class RecommendationRewardFlowIntegrationTest {
         } finally { pool.shutdownNow() }
     }
 }
+
+/** Journal queries take an upper bound since 01.12.2026; these tests read everything after `since`. */
+private val FAR_FUTURE: java.time.Instant = java.time.Instant.parse("2100-01-01T00:00:00Z")

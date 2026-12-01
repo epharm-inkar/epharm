@@ -758,6 +758,24 @@ export interface DashboardSummaryDto {
   topRules: TopRuleDto[]
   topPharmacies: TopPharmacyDto[]
   topProducts: TopProductDto[]
+  // 01.12.2026: one period for the whole Analytics page. Optional while an older backend answers.
+  from?: string
+  to?: string
+  soldUnder2m?: number
+  revenue?: number
+  pharmacies?: number
+  medianSecondsToSale?: number | null
+  daily?: HintDayDto[]
+}
+
+/** One Almaty day of the period (YYYY-MM-DD); days without tips come as zeros. */
+export interface HintDayDto {
+  date: string
+  shown: number
+  sold: number
+  soldUnder2m: number
+  revenue: number
+  pharmacies: number
 }
 
 // ─── Аналитика «Показано рекомендаций» (V032) — конверсия показ→продажа + время до продажи ───
@@ -809,6 +827,8 @@ export interface RecommendationAnalyticsDto {
   pageSize: number
   totalElements: number
   totalPages: number
+  from?: string
+  to?: string
 }
 
 // ─── Lift (Этап 3.6) — pilot vs control аналитика ───

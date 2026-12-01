@@ -7,11 +7,11 @@ describe('unified navigation preserves route identities and separate boundaries'
   it('keeps every authorized legacy section and all training tabs', () => {
     const items = adminNavigationForRole('HQ_HEAD').flatMap((module) => module.items)
     // Rules Engine left the menu on 26.11.2026 (owner); its route still works.
-    for (const id of sectionIdsForRole('HQ_HEAD').filter((id) => id !== 'lms' && id !== 'rules'))
+    for (const id of sectionIdsForRole('HQ_HEAD').filter((id) => id !== 'lms' && id !== 'rules' && id !== 'lift'))
       expect(items.some((item) => item.path === SECTION_ROUTES[id])).toBe(true)
     expect(items.some((item) => item.path === SECTION_ROUTES.rules)).toBe(false)
     expect(items.filter((item) => item.trainingTab)).toHaveLength(10)
-    expect(items.some((item) => item.path === '/dashboard/reports')).toBe(true)
+    expect(items.some((item) => item.path === '/dashboard/reports')).toBe(false)
     expect(items.some((item) => item.path?.startsWith('/learn'))).toBe(false)
   })
   it('never grants the new scope from a role or empty grants', () => {
@@ -38,8 +38,10 @@ describe('unified navigation preserves route identities and separate boundaries'
     ])
     expect(merch.items.some((item) => item.section === 'merch_inventory')).toBe(false)
   })
-  it('distinguishes campaign reports from dashboard and each LMS query tab', () => {
+  it('keeps lift and campaign reports out of the menu, the dashboard is not active on the reports link', () => {
     const items = adminNavigationForRole('HQ_HEAD').flatMap((module) => module.items)
+    expect(items.map((item) => item.id)).not.toContain('campaign_reports')
+    expect(items.map((item) => item.id)).not.toContain('lift')
     expect(
       activeNavigationItem(
         items.find((item) => item.id === 'dashboard')!,
@@ -48,14 +50,6 @@ describe('unified navigation preserves route identities and separate boundaries'
         '/dashboard/reports',
       ),
     ).toBe(false)
-    expect(
-      activeNavigationItem(
-        items.find((item) => item.id === 'campaign_reports')!,
-        'dashboard',
-        'overview',
-        '/dashboard/reports',
-      ),
-    ).toBe(true)
     expect(
       items
         .filter((item) => activeNavigationItem(item, 'lms', 'results', '/lms'))

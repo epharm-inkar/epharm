@@ -1,7 +1,8 @@
 package kz.epharm.dashboard.service
 
+import java.time.Clock
 import java.time.Instant
-import java.time.temporal.ChronoUnit
+import java.time.LocalDate
 import kotlin.math.roundToInt
 import kz.epharm.catalog.repository.ProductRepository
 import kz.epharm.dashboard.dto.LogEntryDto
@@ -27,6 +28,7 @@ class RecommendationAnalyticsService(
     private val pharmacistRepository: PharmacistRepository,
     private val productRepository: ProductRepository,
     @Value("\${app.analytics.window-days:90}") private val windowDays: Long,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
 
     /** Промежуточная запись журнала до резолва имён. */
@@ -54,12 +56,17 @@ class RecommendationAnalyticsService(
     /** Совместимость внутренних вызовов/старых тестов: `limit` означает первую страницу. */
     fun analytics(limit: Int): RecommendationAnalyticsDto = analytics(page = 0, size = limit)
 
+    fun analytics(page: Int, size: Int): RecommendationAnalyticsDto = analytics(page, size, null, null)
+
+    /** The same period as the rest of the Analytics page (01.12.2026): Almaty days, both ends included. */
     @Transactional(readOnly = true)
-    fun analytics(page: Int, size: Int): RecommendationAnalyticsDto {
+    fun analytics(page: Int, size: Int, from: LocalDate?, to: LocalDate?): RecommendationAnalyticsDto {
         val requestedPage = page.coerceAtLeast(0)
         val safeSize = size.coerceIn(1, MAX_PAGE_SIZE)
-        val since = Instant.now().minus(windowDays, ChronoUnit.DAYS)
-        val shows = eventRepository.findByShownAtGreaterThanEqualOrderByShownAtDesc(since)
+        val period = AnalyticsPeriod.of(from, to, windowDays, clock)
+        val since = period.since
+        val until = period.until
+        val shows = eventRepository.findByShownAtGreaterThanEqualAndShownAtLessThanOrderByShownAtDesc(since, until)
 
         // ── KPI из показов (атрибуция показ→продажа) ─────────────────────────────
         val shown = shows.size
@@ -79,12 +86,13 @@ class RecommendationAnalyticsService(
         val revenue = convertedEvents.sumOf { it.expectedAmount }
 
         // ── Единый журнал: PostgreSQL возвращает только запрошенную страницу ────
-        val totalElements = eventRepository.countJournalRowsSince(since)
+        val totalElements = eventRepository.countJournalRowsBetween(since, until)
         val totalPages = if (totalElements == 0L) 0 else
             ((totalElements - 1L) / safeSize + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         val safePage = if (totalPages == 0) 0 else requestedPage.coerceAtMost(totalPages - 1)
-        val rows = eventRepository.findJournalRowsSince(
+        val rows = eventRepository.findJournalRowsBetween(
             since = since,
+            until = until,
             pageSize = safeSize,
             rowOffset = safePage.toLong() * safeSize,
         ).map { row ->
@@ -164,6 +172,8 @@ class RecommendationAnalyticsService(
             pageSize = safeSize,
             totalElements = totalElements,
             totalPages = totalPages,
+            from = period.from.toString(),
+            to = period.to.toString(),
         )
     }
 

@@ -15,8 +15,8 @@ test.describe('i18n — переключение языка ru ↔ kk', () => {
     await page.getByRole('combobox').selectOption('kk')
 
     await expect(page.getByRole('heading', { level: 1, name: 'Баптаулар' })).toBeVisible()
-    await openSidebarModule(page, 'Аналитика')
-    await expect(moduleTab(page, 'Аналитика', 'Аналитика дашборды')).toBeVisible() // module tabs
+    await openSidebarModule(page, 'Фармацевттерді ынталандыру')
+    await expect(moduleTab(page, 'Фармацевттерді ынталандыру', 'Промо-науқандар')).toBeVisible() // module tabs
     await expect(page.getByRole('heading', { level: 1, name: 'Настройки' })).toHaveCount(0)
   })
 

@@ -1,9 +1,10 @@
 package kz.epharm.dashboard.service
 
-import java.time.Instant
-import java.time.temporal.ChronoUnit
+import java.time.Clock
+import java.time.LocalDate
 import kz.epharm.catalog.repository.ProductRepository
 import kz.epharm.dashboard.dto.DashboardSummaryDto
+import kz.epharm.dashboard.dto.HintDayDto
 import kz.epharm.dashboard.dto.TopPharmacyDto
 import kz.epharm.dashboard.dto.TopProductDto
 import kz.epharm.dashboard.dto.TopRuleDto
@@ -43,22 +44,34 @@ class DashboardService(
     private val productRepository: ProductRepository,
     private val recommendationEventRepository: RecommendationEventRepository,
     @Value("\${app.analytics.window-days:90}") private val windowDays: Long,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
 
+    /** Without ends: the last `app.analytics.window-days` days, as before 01.12.2026. */
     @Transactional(readOnly = true)
-    fun summary(): DashboardSummaryDto {
-        val since = Instant.now().minus(windowDays, ChronoUnit.DAYS)
+    fun summary(): DashboardSummaryDto = summary(null, null)
+
+    /**
+     * 01.12.2026: one period for the whole Analytics page, and every tip of that period counts, archived rules
+     * included (the till did show it, the sale did happen). Before, the tile skipped archived rules and the journal
+     * did not, so the page showed 590 and 674 for the same thing.
+     */
+    @Transactional(readOnly = true)
+    fun summary(from: LocalDate?, to: LocalDate?): DashboardSummaryDto {
+        val period = AnalyticsPeriod.of(from, to, windowDays, clock)
+        val since = period.since
+        val until = period.until
 
         // Правила — для статусов и привязки ruleId → рекомендованный товар (recommend).
         val rules = ruleRepository.findAllByOrderByUpdatedAtDesc()
         val liveRules = rules.filter { it.status != RuleStatus.archived }
-        val ruleById = liveRules.associateBy { it.id }
+        val ruleById = rules.associateBy { it.id }
 
-        // Реальные агрегаты из таблицы событий.
-        val ruleAgg = recommendationEventRepository.aggregateByRuleSince(since)
-            .filter { it.ruleId in ruleById } // только живые правила
-        val impressions = ruleAgg.sumOf { it.impressions }.toInt()
-        val accepts = ruleAgg.sumOf { it.accepts }.toInt()
+        // Реальные агрегаты из таблицы событий: все подсказки периода.
+        val totals = recommendationEventRepository.hintTotalsBetween(since, until)
+        val ruleAgg = recommendationEventRepository.aggregateByRuleBetween(since, until)
+        val impressions = totals.shown.toInt()
+        val accepts = totals.sold.toInt()
         val convRate = if (impressions > 0) round1(accepts * 100.0 / impressions) else 0.0
 
         // Выплаты — реальные данные.
@@ -72,7 +85,7 @@ class DashboardService(
 
         // Агрегат по аптеке считаем ОДИН раз — для avgLiftPct и топа аптек
         // (не зовём весь LiftService.summary(): он сделал бы тот же запрос повторно).
-        val pharmacyAgg = recommendationEventRepository.aggregateByPharmacySince(since)
+        val pharmacyAgg = recommendationEventRepository.aggregateByPharmacyBetween(since, until)
         val aggById = pharmacyAgg.associateBy { it.pharmacyId }
         val avgLiftPct = LiftStatistics.compute(
             pilot = liftGroup(pilot, aggById),
@@ -80,7 +93,7 @@ class DashboardService(
         ).liftPct
 
         // Названия товаров грузим точечно (только для топов), не весь каталог.
-        val skuAgg = recommendationEventRepository.aggregateBySkuSince(since)
+        val skuAgg = recommendationEventRepository.aggregateBySkuBetween(since, until)
         val neededProductIds = (ruleAgg.mapNotNull { ruleById[it.ruleId]?.recommend } +
             skuAgg.map { it.sku }).toSet()
         val productNames = if (neededProductIds.isEmpty()) {
@@ -134,7 +147,29 @@ class DashboardService(
             topRules = topRules,
             topPharmacies = topPharmacies,
             topProducts = topProducts,
+            from = period.from.toString(),
+            to = period.to.toString(),
+            soldUnder2m = totals.soldUnder2m.toInt(),
+            revenue = totals.revenue,
+            pharmacies = totals.pharmacies.toInt(),
+            medianSecondsToSale = totals.medianSeconds?.let { Math.round(it).toInt() },
+            daily = daily(period),
         )
+    }
+
+    private fun daily(period: AnalyticsPeriod): List<HintDayDto> {
+        val byDay = recommendationEventRepository.hintDailyBetween(period.since, period.until).associateBy { it.day }
+        return period.dates().map { date ->
+            val row = byDay[date.toString()]
+            HintDayDto(
+                date = date.toString(),
+                shown = row?.shown?.toInt() ?: 0,
+                sold = row?.sold?.toInt() ?: 0,
+                soldUnder2m = row?.soldUnder2m?.toInt() ?: 0,
+                revenue = row?.revenue ?: 0,
+                pharmacies = row?.pharmacies?.toInt() ?: 0,
+            )
+        }
     }
 
     private fun round1(v: Double): Double = Math.round(v * 10.0) / 10.0

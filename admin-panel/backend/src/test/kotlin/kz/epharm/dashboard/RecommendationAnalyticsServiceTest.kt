@@ -46,9 +46,9 @@ class RecommendationAnalyticsServiceTest {
                 override val saleId = id
                 override val receiptStatus: String? = null
             }
-        every { events.findByShownAtGreaterThanEqualOrderByShownAtDesc(any()) } returns emptyList()
-        every { events.countJournalRowsSince(any()) } returns 53L
-        every { events.findJournalRowsSince(any(), 50, 50L) } returns listOf(
+        every { events.findByShownAtGreaterThanEqualAndShownAtLessThanOrderByShownAtDesc(any(), any()) } returns emptyList()
+        every { events.countJournalRowsBetween(any(), any()) } returns 53L
+        every { events.findJournalRowsBetween(any(), any(), 50, 50L) } returns listOf(
             sale("unmapped", "", "native-17", "Saved cashier name"),
             sale("removed_profile", "old-person", "native-18", "Historical cashier name"),
             sale("unknown", "", null, null),
@@ -69,12 +69,12 @@ class RecommendationAnalyticsServiceTest {
 
     private fun analytics(intervals: List<Int?>) = run {
         val sold = Instant.parse("2026-01-01T12:00:00Z")
-        every { events.findByShownAtGreaterThanEqualOrderByShownAtDesc(any()) } returns
+        every { events.findByShownAtGreaterThanEqualAndShownAtLessThanOrderByShownAtDesc(any(), any()) } returns
             intervals.mapIndexed { index, seconds ->
                 RecommendationEventEntity(id = "event_$index", soldAt = sold, secondsToSale = seconds)
             }
-        every { events.countJournalRowsSince(any()) } returns 0L
-        every { events.findJournalRowsSince(any(), any(), any()) } returns emptyList()
+        every { events.countJournalRowsBetween(any(), any()) } returns 0L
+        every { events.findJournalRowsBetween(any(), any(), any(), any()) } returns emptyList()
         service.analytics(page = 0, size = 50)
     }
 

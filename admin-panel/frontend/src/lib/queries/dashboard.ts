@@ -1,33 +1,47 @@
-// Dashboard — TanStack Query хук для read-only сводки KPI (Этап 3.6).
+// Dashboard — TanStack Query хуки страницы «Аналитика». С 01.12.2026 все блоки читают один период
+// (дни Алматы, оба края включены), поэтому период входит в ключ запроса.
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { DashboardSummaryDto, RecommendationAnalyticsDto } from '@/lib/api-types'
 
-export const dashboardKeys = {
-  all: ['dashboard'] as const,
-  summary: () => [...dashboardKeys.all, 'summary'] as const,
-  recommendations: (page: number, size: number) =>
-    [...dashboardKeys.all, 'recommendations', page, size] as const,
+export interface PeriodParams {
+  from: string
+  to: string
 }
 
-export function useDashboardSummary() {
+export const dashboardKeys = {
+  all: ['dashboard'] as const,
+  summary: (period?: PeriodParams) =>
+    [...dashboardKeys.all, 'summary', period?.from ?? '', period?.to ?? ''] as const,
+  recommendations: (page: number, size: number, period?: PeriodParams) =>
+    [...dashboardKeys.all, 'recommendations', page, size, period?.from ?? '', period?.to ?? ''] as const,
+}
+
+export function useDashboardSummary(period?: PeriodParams) {
   return useQuery<DashboardSummaryDto>({
-    queryKey: dashboardKeys.summary(),
-    queryFn: () => api.get<DashboardSummaryDto>('/api/admin/dashboard/summary').then((r) => r.data),
+    queryKey: dashboardKeys.summary(period),
+    queryFn: () =>
+      api
+        .get<DashboardSummaryDto>('/api/admin/dashboard/summary', {
+          params: period ? { from: period.from, to: period.to } : undefined,
+        })
+        .then((r) => r.data),
+    // Another period keeps the old figures on screen until the new ones arrive (no flash of zeros).
+    placeholderData: keepPreviousData,
     // Keep summary counters current alongside the live sales journal.
     refetchInterval: 15_000,
   })
 }
 
 /** Аналитика показ→продажа + постраничный журнал показов и продаж (V032/V037). */
-export function useRecommendationAnalytics(page = 0, size = 50) {
+export function useRecommendationAnalytics(page = 0, size = 50, period?: PeriodParams) {
   return useQuery<RecommendationAnalyticsDto>({
-    queryKey: dashboardKeys.recommendations(page, size),
+    queryKey: dashboardKeys.recommendations(page, size, period),
     queryFn: () =>
       api
         .get<RecommendationAnalyticsDto>('/api/admin/dashboard/recommendations', {
-          params: { page, size },
+          params: period ? { page, size, from: period.from, to: period.to } : { page, size },
         })
         .then((r) => r.data),
     placeholderData: keepPreviousData,
