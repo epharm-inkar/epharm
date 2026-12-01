@@ -766,6 +766,31 @@ export interface DashboardSummaryDto {
   pharmacies?: number
   medianSecondsToSale?: number | null
   daily?: HintDayDto[]
+  /** 01.12.2026: every sale of the active promo products by receipts. */
+  promo?: PromoSalesDto | null
+}
+
+export interface PromoSalesDto {
+  activePromos: number
+  receipts: number
+  revenue: number
+  promoReceipts: number
+  packs: number
+  amount: number
+  bonus: number
+  pharmacies: number
+  pharmacists: number
+  daily: PromoDayDto[]
+}
+
+export interface PromoDayDto {
+  date: string
+  receipts: number
+  revenue: number
+  promoReceipts: number
+  packs: number
+  amount: number
+  bonus: number
 }
 
 /** One Almaty day of the period (YYYY-MM-DD); days without tips come as zeros. */

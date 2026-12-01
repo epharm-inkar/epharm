@@ -6,6 +6,9 @@ All notable production changes to Epharm are recorded here. The format follows
 ## [Unreleased]
 
 ### Changed
+- Admin Analytics: new «Промо-товары: все продажи по чекам» block on top (packs, sum, share of receipts, pharmacist bonus, by day) counted from receipts for the active promos; the period bar sticks to the top while scrolling; «за 2 минуты» and the median time to sale are gone from the page and the journal.
+
+### Changed
 
 - Admin «Аналитика» (01.12.2026, owner: «супер непонятно всё», «для всего хотел бы выбирать промежуток»): one period
   for the whole page (presets Сегодня, 7, 30, 90 дней, С запуска and two dates; Almaty days, both ends included, kept

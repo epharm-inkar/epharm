@@ -2,7 +2,9 @@
 // 01.12.2026 (владелец: «супер непонятно всё… для всего хотел бы выбирать промежуток»): один период для всей
 // страницы (дни Алматы, ?from=&to= в адресе), графики по дням, один и тот же счёт «продано по подсказке» во всех
 // блоках (раньше плитка 590 без архивных правил, журнал 674 со всеми), блок «Как считаются цифры» для команды.
-// Порядок: период → фармацевты в ePharm → подсказки (цифры, графики, как считаем) → топы → журнал.
+// 01.12.2026 вечером (владелец): продажи промо-товаров по чекам (сколько, на какую сумму, какая доля), «за 2 минуты»
+// и медиану времени до продажи убрали отовсюду, панель периода прилипает к верху при прокрутке.
+// Порядок: период → промо-товары → фармацевты в ePharm → подсказки (цифры, графики, как считаем) → топы → журнал.
 
 import { useState, type ReactNode } from 'react'
 import { Button, Empty, HelpTip, IconButton, Input, Metric, PageHeader, SectionCard } from '@/ui'
@@ -18,7 +20,7 @@ import {
   IconRules,
 } from '@/ui/icons'
 import { useDashboardSummary, useRecommendationAnalytics } from '@/lib/queries/dashboard'
-import type { DashboardSummaryDto } from '@/lib/api-types'
+import type { DashboardSummaryDto, PromoSalesDto } from '@/lib/api-types'
 import { describeError } from '@/lib/describeError'
 import { formatKzt, formatNum } from '@/mocks/fixtures'
 import { useT } from '@/i18n'
@@ -49,6 +51,9 @@ export default function DashboardPage() {
       <PageHeader title={t('an.title')} subtitle={t('an.subtitle')} />
 
       <PeriodBar period={period} today={today} onChange={setPeriod} />
+
+      {/* Продажи промо-товаров по чекам: главное для команды, сразу под периодом */}
+      {s?.promo && <PromoBlock p={s.promo} />}
 
       {/* Сколько фармацевтов работают с ePharm (те же данные, что вкладка «Покрытие»); графики за период */}
       <PharmacistsUsage period={period} />
@@ -97,12 +102,16 @@ function PeriodBar({
   const active = matchingPreset(period, today)
   return (
     <section
-      className="card flex flex-col gap-3 p-3 sm:p-4"
+      className="card sticky -top-4 z-30 flex flex-col gap-2 p-2.5 shadow-md sm:gap-3 sm:p-4"
       aria-label={t('an.periodAria')}
       data-testid="an-period"
     >
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('an.periodAria')}>
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2 sm:gap-y-3">
+        <div
+          className="scrollbar-thin -mx-1 flex w-full gap-1.5 overflow-x-auto px-1 sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0"
+          role="group"
+          aria-label={t('an.periodAria')}
+        >
           {PRESETS.map((preset) => (
             <button
               key={preset.id}
@@ -110,7 +119,7 @@ function PeriodBar({
               aria-pressed={active === preset.id}
               data-testid={`an-preset-${preset.id}`}
               onClick={() => onChange(presetPeriod(preset.id, today))}
-              className={`h-9 rounded-md border px-3 text-[13px] font-bold transition-colors ${
+              className={`h-9 shrink-0 whitespace-nowrap rounded-md border px-3 text-[13px] font-bold transition-colors ${
                 active === preset.id
                   ? 'border-ink-900 bg-ink-900 text-white'
                   : 'hairline bg-paper-card text-ink-700 hover:bg-paper-hover'
@@ -143,7 +152,7 @@ function PeriodBar({
           </label>
         </div>
       </div>
-      <p className="text-[12px] font-semibold text-ink-500" data-testid="an-period-line">
+      <p className="hidden text-[12px] font-semibold text-ink-500 sm:block" data-testid="an-period-line">
         {t('an.periodLine', {
           from: ruDay(period.from),
           to: ruDay(period.to),
@@ -172,15 +181,13 @@ function HintsBlock({ s }: { s: DashboardSummaryDto }) {
     values: {
       shown: day.shown,
       sold: day.sold,
-      soldUnder2m: day.soldUnder2m,
       conv: pct(day.sold, day.shown),
     },
   }))
-  const under2m = s.soldUnder2m ?? 0
-
   return (
     <section className="flex flex-col gap-4" data-testid="an-hints">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" data-testid="dash-summary-kpis">
+      <BlockTitle title={t('an.hintsTitle')} sub={t('an.hintsSub')} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4" data-testid="dash-summary-kpis">
         <Metric
           label={t('an.mShown')}
           value={formatNum(s.impressions)}
@@ -197,14 +204,6 @@ function HintsBlock({ s }: { s: DashboardSummaryDto }) {
           help={t('an.hSold')}
         />
         <Metric
-          label={t('an.mUnder2m')}
-          value={formatNum(under2m)}
-          sub={t('an.under2mSub', { v: pct(under2m, s.accepts).toLocaleString('ru-RU') })}
-          accent="blue"
-          icon={<IconRules size={16} />}
-          help={t('an.hUnder2m')}
-        />
-        <Metric
           label={t('an.mRevenue')}
           value={formatKzt(s.revenue ?? 0)}
           accent="amber"
@@ -212,17 +211,12 @@ function HintsBlock({ s }: { s: DashboardSummaryDto }) {
           help={t('an.hRevenue')}
         />
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="an-small-kpis">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="an-small-kpis">
         <MiniKpi
           label={t('an.mPharmacies')}
           value={formatNum(s.pharmacies ?? 0)}
           help={t('an.hPharmacies')}
           icon={<IconPharmacy size={14} />}
-        />
-        <MiniKpi
-          label={t('an.mMedian')}
-          value={s.medianSecondsToSale != null ? fmtSecs(s.medianSecondsToSale) : '—'}
-          help={t('an.hMedian')}
         />
         <MiniKpi
           label={t('an.mPaid')}
@@ -246,10 +240,7 @@ function HintsBlock({ s }: { s: DashboardSummaryDto }) {
               <CoverageChart
                 title={t('an.chSoldAria')}
                 points={points}
-                series={[
-                  { key: 'sold', label: t('an.sSold'), color: COVERAGE_ACCENT },
-                  { key: 'soldUnder2m', label: t('an.sUnder2m'), color: COVERAGE_SECONDARY },
-                ]}
+                series={[{ key: 'sold', label: t('an.sSold'), color: COVERAGE_ACCENT }]}
               />
             </ChartCard>
             <ChartCard title={t('an.chConv')}>
@@ -311,6 +302,99 @@ function HintsBlock({ s }: { s: DashboardSummaryDto }) {
   )
 }
 
+/** Every sale of the active promo products by receipts: how many, for how much, what share of all receipts. */
+function PromoBlock({ p }: { p: PromoSalesDto }) {
+  const t = useT()
+  const packs = Math.round(p.packs)
+  const points: CoveragePoint[] = (p.daily ?? []).map((day) => ({
+    date: day.date,
+    values: {
+      packs: Math.round(day.packs),
+      amount: day.amount,
+      share: pct(day.promoReceipts, day.receipts),
+    },
+  }))
+  return (
+    <section className="flex flex-col gap-4" data-testid="an-promo">
+      <BlockTitle title={t('an.promoTitle')} sub={t('an.promoSub', { n: formatNum(p.activePromos) })} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" data-testid="an-promo-kpis">
+        <Metric
+          label={t('an.pPacks')}
+          value={formatNum(packs)}
+          sub={t('an.pPacksSub', { n: formatNum(p.promoReceipts) })}
+          accent="green"
+          icon={<IconBox size={16} />}
+          help={t('an.hpPacks')}
+        />
+        <Metric
+          label={t('an.pAmount')}
+          value={formatKzt(p.amount)}
+          sub={t('an.pAmountSub', { v: pct(p.amount, p.revenue).toLocaleString('ru-RU') })}
+          accent="amber"
+          icon={<IconCheck size={16} />}
+          help={t('an.hpAmount')}
+        />
+        <Metric
+          label={t('an.pShare')}
+          value={pctRu(pct(p.promoReceipts, p.receipts))}
+          sub={t('an.pShareSub', { n: formatNum(p.promoReceipts), total: formatNum(p.receipts) })}
+          accent="blue"
+          icon={<IconRules size={16} />}
+          help={t('an.hpShare')}
+        />
+        <Metric
+          label={t('an.pBonus')}
+          value={formatKzt(p.bonus)}
+          accent="ink"
+          icon={<IconPharmacist size={16} />}
+          help={t('an.hpBonus')}
+        />
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="an-promo-small">
+        <MiniKpi label={t('an.pPharmacies')} value={formatNum(p.pharmacies)} icon={<IconPharmacy size={14} />} />
+        <MiniKpi label={t('an.pPharmacists')} value={formatNum(p.pharmacists)} icon={<IconPharmacist size={14} />} />
+        <MiniKpi label={t('an.pRevenue')} value={formatKzt(p.revenue)} />
+      </div>
+      {points.length >= 2 && (
+        <div className="flex flex-col gap-4" data-testid="an-promo-charts">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <ChartCard title={t('an.chPromoPacks')}>
+              <CoverageChart
+                title={t('an.chPromoPacks')}
+                points={points}
+                series={[{ key: 'packs', label: t('an.sPacks'), color: COVERAGE_ACCENT }]}
+              />
+            </ChartCard>
+            <ChartCard title={t('an.chPromoAmount')}>
+              <CoverageChart
+                title={t('an.chPromoAmount')}
+                points={points}
+                series={[{ key: 'amount', label: t('an.sAmount'), color: COVERAGE_SECONDARY, format: formatKzt }]}
+              />
+            </ChartCard>
+          </div>
+          <ChartCard title={t('an.chPromoShare')}>
+            <CoverageChart
+              title={t('an.chPromoShare')}
+              points={points}
+              series={[{ key: 'share', label: t('an.sShare'), color: COVERAGE_ACCENT, format: pctRu }]}
+            />
+          </ChartCard>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function BlockTitle({ title, sub }: { title: string; sub: string }) {
+  return (
+    <div className="mt-2">
+      <h2 className="text-[18px] font-extrabold text-ink-900">{title}</h2>
+      <p className="text-[13px] text-ink-500">{sub}</p>
+    </div>
+  )
+}
+
 function ChartCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="card min-w-0 p-4 sm:p-5">
@@ -337,14 +421,6 @@ function HowCounted() {
       </ul>
     </section>
   )
-}
-
-/** Формат «время до продажи»: «45 с» / «1 мин 5 с» / «3 мин». */
-function fmtSecs(s: number): string {
-  if (s < 60) return `${s} с`
-  const m = Math.floor(s / 60)
-  const r = s % 60
-  return r > 0 ? `${m} мин ${r} с` : `${m} мин`
 }
 
 /**
@@ -499,14 +575,7 @@ function RecommendationsSection({ period }: { period: AnalyticsPeriod }) {
                         {e.title}
                         {e.type === 'show' && e.converted && (
                           <span className="chip chip-green ml-2 whitespace-nowrap font-normal">
-                            {e.secondsToSale != null && e.secondsToSale >= 0
-                              ? t('recan.soldIn', { t: fmtSecs(e.secondsToSale) })
-                              : t('recan.kindSale')}
-                          </span>
-                        )}
-                        {e.type === 'sale' && e.receiptStatus !== 'refund' && e.secondsToSale != null && e.secondsToSale >= 0 && (
-                          <span className="chip chip-green ml-2 whitespace-nowrap font-normal">
-                            {t('recan.soldAfter', { t: fmtSecs(e.secondsToSale) })}
+                            {t('recan.kindSale')}
                           </span>
                         )}
                       </div>

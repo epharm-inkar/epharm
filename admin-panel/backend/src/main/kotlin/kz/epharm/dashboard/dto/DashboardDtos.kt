@@ -29,6 +29,37 @@ data class DashboardSummaryDto(
     val pharmacies: Int = 0,
     val medianSecondsToSale: Int? = null,
     val daily: List<HintDayDto> = emptyList(),
+    /** 01.12.2026: every sale of the active promo products in the period, by receipts (not only the tips). */
+    val promo: PromoSalesDto? = null,
+)
+
+/** Sales of the active promo products by receipts: the whole period and each Almaty day. */
+data class PromoSalesDto(
+    val activePromos: Int,
+    /** All receipts that reached ePharm in the period and their sum, ₸: the base for the promo share. */
+    val receipts: Long,
+    val revenue: Long,
+    /** Receipts with at least one promo product. */
+    val promoReceipts: Long,
+    /** Packs of promo products sold (part of a pack counts as a share). */
+    val packs: Double,
+    /** Sum of the promo lines in those receipts, ₸. */
+    val amount: Long,
+    /** Packs × bonus per pack of the promo, ₸: what the pharmacists earn for these sales. */
+    val bonus: Long,
+    val pharmacies: Int,
+    val pharmacists: Int,
+    val daily: List<PromoDayDto> = emptyList(),
+)
+
+data class PromoDayDto(
+    val date: String,
+    val receipts: Long,
+    val revenue: Long,
+    val promoReceipts: Long,
+    val packs: Double,
+    val amount: Long,
+    val bonus: Long,
 )
 
 /** One Almaty day of the period; days without tips come as zeros so the chart has no gaps. */
