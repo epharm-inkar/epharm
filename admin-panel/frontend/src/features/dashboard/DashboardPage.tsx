@@ -1,52 +1,57 @@
-// Dashboard — admin §3.2 / ТЗ §3.2 — обзорный экран HQ-команды.
-// Этап 3.6: подключён backend через useDashboardSummary (read-only агрегация).
-// KPI + топ-3 списка из реальных данных. 26.11.2026: страница начинается с блока «Фармацевты в
-// ePharm» (сколько фармацевтов работают с ePharm и график по дням); пустые блоки «Динамика
-// принятых рекомендаций» (Pilot vs Control) и «Карта активности» убраны: данных под ними нет.
+// «Аналитика» — обзорный экран HQ-команды (admin §3.2).
+// 01.12.2026 (владелец: «супер непонятно всё… для всего хотел бы выбирать промежуток»): один период для всей
+// страницы (дни Алматы, ?from=&to= в адресе), графики по дням, один и тот же счёт «продано по подсказке» во всех
+// блоках (раньше плитка 590 без архивных правил, журнал 674 со всеми), блок «Как считаются цифры» для команды.
+// Порядок: период → фармацевты в ePharm → подсказки (цифры, графики, как считаем) → топы → журнал.
 
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useUiStore } from '@/app/store'
-import { canExportCampaignReports } from '@/features/reports/campaignReports'
-import { Button, Empty, HelpTip, IconButton, Metric, PageHeader, SectionCard } from '@/ui'
+import { useState, type ReactNode } from 'react'
+import { Button, Empty, HelpTip, IconButton, Input, Metric, PageHeader, SectionCard } from '@/ui'
 import {
-  IconArrowUp,
   IconBox,
   IconCheck,
   IconChevLeft,
   IconChevRight,
   IconEye,
   IconPharmacist,
+  IconPharmacy,
   IconReconcile,
   IconRules,
 } from '@/ui/icons'
 import { useDashboardSummary, useRecommendationAnalytics } from '@/lib/queries/dashboard'
+import type { DashboardSummaryDto } from '@/lib/api-types'
 import { describeError } from '@/lib/describeError'
 import { formatKzt, formatNum } from '@/mocks/fixtures'
 import { useT } from '@/i18n'
+import {
+  CoverageChart,
+  COVERAGE_ACCENT,
+  COVERAGE_SECONDARY,
+  type CoveragePoint,
+} from '@/features/pharmacists/CoverageChart'
 import { PharmacistsUsage } from './PharmacistsUsage'
+import {
+  PRESETS,
+  daysBetween,
+  matchingPreset,
+  presetPeriod,
+  ruDay,
+  useAnalyticsPeriod,
+  type AnalyticsPeriod,
+} from './analyticsPeriod'
 
 export default function DashboardPage() {
   const t = useT()
-  const user = useUiStore((state) => state.authedUser)
-  const { data: s, isLoading, isFetching, isError, error, refetch } = useDashboardSummary()
+  const { period, today, setPeriod } = useAnalyticsPeriod()
+  const { data: s, isFetching, isError, error, refetch } = useDashboardSummary(period)
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader
-        title={t('page.dashboard.title')}
-        subtitle={t('page.dashboard.subtitle')}
-        actions={
-          canExportCampaignReports(user?.role) ? (
-            <Link className="btn btn-md btn-outline" to="/dashboard/reports">
-              Отчёты производителю · Excel
-            </Link>
-          ) : undefined
-        }
-      />
+      <PageHeader title={t('an.title')} subtitle={t('an.subtitle')} />
 
-      {/* Первым: сколько фармацевтов работают с ePharm (те же данные, что вкладка «Покрытие») */}
-      <PharmacistsUsage />
+      <PeriodBar period={period} today={today} onChange={setPeriod} />
+
+      {/* Сколько фармацевтов работают с ePharm (те же данные, что вкладка «Покрытие»); графики за период */}
+      <PharmacistsUsage period={period} />
 
       {!s && (
         <div role={isError ? 'alert' : 'status'} data-testid="dash-summary-state">
@@ -70,58 +75,216 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {s && <>
-      {/* 4 KPI tiles */}
+      {s && <HintsBlock s={s} />}
+
+      {/* Журнал: каждый показ и каждая позиция чека за тот же период */}
+      <RecommendationsSection period={period} />
+    </div>
+  )
+}
+
+/** Presets and two dates; the line under them names the exact days, so nobody guesses what «30 дней» means. */
+function PeriodBar({
+  period,
+  today,
+  onChange,
+}: {
+  period: AnalyticsPeriod
+  today: string
+  onChange: (next: AnalyticsPeriod) => void
+}) {
+  const t = useT()
+  const active = matchingPreset(period, today)
+  return (
+    <section
+      className="card flex flex-col gap-3 p-3 sm:p-4"
+      aria-label={t('an.periodAria')}
+      data-testid="an-period"
+    >
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('an.periodAria')}>
+          {PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              aria-pressed={active === preset.id}
+              data-testid={`an-preset-${preset.id}`}
+              onClick={() => onChange(presetPeriod(preset.id, today))}
+              className={`h-9 rounded-md border px-3 text-[13px] font-bold transition-colors ${
+                active === preset.id
+                  ? 'border-ink-900 bg-ink-900 text-white'
+                  : 'hairline bg-paper-card text-ink-700 hover:bg-paper-hover'
+              }`}
+            >
+              {t(preset.labelKey)}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-end gap-2">
+          <label className="flex flex-col gap-1 text-[11px] font-semibold text-ink-500">
+            {t('an.from')}
+            <Input
+              type="date"
+              value={period.from}
+              max={today}
+              data-testid="an-from"
+              onChange={(e) => e.target.value && onChange({ from: e.target.value, to: period.to })}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[11px] font-semibold text-ink-500">
+            {t('an.to')}
+            <Input
+              type="date"
+              value={period.to}
+              max={today}
+              data-testid="an-to"
+              onChange={(e) => e.target.value && onChange({ from: period.from, to: e.target.value })}
+            />
+          </label>
+        </div>
+      </div>
+      <p className="text-[12px] font-semibold text-ink-500" data-testid="an-period-line">
+        {t('an.periodLine', {
+          from: ruDay(period.from),
+          to: ruDay(period.to),
+          n: daysBetween(period.from, period.to),
+        })}
+      </p>
+    </section>
+  )
+}
+
+/** A share in %: one decimal, two below 1% (24 of 74 579 tips is 0,03%, not «0%»). */
+const pct = (part: number, whole: number) => {
+  if (whole <= 0) return 0
+  const value = (part * 100) / whole
+  const digits = value > 0 && value < 1 ? 100 : 10
+  return Math.round(value * digits) / digits
+}
+const pctRu = (value: number) => `${value.toLocaleString('ru-RU', { maximumFractionDigits: 2 })}%`
+
+/** Tips of the period: the figures, the charts by day, how they are counted, then the tops. */
+function HintsBlock({ s }: { s: DashboardSummaryDto }) {
+  const t = useT()
+  const daily = s.daily ?? []
+  const points: CoveragePoint[] = daily.map((day) => ({
+    date: day.date,
+    values: {
+      shown: day.shown,
+      sold: day.sold,
+      soldUnder2m: day.soldUnder2m,
+      conv: pct(day.sold, day.shown),
+    },
+  }))
+  const under2m = s.soldUnder2m ?? 0
+
+  return (
+    <section className="flex flex-col gap-4" data-testid="an-hints">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" data-testid="dash-summary-kpis">
         <Metric
-          label={t('dash.mImpr')}
-          value={formatNum(s?.impressions ?? 0)}
+          label={t('an.mShown')}
+          value={formatNum(s.impressions)}
           accent="ink"
           icon={<IconEye size={16} />}
-          meta={isLoading ? t('dash.loading') : t('dash.period')}
+          help={t('an.hShown')}
         />
         <Metric
-          label={t('dash.mAccepts')}
-          value={formatNum(s?.accepts ?? 0)}
-          sub={t('dash.conv', { v: s?.convRate ?? 0 })}
+          label={t('an.mSold')}
+          value={formatNum(s.accepts)}
+          sub={t('an.soldSub', { v: pct(s.accepts, s.impressions).toLocaleString('ru-RU') })}
           accent="green"
           icon={<IconCheck size={16} />}
-          meta={t('dash.acceptsMeta')}
+          help={t('an.hSold')}
         />
         <Metric
-          label={t('dash.mActiveRules')}
-          value={formatNum(s?.activeRules ?? 0)}
-          sub={t('dash.ofN', { n: formatNum(s?.totalRules ?? 0) })}
+          label={t('an.mUnder2m')}
+          value={formatNum(under2m)}
+          sub={t('an.under2mSub', { v: pct(under2m, s.accepts).toLocaleString('ru-RU') })}
           accent="blue"
           icon={<IconRules size={16} />}
+          help={t('an.hUnder2m')}
         />
         <Metric
-          label={t('dash.mPaid')}
-          value={formatKzt(s?.paidOut ?? 0)}
+          label={t('an.mRevenue')}
+          value={formatKzt(s.revenue ?? 0)}
           accent="amber"
-          icon={<IconArrowUp size={16} />}
-          meta={t('dash.pending', { v: formatKzt(s?.pendingPayout ?? 0) })}
+          icon={<IconBox size={16} />}
+          help={t('an.hRevenue')}
         />
       </div>
-      <p className="text-[12px] text-ink-500" data-testid="dash-payout-note">{t('dash.payoutNote')}</p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="an-small-kpis">
+        <MiniKpi
+          label={t('an.mPharmacies')}
+          value={formatNum(s.pharmacies ?? 0)}
+          help={t('an.hPharmacies')}
+          icon={<IconPharmacy size={14} />}
+        />
+        <MiniKpi
+          label={t('an.mMedian')}
+          value={s.medianSecondsToSale != null ? fmtSecs(s.medianSecondsToSale) : '—'}
+          help={t('an.hMedian')}
+        />
+        <MiniKpi
+          label={t('an.mPaid')}
+          value={formatKzt(s.paidOut)}
+          note={t('an.paidMeta', { v: formatKzt(s.pendingPayout) })}
+          help={t('an.hPaid')}
+        />
+      </div>
 
-      {/* Топ списки */}
+      {points.length >= 2 ? (
+        <div className="flex flex-col gap-4" data-testid="an-charts">
+          <ChartCard title={t('an.chShown')}>
+            <CoverageChart
+              title={t('an.chShownAria')}
+              points={points}
+              series={[{ key: 'shown', label: t('an.sShown'), color: COVERAGE_SECONDARY }]}
+            />
+          </ChartCard>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <ChartCard title={t('an.chSold')}>
+              <CoverageChart
+                title={t('an.chSoldAria')}
+                points={points}
+                series={[
+                  { key: 'sold', label: t('an.sSold'), color: COVERAGE_ACCENT },
+                  { key: 'soldUnder2m', label: t('an.sUnder2m'), color: COVERAGE_SECONDARY },
+                ]}
+              />
+            </ChartCard>
+            <ChartCard title={t('an.chConv')}>
+              <CoverageChart
+                title={t('an.chConvAria')}
+                points={points}
+                series={[{ key: 'conv', label: t('an.sConv'), color: COVERAGE_ACCENT, format: pctRu }]}
+              />
+            </ChartCard>
+          </div>
+        </div>
+      ) : (
+        <p className="card p-4 text-[13px] text-ink-500" data-testid="an-few-days">
+          {t('an.fewDays')}
+        </p>
+      )}
+
+      <HowCounted />
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <SectionCard title={t('dash.topRules')} subtitle={t('dash.topRulesSub')}>
+        <SectionCard title={t('an.topRules')} subtitle={t('an.topRulesSub')}>
           <TopList
-            rows={(s?.topRules ?? []).map((r) => ({
+            rows={(s.topRules ?? []).map((r) => ({
               id: r.id,
               primary: r.label,
-              secondary: t('dash.accepted', { n: formatNum(r.accepts) }),
-              value: `${r.convRate}%`,
+              secondary: t('an.topRulesRow', { n: formatNum(r.accepts) }),
+              value: pctRu(r.convRate),
             }))}
             testid="dash-top-rules"
             emptyIcon={<IconRules size={22} />}
           />
         </SectionCard>
-        <SectionCard title={t('dash.topPharm')} subtitle={t('dash.topPharmSub')}>
+        <SectionCard title={t('an.topPharm')} subtitle={t('an.topPharmSub')}>
           <TopList
-            rows={(s?.topPharmacies ?? []).map((p) => ({
+            rows={(s.topPharmacies ?? []).map((p) => ({
               id: p.id,
               primary: p.name,
               secondary: p.city,
@@ -131,13 +294,12 @@ export default function DashboardPage() {
             emptyIcon={<IconPharmacist size={22} />}
           />
         </SectionCard>
-        <SectionCard title={t('dash.topProd')} subtitle={t('dash.topProdSub')}>
-          <p className="mb-3 text-[12px] text-ink-500" data-testid="dash-amount-note">{t('dash.amountNote')}</p>
+        <SectionCard title={t('an.topProd')} subtitle={t('an.topProdSub')}>
           <TopList
-            rows={(s?.topProducts ?? []).map((p) => ({
+            rows={(s.topProducts ?? []).map((p) => ({
               id: p.id,
               primary: p.name,
-              secondary: t('dash.revFromSubs'),
+              secondary: '',
               value: formatKzt(p.revenue),
             }))}
             testid="dash-top-products"
@@ -145,11 +307,35 @@ export default function DashboardPage() {
           />
         </SectionCard>
       </div>
-      </>}
+    </section>
+  )
+}
 
-      {/* Показано рекомендаций — конверсия показ→продажа + время до продажи (V032) */}
-      <RecommendationsSection />
+function ChartCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="card min-w-0 p-4 sm:p-5">
+      <h3 className="mb-3 text-[15px] font-bold text-ink-900">{title}</h3>
+      {children}
     </div>
+  )
+}
+
+/** The rules behind every figure, in plain words: the team reads them here instead of asking. */
+function HowCounted() {
+  const t = useT()
+  const lines = ['an.how1', 'an.how2', 'an.how3', 'an.how4', 'an.how5', 'an.how6']
+  return (
+    <section className="card p-4 sm:p-5" data-testid="an-how">
+      <h3 className="mb-3 text-[15px] font-bold text-ink-900">{t('an.howTitle')}</h3>
+      <ul className="grid grid-cols-1 gap-x-8 gap-y-2.5 md:grid-cols-2">
+        {lines.map((key) => (
+          <li key={key} className="flex gap-2 text-[13px] leading-5 text-ink-700">
+            <span aria-hidden className="mt-2 h-1.5 w-1.5 flex-none rounded-full bg-brand-green-700" />
+            <span>{t(key)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -181,43 +367,46 @@ function fmtWhen(iso: string): string {
 function MiniKpi({
   label,
   value,
-  accent,
   help,
+  note,
+  icon,
 }: {
   label: string
   value: string
-  accent?: boolean
   help?: string
+  note?: string
+  icon?: ReactNode
 }) {
   return (
-    <div className="hairline min-w-0 rounded-md border bg-paper-card p-3">
-      <div className="flex items-start justify-between gap-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-ink-500">
-        <span className="min-w-0 break-words">{label}</span>
-        {help && <HelpTip topic={label}>{help}</HelpTip>}
+    <div className="hairline flex min-w-0 items-center justify-between gap-3 rounded-md border bg-paper-card px-4 py-3">
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-500">
+          {icon}
+          <span className="min-w-0 break-words">{label}</span>
+          {help && <HelpTip topic={label}>{help}</HelpTip>}
+        </div>
+        {note && <div className="mt-0.5 text-[11px] text-ink-400">{note}</div>}
       </div>
-      <div
-        className={`num mt-1 text-[18px] font-bold ${accent ? 'text-brand-green-700' : 'text-ink-900'}`}
-      >
-        {value}
-      </div>
+      <div className="num whitespace-nowrap text-[18px] font-bold text-ink-900">{value}</div>
     </div>
   )
 }
 
-/**
- * Раздел «Журнал показов и продаж» (V032): KPI конверсии показ→продажа и времени до продажи +
- * единый лог событий из ДВУХ таблиц (показы + продажи) с точным временем (Задача 1 + 1.2).
- */
-function RecommendationsSection() {
+/** Журнал показов и продаж (V032): каждая подсказка и каждая позиция чека за период страницы. */
+function RecommendationsSection({ period }: { period: AnalyticsPeriod }) {
   const t = useT()
-  const [page, setPage] = useState(0)
+  // Another period starts the journal from its first page: the page number belongs to one period.
+  const periodKey = `${period.from}/${period.to}`
+  const [paging, setPaging] = useState({ periodKey, page: 0 })
+  const page = paging.periodKey === periodKey ? paging.page : 0
+  const setPage = (next: number) => setPaging({ periodKey, page: next })
   const {
     data: a,
     isFetching,
     isError,
     error,
     refetch,
-  } = useRecommendationAnalytics(page, JOURNAL_PAGE_SIZE)
+  } = useRecommendationAnalytics(page, JOURNAL_PAGE_SIZE, period)
   const log = a?.log ?? []
   // Fallback-поля сохраняют UI рабочим во время rolling deploy, если новый frontend
   // на несколько секунд попал на старый backend без метаданных пагинации.
@@ -230,7 +419,7 @@ function RecommendationsSection() {
 
   if (!a) {
     return (
-      <SectionCard title={t('recan.title')} subtitle={t('recan.subtitle')}>
+      <SectionCard title={t('an.jTitle')} subtitle={t('an.jSub')}>
         <div role={isError ? 'alert' : 'status'}>
           <Empty
             title={isError ? t('recan.errTitle') : t('recan.loading')}
@@ -250,10 +439,7 @@ function RecommendationsSection() {
   }
 
   return (
-    <SectionCard title={t('recan.title')} subtitle={t('recan.subtitle')} help={t('help.recan.journal')}>
-      <p className="mb-3 text-[12px] font-semibold text-ink-600" data-testid="recan-period">
-        {t('recan.period', { n: a.windowDays })}
-      </p>
+    <SectionCard title={t('an.jTitle')} subtitle={t('an.jSub')} help={t('help.recan.journal')}>
       {isError && (
         <div
           role="alert"
@@ -271,38 +457,7 @@ function RecommendationsSection() {
           </Button>
         </div>
       )}
-      <div
-        className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
-        data-testid="recan-kpis"
-      >
-        <MiniKpi
-          label={t('recan.shown')}
-          value={formatNum(a?.shown ?? 0)}
-          help={t('help.recan.shown')}
-        />
-        <MiniKpi
-          label={t('recan.converted')}
-          value={`${formatNum(a?.converted ?? 0)} · ${a?.convRate ?? 0}%`}
-          accent
-          help={t('help.recan.converted')}
-        />
-        <MiniKpi
-          label={t('recan.under2m')}
-          value={formatNum(a?.convertedUnder2m ?? 0)}
-          help={t('help.recan.under2m')}
-        />
-        <MiniKpi
-          label={t('recan.avgTime')}
-          value={a?.avgSecondsToSale != null ? fmtSecs(a.avgSecondsToSale) : '—'}
-          help={t('help.recan.avgTime')}
-        />
-        <MiniKpi
-          label={t('recan.revenue')}
-          value={formatKzt(a?.attributedRevenue ?? 0)}
-          help={t('help.recan.revenue')}
-        />
-      </div>
-      <p className="mb-4 text-[12px] text-ink-500" data-testid="recan-amount-note">{t('recan.amountNote')}</p>
+      <p className="mb-4 text-[12px] text-ink-500" data-testid="recan-amount-note">{t('an.jNote')}</p>
 
       {log.length === 0 ? (
         <Empty title={t('recan.empty')} icon={<IconEye size={22} />} />
@@ -541,7 +696,7 @@ function TopList({
           <span className="num w-5 text-[12px] font-bold text-ink-400">{i + 1}</span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-extrabold text-ink-900">{r.primary}</div>
-            <div className="truncate text-[11px] text-ink-500">{r.secondary}</div>
+            {r.secondary && <div className="truncate text-[11px] text-ink-500">{r.secondary}</div>}
           </div>
           <span className="num text-[13px] font-extrabold text-brand-green-700">{r.value}</span>
         </li>

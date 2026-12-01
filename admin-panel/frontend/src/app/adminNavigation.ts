@@ -51,18 +51,9 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationModule[] = [
   {
     id: 'analytics',
     Icon: IconDashboard,
-    items: [
-      section('dashboard'),
-      section('lift'),
-      {
-        id: 'campaign_reports',
-        section: 'dashboard',
-        labelKey: 'nav.campaign_reports',
-        path: '/dashboard/reports',
-        available: true,
-        hqOnly: true,
-      },
-    ],
+    // «Аналитика lift» and «Отчёты по кампаниям» are out of the menu (owner, 01.12.2026: nobody uses them);
+    // /lift and /dashboard/reports still open for old links.
+    items: [section('dashboard')],
   },
   {
     id: 'motivation',

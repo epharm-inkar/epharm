@@ -56,6 +56,26 @@ interface PharmacyAggRow {
     val accepts: Long
 }
 
+/** Итог подсказок за период для страницы «Аналитика». */
+interface HintTotalsRow {
+    val shown: Long
+    val sold: Long
+    val soldUnder2m: Long
+    val revenue: Long
+    val pharmacies: Long
+    val medianSeconds: Double?
+}
+
+/** Подсказки за один день Алматы (YYYY-MM-DD). */
+interface HintDayRow {
+    val day: String
+    val shown: Long
+    val sold: Long
+    val soldUnder2m: Long
+    val revenue: Long
+    val pharmacies: Long
+}
+
 /** Количество чего-либо по аптеке (например, чеков за период). */
 interface PharmacyCountRow {
     val pharmacyId: String
@@ -146,6 +166,12 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
     /** События за период (свежие первыми) — для раздела аналитики «Показано рекомендаций». */
     fun findByShownAtGreaterThanEqualOrderByShownAtDesc(since: Instant): List<RecommendationEventEntity>
 
+    /** События за [since, until) (свежие первыми): журнал аналитики за выбранный период. */
+    fun findByShownAtGreaterThanEqualAndShownAtLessThanOrderByShownAtDesc(
+        since: Instant,
+        until: Instant,
+    ): List<RecommendationEventEntity>
+
     /**
      * Единый журнал: показы + каждая позиция завершённого чека. Атрибуцию рекомендации
      * сопоставляем отдельно с каждой рекомендованной позицией: productId → штрихкод →
@@ -161,14 +187,14 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
             WITH receipt_candidates AS MATERIALIZED (
                 SELECT *
                 FROM pos_sales
-                WHERE printed_at >= :since
+                WHERE printed_at >= :since AND printed_at < :until
                 ORDER BY printed_at DESC
                 FETCH FIRST (:rowOffset + :pageSize) ROWS WITH TIES
             ),
             show_candidates AS (
                 SELECT *
                 FROM recommendation_events
-                WHERE shown_at >= :since
+                WHERE shown_at >= :since AND shown_at < :until
                 ORDER BY COALESCE(displayed_at, shown_at) DESC, id DESC
                 LIMIT (:rowOffset + :pageSize)
             ),
@@ -302,8 +328,9 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
             LIMIT :pageSize OFFSET :rowOffset
         """,
     )
-    fun findJournalRowsSince(
+    fun findJournalRowsBetween(
         @Param("since") since: Instant,
+        @Param("until") until: Instant,
         @Param("pageSize") pageSize: Int,
         @Param("rowOffset") rowOffset: Long,
     ): List<RecommendationLogRow>
@@ -313,12 +340,12 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
         nativeQuery = true,
         value = """
             SELECT
-                (SELECT COUNT(*) FROM recommendation_events WHERE shown_at >= :since) +
+                (SELECT COUNT(*) FROM recommendation_events WHERE shown_at >= :since AND shown_at < :until) +
                 (SELECT COALESCE(SUM(GREATEST(jsonb_array_length(items), 1)), 0)
-                 FROM pos_sales WHERE printed_at >= :since)
+                 FROM pos_sales WHERE printed_at >= :since AND printed_at < :until)
         """,
     )
-    fun countJournalRowsSince(@Param("since") since: Instant): Long
+    fun countJournalRowsBetween(@Param("since") since: Instant, @Param("until") until: Instant): Long
 
     /** Последний показ того же правила для того же конкретного товара-триггера в чеке. */
     fun findFirstBySessionIdAndRuleIdAndTriggerSkuOrderByShownAtDesc(
@@ -421,4 +448,83 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
         """,
     )
     fun aggregateByPharmacySince(@Param("since") since: Instant): List<PharmacyAggRow>
+
+    // ── Страница «Аналитика» за выбранный период [since, until) (01.12.2026) ─────
+    // Все подсказки периода, в том числе правил, которые потом убрали в архив: показ и продажа
+    // были на самом деле. «Продано по подсказке» = [ACCEPTED_SQL], как везде.
+
+    /** Итог периода одной строкой: показы, продажи по подсказке, за 2 минуты, сумма, аптеки, медиана. */
+    @Query(
+        nativeQuery = true,
+        value = """
+            SELECT COUNT(*) AS "shown",
+                   COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "sold",
+                   COUNT(*) FILTER (WHERE sold_at IS NOT NULL AND seconds_to_sale BETWEEN 0 AND 120) AS "soldUnder2m",
+                   COALESCE(SUM(expected_amount) FILTER (WHERE $ACCEPTED_SQL), 0) AS "revenue",
+                   COUNT(DISTINCT pharmacy_id) AS "pharmacies",
+                   PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY seconds_to_sale)
+                       FILTER (WHERE sold_at IS NOT NULL AND seconds_to_sale >= 0) AS "medianSeconds"
+            FROM recommendation_events
+            WHERE shown_at >= :since AND shown_at < :until
+        """,
+    )
+    fun hintTotalsBetween(@Param("since") since: Instant, @Param("until") until: Instant): HintTotalsRow
+
+    /** То же по дням Алматы: для графиков. Дни без показов не возвращаются, их дополняет сервис. */
+    @Query(
+        nativeQuery = true,
+        value = """
+            SELECT TO_CHAR((shown_at AT TIME ZONE 'Asia/Almaty')::date, 'YYYY-MM-DD') AS "day",
+                   COUNT(*) AS "shown",
+                   COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "sold",
+                   COUNT(*) FILTER (WHERE sold_at IS NOT NULL AND seconds_to_sale BETWEEN 0 AND 120) AS "soldUnder2m",
+                   COALESCE(SUM(expected_amount) FILTER (WHERE $ACCEPTED_SQL), 0) AS "revenue",
+                   COUNT(DISTINCT pharmacy_id) AS "pharmacies"
+            FROM recommendation_events
+            WHERE shown_at >= :since AND shown_at < :until
+            GROUP BY 1
+            ORDER BY 1
+        """,
+    )
+    fun hintDailyBetween(@Param("since") since: Instant, @Param("until") until: Instant): List<HintDayRow>
+
+    @Query(
+        nativeQuery = true,
+        value = """
+            SELECT rule_id AS "ruleId",
+                   COUNT(*) AS "impressions",
+                   COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "accepts"
+            FROM recommendation_events
+            WHERE shown_at >= :since AND shown_at < :until
+            GROUP BY rule_id
+        """,
+    )
+    fun aggregateByRuleBetween(@Param("since") since: Instant, @Param("until") until: Instant): List<RuleAggRow>
+
+    @Query(
+        nativeQuery = true,
+        value = """
+            SELECT recommend_sku AS "sku",
+                   MIN(recommend_name) AS "name",
+                   COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "accepts",
+                   COALESCE(SUM(expected_amount) FILTER (WHERE $ACCEPTED_SQL), 0) AS "revenue"
+            FROM recommendation_events
+            WHERE shown_at >= :since AND shown_at < :until
+            GROUP BY recommend_sku
+        """,
+    )
+    fun aggregateBySkuBetween(@Param("since") since: Instant, @Param("until") until: Instant): List<SkuAggRow>
+
+    @Query(
+        nativeQuery = true,
+        value = """
+            SELECT pharmacy_id AS "pharmacyId",
+                   COUNT(*) AS "impressions",
+                   COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "accepts"
+            FROM recommendation_events
+            WHERE shown_at >= :since AND shown_at < :until
+            GROUP BY pharmacy_id
+        """,
+    )
+    fun aggregateByPharmacyBetween(@Param("since") since: Instant, @Param("until") until: Instant): List<PharmacyAggRow>
 }

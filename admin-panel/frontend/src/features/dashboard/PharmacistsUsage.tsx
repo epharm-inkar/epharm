@@ -29,7 +29,8 @@ import {
   usagePoints,
 } from './pharmacistUsage'
 
-export function PharmacistsUsage() {
+/** `period`: the Analytics page period (01.12.2026); the charts show only its days, the tiles stay «today» and «7 days». */
+export function PharmacistsUsage({ period }: { period?: { from: string; to: string } } = {}) {
   const t = useT()
   const query = usePharmacistCoverage(COVERAGE_SINCE_LAUNCH_DAYS)
   const chartsRef = useRef<HTMLDivElement | null>(null)
@@ -66,7 +67,9 @@ export function PharmacistsUsage() {
     )
   }
 
-  const days = sinceLaunch(data.daily)
+  const days = sinceLaunch(data.daily).filter(
+    (day) => !period || (day.date >= period.from && day.date <= period.to),
+  )
   const numbers = usageNumbers(data)
   const daily = hasDailyCounts(days)
   const points = usagePoints(days)

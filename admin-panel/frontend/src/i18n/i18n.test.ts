@@ -13,8 +13,8 @@ beforeEach(() => {
 
 describe('translate', () => {
   it('возвращает значение на нужном языке', () => {
-    expect(translate('ru', 'nav.dashboard')).toBe('Дашборд аналитики')
-    expect(translate('kk', 'nav.dashboard')).toBe('Аналитика дашборды')
+    expect(translate('ru', 'nav.dashboard')).toBe('Аналитика')
+    expect(translate('kk', 'nav.dashboard')).toBe('Аналитика')
   })
 
   it('fallback на ru если в kk ключа нет', () => {

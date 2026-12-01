@@ -34,8 +34,10 @@ function useWidth<T extends HTMLElement>() {
   return [ref, width] as const
 }
 
-function niceMax(value: number): number {
+function niceMax(value: number, counts = false): number {
   if (value <= 0) return 1
+  // Small counts (a few sales a day): a top of 4 or 8 keeps every grid line on a whole number.
+  if (counts && value <= 8) return value <= 4 ? 4 : 8
   const power = 10 ** Math.floor(Math.log10(value))
   const step = [1, 2, 2.5, 5, 10].find((candidate) => candidate * power >= value / 4) ?? 10
   return Math.ceil(value / (step * power)) * step * power
@@ -69,7 +71,10 @@ export function CoverageChart({
   const plotHeight = HEIGHT - PAD.top - PAD.bottom
   const top =
     max ??
-    niceMax(Math.max(1, ...points.flatMap((point) => series.map((s) => point.values[s.key] ?? 0))))
+    niceMax(
+      Math.max(1, ...points.flatMap((point) => series.map((s) => point.values[s.key] ?? 0))),
+      series.every((s) => !s.format),
+    )
   const x = (index: number) =>
     PAD.left + (points.length <= 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth)
   const y = (value: number) => PAD.top + plotHeight - (value / top) * plotHeight
@@ -78,6 +83,17 @@ export function CoverageChart({
   const fmt = (s: CoverageSeries, value: number) =>
     s.format ? s.format(value) : value.toLocaleString('ru-RU')
   const last = points.length - 1
+  // End labels never print over each other: equal last values (0 and 0) stack 14 px apart, upwards,
+  // so the lowest stays on its line and none drops onto the day labels.
+  const labelY = new Map<string, number>()
+  series
+    .map((s) => ({ key: s.key, y: y(points[last]?.values[s.key] ?? 0) + 4 }))
+    .sort((a, b) => b.y - a.y)
+    .reduce((prev, item) => {
+      const placed = prev == null ? item.y : Math.min(item.y, prev - 14)
+      labelY.set(item.key, placed)
+      return placed
+    }, null as number | null)
 
   const onMove = (event: React.PointerEvent<SVGRectElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -160,7 +176,7 @@ export function CoverageChart({
                   )}
                   <text
                     x={x(last) + 8}
-                    y={y(lastValue) + 4}
+                    y={labelY.get(s.key) ?? y(lastValue) + 4}
                     fontSize={12}
                     fontWeight={700}
                     fill="#2B2B28"

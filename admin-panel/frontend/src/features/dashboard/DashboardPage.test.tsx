@@ -14,6 +14,7 @@ import type {
   RecommendationAnalyticsDto,
 } from '@/lib/api-types'
 import DashboardPage from './DashboardPage'
+import { addDays, almatyToday } from './analyticsPeriod'
 
 const dashHooks = vi.hoisted(() => ({
   useDashboardSummary: vi.fn(),
@@ -70,6 +71,17 @@ function mkSummary(over: Partial<DashboardSummaryDto> = {}): DashboardSummaryDto
     ],
     topPharmacies: [{ id: 'ph_1', name: 'Аптека Лидер', city: 'Алматы', rulesAccepted: 300 }],
     topProducts: [{ id: 'p_1', name: 'Аквамарис', revenue: 500_000 }],
+    from: '2026-11-01',
+    to: '2026-11-03',
+    soldUnder2m: 300,
+    revenue: 70_000,
+    pharmacies: 12,
+    medianSecondsToSale: 114,
+    daily: [
+      { date: '2026-11-01', shown: 500, sold: 100, soldUnder2m: 60, revenue: 20_000, pharmacies: 10 },
+      { date: '2026-11-02', shown: 0, sold: 0, soldUnder2m: 0, revenue: 0, pharmacies: 0 },
+      { date: '2026-11-03', shown: 1000, sold: 400, soldUnder2m: 240, revenue: 50_000, pharmacies: 12 },
+    ],
     ...over,
   }
 }
@@ -188,34 +200,88 @@ beforeEach(() => {
 afterEach(() => useUiStore.setState({ language: 'ru' }))
 
 it.each([
-  ['ru', 'Последние 30 дней', 'Сумма цен проданных рекомендаций', 'Одобрено к выплате', 'не фактическая выручка', 'Рекомендации с продажей'],
-  ['kk', 'Соңғы 30 күн', 'Сатылған ұсыныстар бағасының сомасы', 'Төлеуге мақұлданды', 'нақты түсім де', 'Сатумен аяқталған ұсыныстар'],
-] as const)('explains amount sources and rolling period in %s', (language, period, metric, payout, note, converted) => {
+  ['ru', '01.11.2026 - 03.11.2026', 'дней: 3', 'Сумма проданного по подсказкам', 'Одобрено к выплате', 'сумма позиции чека'],
+  ['kk', '01.11.2026 - 03.11.2026', 'күн саны: 3', 'Ұсыныстар бойынша сатылған сома', 'Төлеуге мақұлданды', 'чек позициясының сомасы'],
+] as const)('names the chosen days and explains the amounts in %s', (language, days, count, metric, payout, note) => {
   useUiStore.setState({ language })
-  setAnalytics(mkAnalytics({ windowDays: 30 }))
-  renderPage()
+  renderPage('/dashboard?from=2026-11-01&to=2026-11-03')
 
-  expect(screen.getByTestId('recan-period')).toHaveTextContent(period)
+  expect(screen.getByTestId('an-period-line')).toHaveTextContent(days)
+  expect(screen.getByTestId('an-period-line')).toHaveTextContent(count)
   expect(screen.getByText(metric)).toBeInTheDocument()
-  expect(within(screen.getByTestId('recan-kpis')).getByText(converted)).toBeInTheDocument()
-  expect(screen.getByTestId('recan-amount-note')).toHaveTextContent(note)
   expect(screen.getByText(payout)).toBeInTheDocument()
-  expect(screen.getByTestId('dash-payout-note')).not.toBeEmptyDOMElement()
-  expect(screen.getByTestId('dash-amount-note')).not.toBeEmptyDOMElement()
-  // Accepted-offer prices, converted-offer prices and receipt item totals differ.
+  expect(screen.getByTestId('recan-amount-note')).toHaveTextContent(note)
+  // Every block asks for the same days.
+  expect(dashHooks.useDashboardSummary).toHaveBeenLastCalledWith({ from: '2026-11-01', to: '2026-11-03' })
+  expect(dashHooks.useRecommendationAnalytics).toHaveBeenLastCalledWith(0, 50, { from: '2026-11-01', to: '2026-11-03' })
+  // Offer prices of sold tips, top products and receipt item totals stay apart.
   const moneyText = (amount: number) => formatKzt(amount).replace(/\s/g, ' ')
+  expect(screen.getByTestId('dash-summary-kpis')).toHaveTextContent(moneyText(70_000))
   expect(screen.getByTestId('dash-top-products-p_1')).toHaveTextContent(moneyText(500_000))
-  expect(screen.getByTestId('recan-kpis')).toHaveTextContent(moneyText(4500))
   expect(screen.getByTestId('recan-row-rec_1')).toHaveTextContent(moneyText(4500))
   expect(screen.getByTestId('recan-row-sale_1#0')).toHaveTextContent(moneyText(2100))
   expect(screen.getByTestId('recan-row-sale_1#0')).not.toHaveTextContent(moneyText(4500))
 })
 
-function renderPage() {
+describe('DashboardPage — период для всей страницы', () => {
+  it('без дат в адресе: последние 30 дней по Алматы, кнопка «30 дней» нажата', () => {
+    renderPage()
+    const today = almatyToday()
+    const period = { from: addDays(today, -29), to: today }
+    expect(dashHooks.useDashboardSummary).toHaveBeenLastCalledWith(period)
+    expect(screen.getByTestId('an-preset-d30')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('an-period-line')).toHaveTextContent('дней: 30')
+  })
+
+  it('кнопка «7 дней» меняет период у сводки, журнала и графиков фармацевтов', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByTestId('an-preset-d7'))
+    const today = almatyToday()
+    const period = { from: addDays(today, -6), to: today }
+    expect(dashHooks.useDashboardSummary).toHaveBeenLastCalledWith(period)
+    expect(dashHooks.useRecommendationAnalytics).toHaveBeenLastCalledWith(0, 50, period)
+    expect(screen.getByTestId('an-preset-d7')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('an-from')).toHaveValue(period.from)
+  })
+
+  it('перевёрнутые даты и даты из будущего приводятся к понятному периоду', () => {
+    renderPage('/dashboard?from=2026-11-05&to=2026-11-01')
+    expect(dashHooks.useDashboardSummary).toHaveBeenLastCalledWith({ from: '2026-11-01', to: '2026-11-05' })
+  })
+
+  it('графики по дням: показы, продажи по подсказке и конверсия', () => {
+    renderPage()
+    const charts = screen.getByTestId('an-charts')
+    expect(within(charts).getByText('Показы подсказок по дням')).toBeInTheDocument()
+    expect(within(charts).getByText('Продажи по подсказке по дням')).toBeInTheDocument()
+    expect(within(charts).getByText('Доля показов, которые закончились продажей, %')).toBeInTheDocument()
+    expect(within(charts).getAllByRole('img')).toHaveLength(3)
+  })
+
+  it('один день в периоде: вместо графиков понятная подсказка', () => {
+    setSummary(mkSummary({ daily: [mkSummary().daily![0]] }))
+    renderPage()
+    expect(screen.queryByTestId('an-charts')).not.toBeInTheDocument()
+    expect(screen.getByTestId('an-few-days')).toBeInTheDocument()
+  })
+
+  it('блок «Как считаются цифры» объясняет показ, продажу, 2 минуты и время Алматы', () => {
+    renderPage()
+    const how = screen.getByTestId('an-how')
+    expect(how).toHaveTextContent('по времени Алматы')
+    expect(how).toHaveTextContent('в том же чеке')
+    expect(how).toHaveTextContent('Купили следующим чеком: не считается')
+    expect(how).toHaveTextContent('не позже 2 минут')
+    expect(how).toHaveTextContent('отчёт производителю')
+  })
+})
+
+function renderPage(url = '/dashboard') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[url]}>
         <ToastHost>
           <DashboardPage />
         </ToastHost>
@@ -240,16 +306,19 @@ describe('DashboardPage — рендер', () => {
     expect(within(row).queryByText('Standard-N: правило')).not.toBeInTheDocument()
   })
 
-  it('H1 + 4 KPI из API', () => {
+  it('H1 «Аналитика», плитки без «из N» и без архивного счёта', () => {
     renderPage()
-    expect(
-      screen.getByRole('heading', { level: 1, name: /Дашборд аналитики/i }),
-    ).toBeInTheDocument()
-    expect(screen.getByText('Показано рекомендаций')).toBeInTheDocument()
-    expect(screen.getByText('33.3% конверсия')).toBeInTheDocument()
-    // «Принято» is a sale in the receipt now (the till has no accept key): the tile says so.
-    expect(screen.getByText('товар попал в чек')).toBeInTheDocument()
-    expect(screen.getByText('из 6')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Аналитика' })).toBeInTheDocument()
+    const kpis = screen.getByTestId('dash-summary-kpis')
+    expect(kpis).toHaveTextContent('Показано подсказок')
+    expect(kpis).toHaveTextContent('Продано по подсказке')
+    expect(kpis).toHaveTextContent('33,3% от показов')
+    expect(kpis).toHaveTextContent('Из них за 2 минуты')
+    expect(kpis).toHaveTextContent('60% от продаж')
+    expect(screen.queryByText('из 6')).not.toBeInTheDocument()
+    expect(screen.queryByText('Активных правил')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Отчёты производителю/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('an-small-kpis')).toHaveTextContent('1 мин 54 с')
   })
 
   it('топ-3 списка показывают реальные строки', () => {
@@ -394,7 +463,6 @@ describe('DashboardPage — Журнал показов и продаж (V032)',
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent('Не удалось обновить (refresh failed)')
     expect(alert).toHaveTextContent('Показаны последние сохранённые')
-    expect(screen.getByTestId('recan-kpis')).toHaveTextContent('1 · 50%')
     expect(screen.getByTestId('recan-row-rec_1')).toHaveTextContent('SelfieLab Zen')
     expect(screen.getByTestId('recan-row-sale_1#0')).toHaveTextContent('Аквамарис')
     expect(screen.queryByText('Пока нет событий за период')).not.toBeInTheDocument()
@@ -413,7 +481,6 @@ describe('DashboardPage — Журнал показов и продаж (V032)',
 
   it('KPI + единый лог: строка показа и строка продажи', () => {
     renderPage()
-    expect(screen.getByTestId('recan-kpis')).toBeInTheDocument()
     // показ
     expect(screen.getByTestId('recan-row-rec_1')).toBeInTheDocument()
     expect(screen.getByText('SelfieLab Zen')).toBeInTheDocument() // что рекомендовали
@@ -471,7 +538,7 @@ describe('DashboardPage — Журнал показов и продаж (V032)',
 
     expect(screen.getByTestId('recan-pagination')).toHaveTextContent('Показано 1–50 из 123')
     await user.click(screen.getByRole('button', { name: 'Перейти на страницу 2' }))
-    expect(dashHooks.useRecommendationAnalytics).toHaveBeenLastCalledWith(1, 50)
+    expect(dashHooks.useRecommendationAnalytics).toHaveBeenLastCalledWith(1, 50, expect.objectContaining({ to: almatyToday() }))
   })
 })
 
@@ -508,7 +575,7 @@ describe('DashboardPage — loading/error', () => {
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent('summary refresh failed')
     expect(alert).toHaveTextContent('Показаны последние сохранённые')
-    expect(screen.getByTestId('dash-summary-kpis')).toHaveTextContent('33.3% конверсия')
+    expect(screen.getByTestId('dash-summary-kpis')).toHaveTextContent('33,3% от показов')
     expect(screen.getByTestId('dash-top-rules-r_1')).toBeInTheDocument()
     await user.click(within(alert).getByRole('button', { name: 'Повторить' }))
     expect(refetch).toHaveBeenCalledOnce()
@@ -523,26 +590,25 @@ describe('DashboardPage — loading/error', () => {
 
 describe('DashboardPage: подсказки «?» и ширина журнала', () => {
   it('у журнала и у каждого показателя есть подсказка простыми словами', () => {
-    setAnalytics(mkAnalytics())
     renderPage()
     expect(
-      screen.getByRole('button', { name: 'Что это? Журнал показов и продаж' }),
+      screen.getByRole('button', { name: 'Что это? Журнал: показы и чеки' }),
     ).toHaveAccessibleDescription(/два вида строк/)
-    expect(screen.getByRole('button', { name: 'Что это? Показано' })).toHaveAccessibleDescription(
-      /касса показала фармацевту подсказку/,
+    expect(screen.getByRole('button', { name: 'Что это? Показано подсказок' })).toHaveAccessibleDescription(
+      /касса показала фармацевту окно с подсказкой/,
+    )
+    expect(screen.getByRole('button', { name: 'Что это? Продано по подсказке' })).toHaveAccessibleDescription(
+      /следующий чек уже не считается/,
+    )
+    expect(screen.getByRole('button', { name: 'Что это? Из них за 2 минуты' })).toHaveAccessibleDescription(
+      /не позже 2 минут после показа/,
     )
     expect(
-      screen.getByRole('button', { name: 'Что это? Рекомендации с продажей' }),
-    ).toHaveAccessibleDescription(/закончились продажей предложенного товара/)
-    expect(screen.getByRole('button', { name: /Что это\? Продано/ })).toHaveAccessibleDescription(
-      /не позже чем через 2 минуты/,
-    )
-    expect(screen.getByRole('button', { name: 'Что это? Среднее время' })).toHaveAccessibleDescription(
-      /Среднее время от показа/,
-    )
+      screen.getByRole('button', { name: 'Что это? Сумма проданного по подсказкам' }),
+    ).toHaveAccessibleDescription(/не выручка чеков и не бонусы/)
     expect(
-      screen.getByRole('button', { name: 'Что это? Сумма цен проданных рекомендаций' }),
-    ).toHaveAccessibleDescription(/Это не выручка по чекам и не выплата бонусов/)
+      screen.getByRole('button', { name: 'Что это? Время до продажи, медиана' }),
+    ).toHaveAccessibleDescription(/Половина продаж/)
   })
 
   it('таблица журнала лежит в своём прокручиваемом блоке и тянется на всю его ширину', () => {
@@ -555,10 +621,19 @@ describe('DashboardPage: подсказки «?» и ширина журнала
 
   it('те же подсказки по-казахски, когда выбран казахский', () => {
     useUiStore.setState({ language: 'kk' })
-    setAnalytics(mkAnalytics())
     renderPage()
-    expect(screen.getByRole('button', { name: 'Бұл не? Көрсетілді' })).toHaveAccessibleDescription(
-      /Кезең ішінде касса фармацевтке ұсынысты неше рет көрсетті/,
+    expect(screen.getByRole('button', { name: 'Бұл не? Көрсетілген ұсыныстар' })).toHaveAccessibleDescription(
+      /Касса фармацевтке ұсыныс терезесін неше рет көрсетті/,
     )
+    expect(screen.getByTestId('an-how')).toHaveTextContent('Алматы уақыты бойынша')
+  })
+})
+
+describe('DashboardPage — маленькие доли', () => {
+  it('24 продажи из 74 579 показов это 0,03%, а не «0%»', () => {
+    setSummary(mkSummary({ impressions: 74_579, accepts: 24, convRate: 0, soldUnder2m: 10 }))
+    renderPage()
+    expect(screen.getByTestId('dash-summary-kpis')).toHaveTextContent('0,03% от показов')
+    expect(screen.getByTestId('dash-summary-kpis')).toHaveTextContent('41,7% от продаж')
   })
 })

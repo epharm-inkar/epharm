@@ -5,6 +5,20 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Admin «Аналитика» (01.12.2026, owner: «супер непонятно всё», «для всего хотел бы выбирать промежуток»): one period
+  for the whole page (presets Сегодня, 7, 30, 90 дней, С запуска and two dates; Almaty days, both ends included, kept
+  in the address as `?from=&to=`). `GET /api/admin/dashboard/summary` and `/recommendations` take `from`/`to`; without
+  them the last `app.analytics.window-days` as before. The summary now counts every tip of the period, archived rules
+  included, so the tile and the journal no longer disagree (590 against 674 on 01.12 for the same 90 days), and adds
+  sold within 2 minutes, offer prices of sold tips, pharmacies with tips, the median time to sale and a series by
+  day. The page shows three charts by day (tips shown; sold, all and within 2 minutes; share sold), a «Как считаются
+  цифры» card, tops and the journal for the same period; the pharmacists charts follow the period too. Tiles are
+  renamed (Показано подсказок, Продано по подсказке, Из них за 2 минуты); «из N» rules and the duplicate journal
+  tiles are gone. A share under 1% shows two decimals (0,03%, not 0%). «Аналитика lift» and «Отчёты по кампаниям»
+  left the menu and the page header (nobody used them); their addresses still open.
+
 ### Fixed
 
 - POSM 1.0.102 (INK-263, 28.11.2026): a till no longer goes blind for good when an older receipt of the same checkout
