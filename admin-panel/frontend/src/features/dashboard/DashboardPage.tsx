@@ -102,7 +102,7 @@ function PeriodBar({
   const active = matchingPreset(period, today)
   return (
     <section
-      className="card sticky -top-4 z-30 flex flex-col gap-2 p-2.5 shadow-md sm:gap-3 sm:p-4"
+      className="card sticky -top-4 z-20 flex flex-col gap-2 p-2.5 shadow-md sm:gap-3 sm:p-4"
       aria-label={t('an.periodAria')}
       data-testid="an-period"
     >
