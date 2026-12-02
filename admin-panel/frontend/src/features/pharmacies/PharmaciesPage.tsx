@@ -128,7 +128,7 @@ export default function PharmaciesPage() {
           <div className="w-full overflow-x-auto sm:w-auto">
             <Tabs<PhTab> items={tabs} value={tab} onChange={setTab} />
           </div>
-          <div className="w-full sm:w-[280px]">
+          <div className="w-full sm:w-[340px]">
             <SearchInput
               value={q}
               onChange={setQ}
@@ -265,21 +265,23 @@ export default function PharmaciesPage() {
               className="scrollbar-thin max-w-full overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-green-400"
             >
               <table
-                className="w-full min-w-[1280px] table-fixed text-[13px]"
+                className="w-full min-w-[1460px] table-fixed text-[13px]"
                 data-testid="pharmacies-table"
               >
+                {/* The name takes what is left: 1460 − 1180 = 280 px at least. A fixed-layout table gives a percentage
+                    column nothing once the fixed ones fill it (02.12.2026: names were invisible on 1536 px). */}
                 <colgroup>
-                  <col className="w-[30%]" />
-                  <col className="w-[260px]" />
-                  <col className="w-[160px]" />
+                  <col />
                   <col className="w-[150px]" />
                   <col className="w-[160px]" />
-                  <col className="w-[80px]" />
-                  <col className="w-[140px]" />
+                  <col className="w-[155px]" />
                   <col className="w-[130px]" />
-                  <col className="w-[120px]" />
-                  <col className="w-[120px]" />
-                  <col className="w-[80px]" />
+                  <col className="w-[70px]" />
+                  <col className="w-[115px]" />
+                  <col className="w-[105px]" />
+                  <col className="w-[105px]" />
+                  <col className="w-[115px]" />
+                  <col className="w-[75px]" />
                 </colgroup>
                 <thead className="hairline border-b">
                   <tr className="text-left text-[11px] font-bold uppercase tracking-[0.06em] text-ink-500">

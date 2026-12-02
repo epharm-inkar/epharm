@@ -696,7 +696,7 @@ function JournalPagination({
       <div className="text-[12px] text-ink-500">
         {t('recan.range', { from: rangeFrom, to: rangeTo, total: totalElements })}
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <IconButton
           tip={t('recan.prev')}
           aria-label={t('recan.prev')}

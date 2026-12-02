@@ -161,7 +161,8 @@ export function CoverageChart({
   }
 
   return (
-    <div ref={ref} className="relative w-full">
+    // w-0 min-w-full: as wide as the card, but the drawing itself never keeps a grid column wide (phone, 02.12.2026).
+    <div ref={ref} className="relative w-0 min-w-full">
       <svg
         width={width}
         height={height}
