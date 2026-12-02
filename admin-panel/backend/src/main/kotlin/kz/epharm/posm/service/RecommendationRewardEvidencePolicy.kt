@@ -1,6 +1,7 @@
 package kz.epharm.posm.service
 
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Duration
 import java.time.Instant
 import kz.epharm.posm.dto.*
@@ -44,7 +45,7 @@ class RecommendationRewardEvidencePolicy(private val additionWindow: Duration? =
             paid.documentType != null && paid.documentType != 3 || paid.documentStatus != 1 || !paid.finalDetailsRead || paid.sourceDocumentId <= 0 ||
             paid.sourceDocumentId != sale.sourceDocumentId || paid.deviceNumber.isBlank() ||
             paid.fiscalNumber <= 0 || paid.fiscalShift <= 0 || paid.signedTotal >= BigDecimal.ZERO ||
-            sale.totalAmount <= 0 || paid.signedTotal.abs().compareTo(BigDecimal.valueOf(sale.totalAmount)) != 0 ||
+            sale.totalAmount <= 0 || !matchesWholeKzt(paid.signedTotal.abs(), sale.totalAmount) ||
             Duration.between(paid.completedAt, sale.printedAt).abs() > Duration.ofMillis(1)) return "payment_not_confirmed"
         if (paid.lines.isEmpty() || paid.lines.size != sale.items.size ||
             paid.lines.map { it.sourceLineId }.distinct().size != paid.lines.size) return "paid_lines_inconsistent"
@@ -53,8 +54,8 @@ class RecommendationRewardEvidencePolicy(private val additionWindow: Duration? =
             if (line.sourceDocumentId != paid.sourceDocumentId || line.sourceLineId <= 0 ||
                 !item.qty.isFinite() || line.qty.compareTo(BigDecimal.valueOf(item.qty)) != 0 || line.qty <= BigDecimal.ZERO ||
                 line.signedQuantity >= BigDecimal.ZERO || line.signedQuantity.abs().compareTo(line.qty) != 0 ||
-                line.signedPrice.compareTo(BigDecimal.valueOf(item.price)) != 0 || line.signedPrice < BigDecimal.ZERO ||
-                line.signedAmount > BigDecimal.ZERO || line.signedAmount.abs().compareTo(BigDecimal.valueOf(item.total)) != 0 ||
+                !matchesWholeKzt(line.signedPrice, item.price) || line.signedPrice < BigDecimal.ZERO ||
+                line.signedAmount > BigDecimal.ZERO || !matchesWholeKzt(line.signedAmount.abs(), item.total) ||
                 line.sku.orEmpty() != item.sku || line.barcode.orEmpty() != item.barcode.orEmpty()) return "paid_lines_inconsistent"
         }
         if (paid.lines.sumOf { it.signedAmount.abs() }.compareTo(paid.signedTotal.abs()) != 0) return "paid_total_inconsistent"
@@ -73,7 +74,7 @@ class RecommendationRewardEvidencePolicy(private val additionWindow: Duration? =
             returned.documentType != 9 || returned.documentStatus != 1 || !returned.finalDetailsRead ||
             returned.sourceDocumentId <= 0 || returned.sourceDocumentId != sale.sourceDocumentId || returned.deviceNumber.isBlank() ||
             returned.fiscalNumber <= 0 || returned.fiscalShift <= 0 || returned.signedTotal <= BigDecimal.ZERO || sale.totalAmount <= 0 ||
-            returned.signedTotal.compareTo(BigDecimal.valueOf(sale.totalAmount)) != 0 ||
+            !matchesWholeKzt(returned.signedTotal, sale.totalAmount) ||
             Duration.between(returned.completedAt, sale.printedAt).abs() > Duration.ofMillis(1)) return "refund_not_confirmed"
         if (returned.lines.isEmpty() || returned.lines.size != sale.items.size ||
             returned.lines.map { it.sourceLineId }.distinct().size != returned.lines.size || !validObservedLinks(returned.lines)) return "refund_lines_inconsistent"
@@ -81,8 +82,8 @@ class RecommendationRewardEvidencePolicy(private val additionWindow: Duration? =
             if (line.sourceDocumentId != returned.sourceDocumentId || line.sourceLineId <= 0 || !item.qty.isFinite() ||
                 line.qty <= BigDecimal.ZERO || line.qty.compareTo(BigDecimal.valueOf(item.qty)) != 0 ||
                 line.signedQuantity <= BigDecimal.ZERO || line.signedQuantity.compareTo(line.qty) != 0 ||
-                line.signedPrice < BigDecimal.ZERO || line.signedPrice.compareTo(BigDecimal.valueOf(item.price)) != 0 ||
-                line.signedAmount < BigDecimal.ZERO || line.signedAmount.compareTo(BigDecimal.valueOf(item.total)) != 0 ||
+                line.signedPrice < BigDecimal.ZERO || !matchesWholeKzt(line.signedPrice, item.price) ||
+                line.signedAmount < BigDecimal.ZERO || !matchesWholeKzt(line.signedAmount, item.total) ||
                 line.sku.orEmpty() != item.sku || line.barcode.orEmpty() != item.barcode.orEmpty()) return "refund_lines_inconsistent"
         }
         if (returned.lines.sumOf { it.signedAmount }.compareTo(returned.signedTotal) != 0) return "refund_total_inconsistent"
@@ -219,6 +220,13 @@ class RecommendationRewardEvidencePolicy(private val additionWindow: Duration? =
         if (duration.isNegative || (additionWindow != null && duration > additionWindow)) return "addition_outside_window"
         return null
     }
+
+    /**
+     * The wire carries whole KZT, the evidence carries the exact amount (part of a package costs tiyn: 590.34). Tills from
+     * 1.0.104 (02.12.2026) send such receipts rounded half away from zero; before that they never sent them at all.
+     */
+    private fun matchesWholeKzt(exact: BigDecimal, reported: Long) =
+        exact.setScale(0, RoundingMode.HALF_UP).compareTo(BigDecimal.valueOf(reported)) == 0
 
     private fun whole(value: BigDecimal) = value >= BigDecimal.ZERO && value <= MAX_QUANTITY && value.stripTrailingZeros().scale() <= 0
     private fun validIdentity(value: RewardSourceIdentity) = value.sourceNamespace.matches(Regex("[a-f0-9]{64}")) &&

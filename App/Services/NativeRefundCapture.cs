@@ -133,7 +133,7 @@ public sealed class NativeRefundCapture
         var document = row.Document; var identity = row.Identity;
         var completed = document?.PostedAt ?? document?.CommittedAt;
         if (!row.Local || document == null || document.DocumentId != row.DocumentId || completed == null ||
-            !StandardNReceiptProjection.IsPostedPhysicalRefund(document) || !StandardNReceiptProjection.CanRepresentLongKzt(document) ||
+            !StandardNReceiptProjection.IsPostedPhysicalRefund(document) || !StandardNReceiptProjection.FitsWholeKzt(document) ||
             identity.SourceNamespace != ns || string.IsNullOrWhiteSpace(identity.RawUserId) || identity.NativeSessionId != document.SessionId ||
             string.IsNullOrWhiteSpace(identity.WorkstationId)) return null;
         var checkout = "refund_" + Hash($"{ns}|{document.DocumentId.ToString(CultureInfo.InvariantCulture)}")[..48];
@@ -144,9 +144,9 @@ public sealed class NativeRefundCapture
             SaleId = "sale_" + Hash($"{_pharmacy}|native-refund|{ns}|{document.DocumentId.ToString(CultureInfo.InvariantCulture)}")[..48],
             PharmacyId = _pharmacy, PharmacistId = identity.RawUserId, SessionId = checkout,
             SourceDocumentId = document.DocumentId, CaptureSource = CaptureSource,
-            PrintedAt = completed.Value, TotalAmount = (long)document.SignedTotal,
+            PrintedAt = completed.Value, TotalAmount = StandardNReceiptProjection.WholeKzt(document.SignedTotal),
             Items = document.Lines.Select(line => new SaleReportItem { Sku = line.PartId.ToString(CultureInfo.InvariantCulture),
-                Barcode = line.Barcode, Name = line.Name, Qty = (double)line.Qty, Price = (long)line.Price, Total = (long)line.SourceTotal!.Value }).ToList(),
+                Barcode = line.Barcode, Name = line.Name, Qty = (double)line.Qty, Price = StandardNReceiptProjection.WholeKzt(line.Price), Total = StandardNReceiptProjection.WholeKzt(line.SourceTotal!.Value) }).ToList(),
         };
         sale.RewardEvidence = new RewardSaleEvidence { CheckoutSessionId = checkout, JournalComplete = false,
             Completion = new RewardCompletionEvidence { Status = "refund", Source = EvidenceSource, CompletedAt = completed.Value,

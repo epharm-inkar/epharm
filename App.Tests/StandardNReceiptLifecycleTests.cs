@@ -291,7 +291,7 @@ namespace CustomerDisplay.Core.Tests
         public void RetainedPrintedGroupFromAnotherDatabaseCannotBlockHealthyCurrentReceipts()
         {
             using var window = new MainWindow();
-            var previous = FractionalReceipt(100) with { ObservedSourceNamespace = new string('a', 64) };
+            var previous = OversizedReceipt(100) with { ObservedSourceNamespace = new string('a', 64) };
             window.Observe(previous);
             window.PrintWithStates(Posted(previous, 100));
             var retained = Assert.Single(window.Artifacts.ReadObservedGroups());
@@ -684,34 +684,37 @@ namespace CustomerDisplay.Core.Tests
         }
 
         [Fact]
-        public void FractionalKztProofIsPreservedWithoutRoundingQueueRetirementOrAck()
+        public void FractionalKztReceiptIsReportedRoundedWithExactEvidenceAndTheGroupIsClosed()
         {
             using var window = new MainWindow();
-            var receipt = FractionalReceipt(100);
+            window.EnableRewardEvidence();
+            var receipt = FractionalReceipt(100) with { WorkstationId = "9" };
             window.Observe(receipt);
             window.PrintWithStates(Posted(receipt, 100));
-            Assert.Empty(window.Reports);
-            var group = Assert.Single(window.Artifacts.ReadObservedGroups());
-            Assert.True(group.PrintObserved);
-            Assert.Empty(group.QueuedDocumentIds);
-            Assert.Equal(-131m, Assert.Single(group.Snapshot.Documents!).SignedTotal);
-            Assert.All(group.Snapshot.Lines, line => { Assert.Equal(65.5m, line.Price); Assert.Equal(65.5m, line.SourceTotal); });
-            Assert.Contains(window.Messages, message => message.Contains("целочисленным KZT") && message.Contains("исходные наблюдения сохранены"));
-            Assert.Throws<InvalidDataException>(() => window.Artifacts.RetireObservedGroup(group with { QueuedDocumentIds = new long[] { 100 } }));
-            var journalPath = Path.Combine(window.StorageRoot, "receipts", "observed-groups", "groups.json");
-            var original = File.ReadAllBytes(journalPath);
-            window.AdvanceReceiptTime(TimeSpan.FromSeconds(31));
-            window.RetryPrintWithStates(Posted(receipt, 100));
-            Assert.Empty(window.Reports);
-            Assert.Equal(original, File.ReadAllBytes(journalPath));
-            Assert.Equal(100, window.DocumentId);
+            var sale = Assert.Single(window.Reports);
+            // Two lines of 65.5 the buyer paid 131 for: lines round away from zero, the total is rounded once.
+            Assert.Equal(131, sale.TotalAmount);
+            Assert.All(sale.Items, item => { Assert.Equal(66, item.Price); Assert.Equal(66, item.Total); });
+            var evidence = sale.RewardEvidence!.Completion;
+            Assert.Equal(-131m, evidence.SignedTotal);
+            Assert.All(evidence.Lines, line => { Assert.Equal(65.5m, line.SignedPrice); Assert.Equal(-65.5m, line.SignedAmount); });
+            Assert.Empty(window.Artifacts.ReadObservedGroups());
+            Assert.Null(window.DocumentId);
         }
+
+        [Theory]
+        [InlineData("590.34", 590)]
+        [InlineData("590.5", 591)]
+        [InlineData("591.5", 592)]
+        [InlineData("0.4", 0)]
+        public void WholeKztRoundsHalfAwayFromZero(string amount, long expected) =>
+            Assert.Equal(expected, StandardNReceiptProjection.WholeKzt(decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture)));
 
         [Fact]
         public void UnsupportedAmountInOldGroupCannotDelayOtherGroupsCommitRetry()
         {
             using var window = new MainWindow();
-            var unsupported = FractionalReceipt(100);
+            var unsupported = OversizedReceipt(100);
             var current = Receipt(200, 30);
             window.Observe(unsupported);
             window.PrintWithStates(Posted(unsupported, 100));
@@ -755,6 +758,15 @@ namespace CustomerDisplay.Core.Tests
             Assert.Equal(amount, Assert.Single(window.Artifacts.ReadObservedGroups()).Snapshot.Lines[0].SourceTotal);
         }
 
+        private static StandardNReceiptSnapshot OversizedReceipt(long document)
+        {
+            var receipt = Receipt(document, 10);
+            var amount = (decimal)long.MaxValue + 1;
+            var line = receipt.Lines[0] with { Price = amount, SignedPrice = amount, SourceTotal = amount, SignedAmount = -amount };
+            return receipt with { Lines = new[] { line }, Documents = new[] { receipt.Documents![0] with
+                { SignedTotal = -amount, Lines = new[] { line } } } };
+        }
+
         private static StandardNReceiptSnapshot FractionalReceipt(long document)
         {
             var receipt = Receipt(document, 10, 20);
@@ -765,7 +777,7 @@ namespace CustomerDisplay.Core.Tests
         }
 
         [Fact]
-        public async Task FirstUnanchoredProbeCompletingAfterWindowCannotCreditLaterPostedState()
+        public async Task SlowFirstProbeStillCreditsThePostedReceiptOfItsOwnPrint()
         {
             using var window = new MainWindow();
             var receipt = Receipt(100, 10);
@@ -773,7 +785,25 @@ namespace CustomerDisplay.Core.Tests
             using var blocked = window.BlockNextPhysicalProbe();
             window.PrintWithoutWaiting(Posted(receipt, 100));
             await blocked.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
-            window.AdvanceReceiptTime(TimeSpan.FromSeconds(6));
+            // Водник, 02.12.2026: the database of the main computer answered in 6-10 s and every such receipt was lost.
+            var printedAt = window.ReceiptNow;
+            window.AdvanceReceiptTime(TimeSpan.FromSeconds(9));
+            blocked.Release();
+            await window.WaitForReceiptProbeAsync();
+            Assert.Equal(printedAt, Assert.Single(window.Reports).PrintedAt);
+            Assert.Empty(window.Artifacts.ReadObservedGroups());
+        }
+
+        [Fact]
+        public async Task FirstProbeCompletingAfterTheWholeWindowCannotCreditLaterPostedState()
+        {
+            using var window = new MainWindow();
+            var receipt = Receipt(100, 10);
+            window.Observe(receipt);
+            using var blocked = window.BlockNextPhysicalProbe();
+            window.PrintWithoutWaiting(Posted(receipt, 100));
+            await blocked.Started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+            window.AdvanceReceiptTime(ObservedGroupCapacity.PrintCueWindow + TimeSpan.FromSeconds(1));
             blocked.Release();
             await window.WaitForReceiptProbeAsync();
             Assert.Empty(window.Reports);
@@ -781,6 +811,62 @@ namespace CustomerDisplay.Core.Tests
             Assert.Equal(100, window.DocumentId);
             window.PrintWithStates(Posted(receipt, 100));
             Assert.Equal(window.ReceiptNow, Assert.Single(window.Reports).PrintedAt);
+        }
+
+        [Fact]
+        public void ReceiptPostedAfterTheNextOneWasPrintedIsStillReportedOnceWithItsOwnSeller()
+        {
+            using var window = new MainWindow();
+            var first = Receipt(100, 10);
+            var second = Receipt(200, 20);
+            window.Observe(first);
+            var firstPrint = window.ReceiptNow;
+            window.PrintWithStates(first); // The database still shows it unposted.
+            window.AdvanceReceiptTime(TimeSpan.FromSeconds(40));
+            window.Observe(second);
+            window.AdvanceReceiptTime(TimeSpan.FromSeconds(20));
+            window.PrintWithStates(first, Posted(second, 200));
+            Assert.Equal(200, Assert.Single(window.Reports).SourceDocumentId);
+            window.AdvanceReceiptTime(TimeSpan.FromMinutes(3));
+            window.RetryPrintWithStates(Posted(first, 100));
+            var late = Assert.Single(window.Reports, report => report.SourceDocumentId == 100);
+            Assert.Equal(firstPrint, late.PrintedAt);
+            Assert.Equal(2, window.Reports.Count);
+            Assert.Empty(window.Artifacts.ReadObservedGroups());
+        }
+
+        [Fact]
+        public void PostingTimeReplacesAnEarlierStrayCueButNeverAnOrdinaryOne()
+        {
+            var cue = new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
+            Assert.Equal(cue, ObservedGroupCapacity.PrintMoment(cue, null, cue.AddMinutes(30)));
+            Assert.Equal(cue, ObservedGroupCapacity.PrintMoment(cue, cue.AddSeconds(50), cue.AddMinutes(30)));
+            Assert.Equal(cue, ObservedGroupCapacity.PrintMoment(cue, cue.AddSeconds(-50), cue.AddMinutes(30)));
+            Assert.Equal(cue.AddMinutes(20), ObservedGroupCapacity.PrintMoment(cue, cue.AddMinutes(20), cue.AddMinutes(30)));
+            Assert.Equal(cue, ObservedGroupCapacity.PrintMoment(cue, cue.AddHours(5), cue.AddMinutes(30))); // A wrong zone.
+        }
+
+        [Theory]
+        [InlineData(3, 1)]
+        [InlineData(60, 5)]
+        [InlineData(600, 30)]
+        public void ProbesSlowDownWhileADocumentStaysUnposted(int cueAgeSeconds, int pauseSeconds) =>
+            Assert.Equal(TimeSpan.FromSeconds(pauseSeconds), ObservedGroupCapacity.ProbePause(TimeSpan.FromSeconds(cueAgeSeconds)));
+
+        [Fact]
+        public void CancelledCartWithTheSameLongCueCannotHideALaterPrintedReceipt()
+        {
+            using var window = new MainWindow();
+            var cancelled = Receipt(100, 10);
+            var current = Receipt(200, 20);
+            window.Observe(cancelled);
+            window.PrintWithStates(cancelled); // A stray cue; the cart is cancelled afterwards and its document disappears.
+            window.AdvanceReceiptTime(TimeSpan.FromSeconds(30));
+            window.Observe(current);
+            window.AdvanceReceiptTime(TimeSpan.FromSeconds(30));
+            window.PrintWithStates(Posted(current, 200)); // Only the second document can be read.
+            Assert.Equal(200, Assert.Single(window.Reports).SourceDocumentId);
+            Assert.Equal(100, Assert.Single(window.Artifacts.ReadObservedGroups()).Snapshot.DocumentId);
         }
 
         [Fact]
@@ -1122,7 +1208,7 @@ namespace CustomerDisplay.Core.Tests
             var receipt = Receipt(100, 10);
             window.Observe(receipt);
             window.PrintWithStates(receipt);
-            window.AdvanceReceiptTime(TimeSpan.FromSeconds(6));
+            window.AdvanceReceiptTime(ObservedGroupCapacity.PrintCueWindow + TimeSpan.FromSeconds(1));
             window.RetryPrintWithStates(Posted(receipt, 100));
             Assert.Empty(window.Reports);
             Assert.Equal(100, window.DocumentId);

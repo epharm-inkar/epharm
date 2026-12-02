@@ -232,7 +232,6 @@ public sealed class NativeRefundCaptureTests : IDisposable
     [InlineData("zero-total")]
     [InlineData("no-fiscal")]
     [InlineData("no-time")]
-    [InlineData("fractional-money")]
     public void UnprovenNativeRefundIsRetainedInsteadOfFalsePaymentOrOriginalHold(string problem)
     {
         var source = new Source(); var capture = Capture(); var reports = new List<SaleReport>(); capture.Poll(source, reports.Add, TestContext.Current.CancellationToken);
@@ -242,13 +241,26 @@ public sealed class NativeRefundCaptureTests : IDisposable
             "sale-type" => document with { DocumentType = 3 },
             "negative-quantity" => document with { Lines = [document.Lines[0] with { SignedQuantity = -1 }] },
             "zero-total" => document with { SignedTotal = 0 }, "no-fiscal" => document with { FiscalNumber = 0 },
-            "no-time" => document with { PostedAt = null, CommittedAt = null },
-            _ => document with { SignedTotal = 100.5m, Lines = [document.Lines[0] with { SourceTotal = 100.5m, SignedAmount = 100.5m }] },
+            _ => document with { PostedAt = null, CommittedAt = null },
         };
         source.Maximum = 101; source.Rows[101] = row with { Document = document }; capture.Poll(source, reports.Add, TestContext.Current.CancellationToken);
         Assert.Empty(reports);
         source.Rows[101] = Refund(101); Capture().Poll(source, reports.Add, TestContext.Current.CancellationToken);
         Assert.Single(reports); // The incomplete observation was retained durably, not skipped.
+    }
+
+    [Fact]
+    public void FractionalRefundIsReportedRoundedWithItsExactSignedAmounts()
+    {
+        var source = new Source(); var capture = Capture(); var reports = new List<SaleReport>(); capture.Poll(source, reports.Add, TestContext.Current.CancellationToken);
+        var row = Refund(101); var document = row.Document!;
+        document = document with { SignedTotal = 100.5m, Lines = [document.Lines[0] with { SourceTotal = 100.5m, SignedAmount = 100.5m }] };
+        source.Maximum = 101; source.Rows[101] = row with { Document = document }; capture.Poll(source, reports.Add, TestContext.Current.CancellationToken);
+        var report = Assert.Single(reports);
+        Assert.Equal(101, report.TotalAmount);
+        Assert.Equal(101, Assert.Single(report.Items).Total);
+        Assert.Equal(100.5m, report.RewardEvidence!.Completion.SignedTotal);
+        Assert.Equal(100.5m, Assert.Single(report.RewardEvidence.Completion.Lines).SignedAmount);
     }
 
     [Fact]

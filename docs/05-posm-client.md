@@ -2,6 +2,21 @@
 
 Path: `App/` and `Models/`.
 
+## Receipts that never reached the server: 1.0.104 (02.12.2026)
+
+On 01.12.2026 the network printed 33 175 receipts in Standard-N and 3 839 (11.6%) never reached ePharm. Three causes:
+
+- **Tiyn.** A receipt with a fractional amount was held forever. It is sent rounded now (see the wire rules below).
+- **Five seconds.** A print cue waited 5 s for its document to be read as posted. A second desk whose database answers
+  slower lost the receipt for good. The cue now waits `ObservedGroupCapacity.PrintCueWindow` (1 hour) and probes less
+  and less often; a posted document with a fiscal number is still the only proof of the sale. When the posting time is
+  more than a minute after the cue (a stray cue came first), the posting time is the sale time. A group that cannot be
+  read (cancelled cart) no longer hides its neighbours: after a failed batch the groups are read one by one.
+- **Another database.** When the main computer stopped answering, the till opened the posm.json host instead (a stale
+  local ztrade), showed a stranger as the seller and never came back. A till that has opened the cashier's server since
+  start now waits for it; a rejected login and tills that never opened it keep the fallback, which loses its first
+  place after a minute.
+
 ## An archived checkout no longer blinds the till: 1.0.102 (28.11.2026, INK-263)
 
 Found on 28.11.2026 by the daily Standard-N vs ePharm check: tills online, seller recognised, no receipts in ePharm.
@@ -870,11 +885,11 @@ and complete SQLite queue row before promoting the canonical entry. Verified fis
 their separate recovery path. Previously delivered server sales are not silently rewritten.
 An older client does not know these replay guards, so rollback to it requires a separate review.
 
-The legacy sales wire stores prices/totals as whole KZT. A newly confirmed amount that cannot be
-represented losslessly stays unresolved with its exact source values and a diagnostic, rather than
-being silently rounded and acknowledged. Fractional quantities with representable monetary values
-remain supported. Supporting fractional monetary values in reporting requires a separate wire and
-backend extension. Existing public DTOs and already accepted historical sales are unchanged.
+The legacy sales wire stores prices/totals as whole KZT. Since 1.0.104 a confirmed receipt with tiyn (a part of a
+package, 590.34) is sent with every line and the receipt total rounded half away from zero; the reward evidence keeps
+the exact signed amounts and the backend compares them after the same rounding. Before 1.0.104 such a receipt was
+never sent (2 094 of the 3 839 receipts lost on 01.12.2026). Only an amount outside the long range stays unresolved.
+Existing public DTOs and already accepted historical sales are unchanged.
 
 POSM never renders an image from cart rows. In the background it waits for an approved read-only
 KKM/OFD adapter to publish an original PDF/PNG and atomic manifest into

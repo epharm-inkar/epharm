@@ -370,9 +370,9 @@ namespace CustomerDisplay
                 Log("Завершение чека отклонено: сигнал печати и проведённый физический документ не подтверждены вместе.");
                 return false;
             }
-            if (!StandardNReceiptProjection.CanRepresentLongKzt(proof))
+            if (!StandardNReceiptProjection.FitsWholeKzt(proof))
             {
-                Log("Точность или размер суммы физического чека не поддерживаются целочисленным KZT-отчётом; исходные наблюдения сохранены, продажа и ACK не созданы.");
+                Log("Размер суммы физического чека не помещается в отчёт; исходные наблюдения сохранены, продажа и ACK не созданы.");
                 return false;
             }
             var sale = _saleReporter?.Build(

@@ -31,18 +31,18 @@ namespace CustomerDisplay.Services
             string captureSource,
             DateTimeOffset completedAt)
         {
-            var list = items
-                // Report only real Standard-N rows. Accepted recommendations are mirrored in UI
-                // with negative synthetic PartId until the cashier actually adds them.
-                .Where(i => i.PartId > 0)
+            // Report only real Standard-N rows. Accepted recommendations are mirrored in UI
+            // with negative synthetic PartId until the cashier actually adds them.
+            var sold = items.Where(i => i.PartId > 0).ToList();
+            var list = sold
                 .Select(i => new SaleReportItem
                 {
                     Sku = i.PartId.ToString(),   // диагностика
                     Barcode = i.Barcode,          // EAN-13 — тот же ключ, что в /recommend (может быть null)
                     Name = i.Name,                // fallback-сверка по имени
                     Qty = (double)i.Qty,
-                    Price = (long)Math.Round(i.Price),
-                    Total = (long)Math.Round(i.Total),
+                    Price = StandardNReceiptProjection.WholeKzt(i.Price),
+                    Total = StandardNReceiptProjection.WholeKzt(i.Total),
                 })
                 .ToList();
 
@@ -62,7 +62,8 @@ namespace CustomerDisplay.Services
                 SourceDocumentId = sourceDocumentId,
                 CaptureSource = captureSource,
                 // Artifact/fiscal fields stay null until an authoritative KKM/OFD source is verified.
-                TotalAmount = list.Sum(x => x.Total),
+                // Rounded once: lines of 65.5 + 65.5 round to 66 + 66, the buyer paid 131.
+                TotalAmount = StandardNReceiptProjection.WholeKzt(sold.Sum(i => i.Total)),
                 Items = list,
                 PrintedAt = completedAt,
             };

@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Sockets;
+using FirebirdSql.Data.FirebirdClient;
 
 namespace CustomerDisplay.Services
 {
@@ -66,6 +70,49 @@ namespace CustomerDisplay.Services
 
             Add(ConfigFallback, configHost, configPort, configUser, configPassword);
             return candidates;
+        }
+
+        /// <summary>
+        /// May POSM go on to the next candidate after the first one did not open? Never to the posm.json host when the server
+        /// named by the cashier's options.ini is another computer and simply did not answer: the other database (an old local
+        /// copy) belongs to another till. Жаркент, Юлдашева 13/1, 02.12.2026: the main computer rebooted, the till moved to a
+        /// stale local ztrade, showed a stranger as the seller and sent no receipts until POSM was restarted. A till that has
+        /// not opened the cashier's server since POSM started keeps the old behaviour: its options.ini may be a stale one.
+        /// </summary>
+        public static bool MayTryNext(Candidate failed, Candidate next, Exception error, bool cashierServerOpened, string? machineName) =>
+            !cashierServerOpened || next.Source != ConfigFallback || failed.Source == ConfigFallback || IsThisComputer(failed.Host, machineName) ||
+            string.Equals(failed.Host, next.Host, StringComparison.OrdinalIgnoreCase) || !IsServerUnreachable(error);
+
+        /// <summary>The server did not answer (network, name, refused, timeout); a rejected login is not this.</summary>
+        public static bool IsServerUnreachable(Exception? error)
+        {
+            for (var current = error; current != null; current = current.InnerException)
+            {
+                if (current is SocketException or TimeoutException or IOException or OperationCanceledException) return true;
+                if (current is FbException firebird && UnreachableCodes.Contains(firebird.ErrorCode)) return true;
+                if (current.Message.Contains("Unable to complete network request", StringComparison.OrdinalIgnoreCase) ||
+                    current.Message.Contains("Connection timeout", StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
+        // isc_network_error, isc_net_connect_err, isc_net_connect_listen_err, isc_net_event_connect_err, isc_net_event_listen_err,
+        // isc_net_read_err, isc_net_write_err, isc_conn_lost, isc_lost_db_connection, isc_shutdown, isc_att_shutdown.
+        private static readonly HashSet<int> UnreachableCodes = new()
+        {
+            335544721, 335544722, 335544723, 335544724, 335544725, 335544726, 335544727, 335544648, 335544741, 335544528, 335544856,
+        };
+
+        /// <summary>How long the posm.json fallback may go first before the cashier's own server is tried again.</summary>
+        public static readonly TimeSpan FallbackStickiness = TimeSpan.FromMinutes(1);
+
+        /// <summary>Candidates in the order to try now: the login that worked goes first, the posm.json fallback only while fresh.</summary>
+        public static List<Candidate> Order(IReadOnlyList<Candidate> candidates, string? successfulKey, bool fallbackStillFresh)
+        {
+            var known = candidates.FirstOrDefault(candidate => candidate.Key == successfulKey);
+            if (known == null || known.Source == ConfigFallback && candidates.Count > 1 && !fallbackStillFresh)
+                return candidates.ToList();
+            return candidates.OrderByDescending(candidate => candidate.Key == successfulKey).ToList();
         }
 
         /// <summary>True when the Firebird server named in options.ini is this computer itself.</summary>
