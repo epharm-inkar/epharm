@@ -28,10 +28,13 @@ class TillPresenceQuery(
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
-    /** Writes down the tills seen since the start of the current Almaty day; safe to repeat. Returns the new rows. */
+    /**
+     * Writes down the tills seen since the start of the current Almaty day; safe to repeat. Returns the new rows.
+     * The default must not read [clock]: Kotlin computes defaults on the Spring proxy, where fields are null.
+     */
     @Transactional
-    fun recordToday(now: Instant = clock.instant()): Int {
-        val today = now.atZone(AnalyticsPeriod.ALMATY).toLocalDate()
+    fun recordToday(now: Instant? = null): Int {
+        val today = (now ?: clock.instant()).atZone(AnalyticsPeriod.ALMATY).toLocalDate()
         return jdbc.update(
             RECORD_SQL,
             MapSqlParameterSource()
