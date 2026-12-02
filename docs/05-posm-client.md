@@ -2,6 +2,20 @@
 
 Path: `App/` and `Models/`.
 
+## The cashier is known before the first product: 1.0.103 (30.11.2026)
+
+Owner's «да» 27.11.2026 («узнавать фармацевта без чека»), photo 30.11 from Kyzylorda Abaya 43: Standard-N showed
+«Муратбаева Айнур» in its title, the ePharm window said «Войдите в Стандарт-Н под своим пользователем». The till set the
+cashier only on `Add2Cheque` (first product) or a `kassir=` log line.
+
+- `ProbeCashierAsync` (`MainWindow.StaffSelf.cs`) reads the active user from the Standard-N database
+  (`RefreshCurrentPharmacistFromStandardNDb`, off the UI thread) at start, before the window and the icon load, and every
+  30 s while nobody is known. A database error keeps what is known.
+- A cashier found this way raises `OnCashierChanged`, so the icon and an open window follow at once.
+- Tills without database access (`StandardNDbEnabled=false`) still learn the cashier from the first product; the message
+  says so: «Проверьте, что в Стандарт-Н вы вошли под своим пользователем, и пробейте первый товар в чеке».
+- The tasks row: «Открыть» only when there are new tasks and the server answers; 16 px bottom margin.
+
 ## An archived checkout no longer blinds the till: 1.0.102 (28.11.2026, INK-263)
 
 Found on 28.11.2026 by the daily Standard-N vs ePharm check: tills online, seller recognised, no receipts in ePharm.

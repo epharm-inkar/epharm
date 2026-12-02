@@ -689,6 +689,8 @@ private void RefreshCurrentPharmacistFromStandardNDb()
 
     if (!string.Equals(previous, _currentPharmacistId, StringComparison.OrdinalIgnoreCase))
     {
+        // The ePharm icon and window follow the new cashier at once, also when no product was scanned yet (1.0.103).
+        OnCashierChanged();
         Log($"Активный фармацевт из БД Стандарт-Н: id={active.Id}, " +
             $"name={active.Name ?? "—"}, session={active.SessionId?.ToString() ?? "—"}");
     }
