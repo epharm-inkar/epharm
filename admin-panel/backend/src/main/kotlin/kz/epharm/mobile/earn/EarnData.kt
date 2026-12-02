@@ -14,10 +14,12 @@ import java.time.Instant
 /**
  * The reads of the «Бонусы» tab: receipts (`pos_sales`) and sales after the till's suggestions (`recommendation_events`).
  *
- * The bonus is earned by any sale of a product of the month's premium matrix (`sales_premium_matrix`), whether the till
- * suggested it or not (Grigoriy with Dmitry, 28.11.2026: «зачисляем бонусы за любую продажу, неважно, было уведомление
- * или нет»). A receipt line finds its matrix product by its barcode in the Standard-N catalogue (`acc_catalog_barcodes`,
- * the matrix is keyed by WARE_ID). Sales after a suggestion stay a separate figure for analysis only.
+ * The bonus is earned by any sale of a product of the bonus list, whether the till suggested it or not (Grigoriy with
+ * Dmitry, 28.11.2026: «зачисляем бонусы за любую продажу, неважно, было уведомление или нет»). The bonus list since
+ * December 2026 is the active promos of the admin (Grigoriy, 01.12.2026), matched by barcode, the bonus per pack is the
+ * promo's first tier (as `PromoSalesQuery`). November receipts keep the list of that month (`sales_premium_matrix`,
+ * keyed by WARE_ID, a line finds it by its barcode in `acc_catalog_barcodes`). Sales after a suggestion stay a separate
+ * figure for analysis only.
  */
 interface EarnData {
     /** How a receipt line names a product: catalogue id, barcode, Standard-N id (any may be empty). */
@@ -47,7 +49,7 @@ interface EarnData {
     /** Bonus and number of sales after the till's suggestions since [since]. */
     fun hintTotals(pharmacistId: String, since: Instant): Pair<Long, Int>
 
-    /** Bonus of every sale of matrix products since [since] and how many receipts carried one. */
+    /** Bonus of every sale of the bonus list since [since] and how many receipts carried one. */
     fun saleBonusTotals(pharmacistId: String, since: Instant): Pair<Long, Int>
 
     /** The latest receipt lines that earned a bonus, newest first. */
@@ -181,26 +183,41 @@ class JdbcEarnData(private val jdbc: JdbcTemplate) : EarnData {
     }
 
     private companion object {
+        /** The first day (Almaty) the admin's active promos are the bonus list; before it, the month's matrix. */
+        const val PROMO_LIST_FROM = "2026-12-01"
+
         /**
          * Receipt lines since the first parameter (of the pharmacist in the second) that earn a bonus: the line's
-         * barcode leads to a matrix product of the receipt's month (Almaty time); a barcode of several products takes
-         * the highest bonus once. Pieces of a pack (qty 0.5) earn their share.
+         * barcode is in the bonus list on the receipt's day (Almaty time); a barcode of several products or promos
+         * takes the highest bonus once. Pieces of a pack (qty 0.5) earn their share.
          */
         val BONUS_LINES = """
-            with matrix as (
-                select b.barcode, m.period, max(m.bonus_per_pack) as bonus_per_pack
+            with bonus_list as (
+                select b.barcode, (m.period || '-01')::date as day_from,
+                       ((m.period || '-01')::date + interval '1 month - 1 day')::date as day_to,
+                       m.bonus_per_pack::numeric as bonus
                   from acc_catalog_barcodes b
                   join acc_catalog_state st on st.active_snapshot_id = b.snapshot_id
                   join sales_premium_matrix m on upper(m.ware_id) = upper(b.ware_id)
-                 group by 1, 2
+                 where m.period < to_char(date '$PROMO_LIST_FROM', 'YYYY-MM')
+                union all
+                select b.barcode, greatest(p.date_start, date '$PROMO_LIST_FROM'),
+                       coalesce(p.date_end, 'infinity'::date), (p.tiers -> 0 ->> 'bonus')::numeric
+                  from promos p
+                 cross join lateral (select jsonb_array_elements_text(p.barcodes) as barcode union select p.barcode) b
+                 where p.status = 'active' and coalesce(b.barcode, '') <> ''
+                   and coalesce((p.tiers -> 0 ->> 'bonus')::numeric, 0) > 0
             ), lines as (
-                select s.id as sale_id, s.pharmacist_id, s.pharmacy_id, s.printed_at, i->>'name' as name,
-                       coalesce((i->>'qty')::numeric, 1) * mx.bonus_per_pack as bonus
+                select s.id as sale_id, s.pharmacist_id, s.pharmacy_id, s.printed_at, i.item->>'name' as name,
+                       coalesce((i.item->>'qty')::numeric, 1) * max(l.bonus) as bonus
                   from pos_sales s
-                 cross join lateral jsonb_array_elements(case when jsonb_typeof(s.items) = 'array' then s.items else '[]'::jsonb end) i
-                  join matrix mx on mx.barcode = i->>'barcode'
-                   and mx.period = to_char(s.printed_at at time zone 'Asia/Almaty', 'YYYY-MM')
+                 cross join lateral jsonb_array_elements(
+                       case when jsonb_typeof(s.items) = 'array' then s.items else '[]'::jsonb end)
+                       with ordinality as i(item, line)
+                  join bonus_list l on l.barcode = i.item->>'barcode'
+                   and (s.printed_at at time zone 'Asia/Almaty')::date between l.day_from and l.day_to
                  where s.printed_at >= ? and s.pharmacist_id <> '' and s.pharmacist_id = ?
+                 group by s.id, i.line, i.item
             )
         """.trimIndent()
     }

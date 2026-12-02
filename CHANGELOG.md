@@ -24,6 +24,9 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Fixed
 
+- «Бонусы» of the pharmacist's cabinet (02.12.2026): December showed 0 for everyone, the tab read the month's matrix and
+  only November has one. Since 01.12.2026 the list is the admin's active promos (first tier per pack, by barcode), the
+  same as the Analytics page; November keeps its matrix.
 - POSM 1.0.104 (02.12.2026): receipts with tiyn are sent rounded (they were never sent), a print cue waits an hour for
   its posted document instead of 5 seconds, and a till no longer moves to another database when the main computer stops
   answering. Backend: the reward evidence policy compares exact amounts with the whole-KZT report after rounding.
