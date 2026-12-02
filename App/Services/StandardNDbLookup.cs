@@ -77,6 +77,8 @@ namespace CustomerDisplay.Services
         private string? _optionsDbUser;
         private string? _optionsDbPassword;
         private string? _successfulConnectionKey;
+        private DateTimeOffset _cashierServerTriedAt = DateTimeOffset.MinValue;
+        private bool _cashierServerOpened;
         private readonly HashSet<string> _loggedFallbackFailures = new(StringComparer.Ordinal);
         private string? _rewardSourceNamespace;
         // Only the digest of the successfully opened source is exposed; never credentials or paths.
@@ -1399,16 +1401,21 @@ namespace CustomerDisplay.Services
                 throw new InvalidOperationException("ztrade не найден");
 
             var candidates = BuildConnectionCandidates(dbPath);
-            if (!string.IsNullOrWhiteSpace(_successfulConnectionKey))
-            {
-                candidates = candidates
-                    .OrderByDescending(candidate => candidate.Key == _successfulConnectionKey)
-                    .ToList();
-            }
+            candidates = StandardNDbCandidates.Order(candidates, _successfulConnectionKey,
+                DateTimeOffset.UtcNow - _cashierServerTriedAt < StandardNDbCandidates.FallbackStickiness);
+            if (candidates[0].Source != StandardNDbCandidates.ConfigFallback) _cashierServerTriedAt = DateTimeOffset.UtcNow;
 
             Exception? authoritativeError = null;
+            StandardNDbCandidates.Candidate? failed = null;
+            Exception? failedError = null;
             foreach (var candidate in candidates)
             {
+                if (failed != null && !StandardNDbCandidates.MayTryNext(failed, candidate, failedError!, _cashierServerOpened, _machineName))
+                {
+                    LogErrorRateLimited($"БД Стандарт-Н: сервер кассы {failed.Host}:{failed.Port} не отвечает, ждём его и в базу " +
+                                        $"{candidate.Host}:{candidate.Port} не переходим.");
+                    break;
+                }
                 var csb = new FbConnectionStringBuilder
                 {
                     DataSource = candidate.Host,
@@ -1426,6 +1433,7 @@ namespace CustomerDisplay.Services
                 {
                     conn.Open();
                     _successfulConnectionKey = candidate.Key;
+                    if (candidate.Source != StandardNDbCandidates.ConfigFallback) _cashierServerOpened = true;
                     _rewardSourceNamespace = RecommendationRewardJournal.SourceNamespace(candidate.Host, candidate.Port, dbPath, _machineName);
                     if (!string.Equals(_loggedConnectionSource, candidate.Source, StringComparison.Ordinal))
                     {
@@ -1438,6 +1446,8 @@ namespace CustomerDisplay.Services
                 catch (Exception ex)
                 {
                     conn.Dispose();
+                    failed = candidate;
+                    failedError = ex;
                     if (authoritativeError == null) authoritativeError = ex;
                     else LogFallbackFailureOnce(candidate, ex);
                 }

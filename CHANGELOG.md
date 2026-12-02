@@ -24,6 +24,9 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Fixed
 
+- POSM 1.0.104 (02.12.2026): receipts with tiyn are sent rounded (they were never sent), a print cue waits an hour for
+  its posted document instead of 5 seconds, and a till no longer moves to another database when the main computer stops
+  answering. Backend: the reward evidence policy compares exact amounts with the whole-KZT report after rounding.
 - POSM 1.0.102 (INK-263, 28.11.2026): a till no longer goes blind for good when an older receipt of the same checkout
   session is archived as unresolved. The archive was also matched by the checkout session, so the other receipt of
   that checkout still in the hot journal counted as a conflict: every read threw «An archived observed identity

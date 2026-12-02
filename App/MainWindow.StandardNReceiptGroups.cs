@@ -76,7 +76,7 @@ public partial class MainWindow
         var changes = _observedReceiptGroups.Values.Select(group => group with
         {
             PendingPrint = group.PendingPrint != null && (!group.AnchoredPrintCueIds.Contains(group.PendingPrint.CueId) &&
-                    markerAt - group.PendingPrint.ObservedAt <= TimeSpan.FromSeconds(5) ||
+                    markerAt - group.PendingPrint.ObservedAt <= ObservedGroupCapacity.PrintCueMerge ||
                     _standardNCurrentReceipt == null || ObservedGroupKey(group.Snapshot) != ObservedGroupKey(_standardNCurrentReceipt))
                 ? group.PendingPrint
                 : Candidates(group).Length > 0
@@ -93,10 +93,9 @@ public partial class MainWindow
     {
         var now = _receiptProofClock();
         if (_receiptObserversClosed || _physicalReceiptProbeBusy || now < _nextPhysicalReceiptProbe || !LoadObservedReceiptGroups()) return;
-        bool PendingLive(StandardNObservedReceiptGroup group) => group.PendingPrint is { } cue &&
-            now >= cue.ObservedAt && now - cue.ObservedAt <= TimeSpan.FromSeconds(5);
+        bool PendingLive(StandardNObservedReceiptGroup group) => IsPendingPrintLive(group, now);
         var expired = _observedReceiptGroups.Values.Select(group => group.PendingPrint).Where(cue => cue != null &&
-            now - cue.ObservedAt > TimeSpan.FromSeconds(5)).OrderByDescending(cue => cue!.ObservedAt).FirstOrDefault();
+            now - cue.ObservedAt > ObservedGroupCapacity.PrintCueWindow).OrderByDescending(cue => cue!.ObservedAt).FirstOrDefault();
         if (expired != null && expired.CueId != _lastUnknownReceiptPrintCue)
         {
             _lastUnknownReceiptPrintCue = expired.CueId;
@@ -109,7 +108,9 @@ public partial class MainWindow
              group.Snapshot.Documents!.All(document => StandardNReceiptProjection.IsResolvedPhysicalDocument(group, document))))).ToArray();
         if (candidates.Length == 0) return;
         _physicalReceiptProbeBusy = true;
-        _nextPhysicalReceiptProbe = now.AddSeconds(1);
+        var newestCueAge = candidates.Where(PendingLive).Select(group => now - group.PendingPrint!.ObservedAt)
+            .DefaultIfEmpty(TimeSpan.Zero).Min();
+        _nextPhysicalReceiptProbe = now + ObservedGroupCapacity.ProbePause(newestCueAge);
         var generation = Volatile.Read(ref _physicalReceiptProbeGeneration);
         var fingerprints = candidates.ToDictionary(group => ObservedGroupKey(group.Snapshot),
             group => JsonSerializer.Serialize(group, EpharmJson.Options), StringComparer.Ordinal);
@@ -127,20 +128,21 @@ public partial class MainWindow
                          (liveKeys.Contains(ObservedGroupKey(group.Snapshot)) ? "live" : "old"), StringComparer.Ordinal))
             {
                 var batch = partition.ToArray();
-                try
+                if (TryReadPhysicalStates(batch, out var read))
                 {
-                    IReadOnlyList<StandardNReceiptSnapshot> read = Array.Empty<StandardNReceiptSnapshot>();
-                    if (_standardNDb?.TryGetPhysicalReceiptStates(batch, out read) != true) continue;
-                    if (read.Count != batch.Length || read.Select(ObservedGroupKey).Distinct(StringComparer.Ordinal).Count() != batch.Length)
-                        continue;
-                    var byKey = read.ToDictionary(ObservedGroupKey, StringComparer.Ordinal);
-                    if (batch.Any(group => !byKey.TryGetValue(ObservedGroupKey(group.Snapshot), out var state) ||
-                            StandardNSellerSource.HasConflictingNamespaces(group.SourceNamespace,
-                                group.Snapshot.ObservedSourceNamespace, state.ObservedSourceNamespace))) continue;
                     available.AddRange(batch);
                     states.AddRange(read);
+                    continue;
                 }
-                catch { /* A failed partition is UNKNOWN, never an empty or paid receipt. */ }
+                // One cancelled cart (its document is gone) must not hide the receipt that was just printed: a cue now
+                // waits an hour, so such a cart can stay among the candidates that long. Read the rest one by one.
+                if (batch.Length == 1) continue;
+                foreach (var group in batch)
+                    if (TryReadPhysicalStates(new[] { group }, out var single))
+                    {
+                        available.Add(group);
+                        states.AddRange(single);
+                    }
             }
             try
             {
@@ -197,12 +199,30 @@ public partial class MainWindow
         });
     }
 
+    private static bool IsPendingPrintLive(StandardNObservedReceiptGroup group, DateTimeOffset now) =>
+        group.PendingPrint is { } cue && now >= cue.ObservedAt && now - cue.ObservedAt <= ObservedGroupCapacity.PrintCueWindow;
+
+    private bool TryReadPhysicalStates(StandardNObservedReceiptGroup[] batch, out IReadOnlyList<StandardNReceiptSnapshot> read)
+    {
+        read = Array.Empty<StandardNReceiptSnapshot>();
+        try
+        {
+            if (_standardNDb?.TryGetPhysicalReceiptStates(batch, out read) != true) return false;
+            if (read.Count != batch.Length || read.Select(ObservedGroupKey).Distinct(StringComparer.Ordinal).Count() != batch.Length)
+                return false;
+            var byKey = read.ToDictionary(ObservedGroupKey, StringComparer.Ordinal);
+            return batch.All(group => byKey.TryGetValue(ObservedGroupKey(group.Snapshot), out var state) &&
+                !StandardNSellerSource.HasConflictingNamespaces(group.SourceNamespace,
+                    group.Snapshot.ObservedSourceNamespace, state.ObservedSourceNamespace));
+        }
+        catch { return false; /* A failed read is UNKNOWN, never an empty or paid receipt. */ }
+    }
+
     private void CommitPhysicalReceiptPrints(IReadOnlyList<StandardNObservedReceiptGroup> candidates,
         IReadOnlyList<StandardNReceiptSnapshot> states, IReadOnlySet<string>? blockedCues = null)
     {
         var now = _receiptProofClock(); // A delayed first probe cannot anchor after the retry window.
-        bool PendingLive(StandardNObservedReceiptGroup group) => group.PendingPrint is { } cue &&
-            now >= cue.ObservedAt && now - cue.ObservedAt <= TimeSpan.FromSeconds(5);
+        bool PendingLive(StandardNObservedReceiptGroup group) => IsPendingPrintLive(group, now);
         var fresh = states.ToDictionary(ObservedGroupKey, StringComparer.Ordinal);
         if (fresh.Count != candidates.Count || candidates.Any(group => !fresh.ContainsKey(ObservedGroupKey(group.Snapshot))))
             return;
@@ -238,7 +258,7 @@ public partial class MainWindow
                 foreach (var document in fresh[key].Documents!.Where(document =>
                              group.PendingPrint!.CandidateDocumentIds.Contains(document.DocumentId) &&
                              (StandardNReceiptProjection.IsPostedPhysicalSale(document) || StandardNReceiptProjection.IsPostedEmptyDocument(document))))
-                    times.TryAdd(document.DocumentId, marker);
+                    times.TryAdd(document.DocumentId, ObservedGroupCapacity.PrintMoment(marker, document.PostedAt, now));
                 changes[key] = changes[key] with { PrintObserved = times.Count > 0, PrintDocumentTimes = times,
                     AnchoredPrintCueIds = group.AnchoredPrintCueIds.Concat(new[] { cueId }).Distinct().ToArray() };
             }

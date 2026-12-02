@@ -1,4 +1,7 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Net.Sockets;
 using CustomerDisplay.Services;
 using Xunit;
 
@@ -94,5 +97,57 @@ public sealed class StandardNDbCandidatesTests
 
         Assert.All(list, c => Assert.DoesNotContain(c.Password, c.ToString()));
         Assert.Contains("MANAGER:3050", list[1].ToString());
+    }
+
+    private static List<StandardNDbCandidates.Candidate> SecondDesk() => StandardNDbCandidates.Build(true, "KASSA", null, "SYSDBA",
+        Encrypted, "localhost", 3050, "SYSDBA", "config-login", "MANAGER");
+
+    [Fact]
+    public void A_rebooting_main_computer_never_moves_the_till_to_its_own_stale_database()
+    {
+        var list = SecondDesk();
+        var down = new InvalidOperationException("wrapped", new SocketException((int)SocketError.TimedOut));
+
+        Assert.True(StandardNDbCandidates.MayTryNext(list[0], list[1], down, true, "MANAGER")); // Same server, other login.
+        Assert.False(StandardNDbCandidates.MayTryNext(list[1], list[2], down, true, "MANAGER")); // Another server.
+    }
+
+    [Fact]
+    public void A_rejected_login_or_a_till_that_never_opened_the_cashier_server_keeps_the_fallback()
+    {
+        var list = SecondDesk();
+        var rejected = new InvalidOperationException("Your user name and password are not defined.");
+        var down = new TimeoutException();
+
+        Assert.True(StandardNDbCandidates.MayTryNext(list[1], list[2], rejected, true, "MANAGER"));
+        Assert.True(StandardNDbCandidates.MayTryNext(list[1], list[2], down, false, "MANAGER"));
+    }
+
+    [Fact]
+    public void A_database_on_this_computer_keeps_the_fallback_on_any_error()
+    {
+        var list = StandardNDbCandidates.Build(true, "KASSA1", null, "SYSDBA", Encrypted,
+            "localhost", 3050, "SYSDBA", "config-login", "KASSA1");
+
+        Assert.True(StandardNDbCandidates.MayTryNext(list[0], list[1], new TimeoutException(), true, "KASSA1"));
+    }
+
+    [Theory]
+    [InlineData("Unable to complete network request to host \"KASSA\".", true)]
+    [InlineData("Connection timeout", true)]
+    [InlineData("Your user name and password are not defined. Ask your database administrator to set up a Firebird login.", false)]
+    public void Only_an_unanswering_server_counts_as_unreachable(string message, bool expected) =>
+        Assert.Equal(expected, StandardNDbCandidates.IsServerUnreachable(new Exception(message)));
+
+    [Fact]
+    public void The_fallback_login_goes_first_only_while_it_is_fresh()
+    {
+        var list = SecondDesk();
+
+        Assert.Equal(StandardNDbCandidates.ConfigFallback, StandardNDbCandidates.Order(list, list[2].Key, true)[0].Source);
+        Assert.Equal(StandardNDbCandidates.OptionsIni, StandardNDbCandidates.Order(list, list[2].Key, false)[0].Source);
+        // The login that works on the cashier's own server always stays first: a rejected one is not tried every poll.
+        Assert.Equal(StandardNDbCandidates.OptionsServerWithConfigLogin, StandardNDbCandidates.Order(list, list[1].Key, false)[0].Source);
+        Assert.Equal(StandardNDbCandidates.OptionsIni, StandardNDbCandidates.Order(list, null, true)[0].Source);
     }
 }

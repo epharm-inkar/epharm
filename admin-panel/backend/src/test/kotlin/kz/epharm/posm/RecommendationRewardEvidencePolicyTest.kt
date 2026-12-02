@@ -80,6 +80,21 @@ class RecommendationRewardEvidencePolicyTest {
     }
 
     @Test
+    fun `a receipt with tiyn matches its rounded whole KZT report, a different amount does not`() {
+        val exact = evidence().let { it.copy(completion = it.completion.copy(
+            signedTotal = BigDecimal("-100.34"),
+            lines = it.completion.lines.map { line -> line.copy(signedPrice = BigDecimal("100.34"), signedAmount = BigDecimal("-100.34")) },
+        )) }
+        assertTrue(decide(evidence = exact).eligible)
+        val half = exact.copy(completion = exact.completion.copy(signedTotal = BigDecimal("-100.5"),
+            lines = exact.completion.lines.map { it.copy(signedPrice = BigDecimal("100.5"), signedAmount = BigDecimal("-100.5")) }))
+        assertEquals("payment_not_confirmed", decide(evidence = half).reason) // 100.5 is reported as 101, not 100.
+        val line = exact.copy(completion = exact.completion.copy(
+            lines = exact.completion.lines.map { it.copy(signedAmount = BigDecimal("-100.6")) }))
+        assertEquals("paid_lines_inconsistent", decide(evidence = line).reason)
+    }
+
+    @Test
     fun `a configured addition window still cuts off one nanosecond after it`() {
         val windowed = RecommendationRewardEvidencePolicy(java.time.Duration.ofSeconds(120))
         fun decideWith(change: RewardLineChange) =

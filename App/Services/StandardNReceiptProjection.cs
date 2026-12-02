@@ -216,16 +216,24 @@ internal static class StandardNReceiptProjection
         document.Lines.Count == 0;
 
     public static bool IsResolvedPhysicalDocument(StandardNObservedReceiptGroup group, StandardNReceiptDocument document) =>
-        CanRepresentLongKzt(document) && (group.QueuedDocumentIds.Contains(document.DocumentId) && IsPostedPhysicalSale(document) ||
+        FitsWholeKzt(document) && (group.QueuedDocumentIds.Contains(document.DocumentId) && IsPostedPhysicalSale(document) ||
         group.ResolvedEmptyDocumentIds.Contains(document.DocumentId) && IsPostedEmptyDocument(document) ||
         group.InitiallyPostedDocumentIds.Contains(document.DocumentId) && !group.ObservedActiveDocumentIds.Contains(document.DocumentId) &&
         (IsPostedPhysicalSale(document) || IsPostedEmptyDocument(document)));
 
-    public static bool CanRepresentLongKzt(StandardNReceiptDocument document)
+    /// <summary>
+    /// The sales wire carries whole KZT. A part of a package costs tiyn (590.34 for 3 of 10 tablets), so a proven amount
+    /// is reported rounded; the exact signed amounts stay in the reward evidence. Until 02.12.2026 such a receipt was
+    /// never sent at all: 2 094 of the 3 839 receipts the network lost on 01.12.2026.
+    /// </summary>
+    public static long WholeKzt(decimal value) => (long)Math.Round(value, 0, MidpointRounding.AwayFromZero);
+
+    /// <summary>Only the range is checked: an amount outside it must never reach the cast in <see cref="WholeKzt"/>.</summary>
+    public static bool FitsWholeKzt(StandardNReceiptDocument document)
     {
-        static bool Exact(decimal value) => value >= 0 && value <= long.MaxValue && decimal.Truncate(value) == value;
-        return Exact(Math.Abs(document.SignedTotal)) && document.Lines.All(line =>
-            Exact(line.Price) && line.SourceTotal.HasValue && Exact(line.SourceTotal.Value));
+        static bool Fits(decimal value) => value >= 0 && value <= long.MaxValue;
+        return Fits(Math.Abs(document.SignedTotal)) && document.Lines.All(line =>
+            Fits(line.Price) && line.SourceTotal.HasValue && Fits(line.SourceTotal.Value));
     }
 
     internal static string? ProductBarcode(params string?[] values)

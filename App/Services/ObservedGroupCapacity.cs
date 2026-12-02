@@ -27,6 +27,24 @@ public static class ObservedGroupCapacity
     /// <summary>A group not seen this long (by the till's clock or by Standard-N times) is stale.</summary>
     public static readonly TimeSpan StaleAfter = TimeSpan.FromHours(6);
 
+    /// <summary>
+    /// How long a print cue waits for its document to be read as posted with a fiscal number. The cue only says when; the
+    /// posted fiscal document proves the sale, so waiting is safe. Five seconds lost the receipts of a till whose database
+    /// on another computer answers slower than that (Водник, Абылай хана 5а, 02.12.2026: 28 receipts by 15:20).
+    /// </summary>
+    public static readonly TimeSpan PrintCueWindow = TimeSpan.FromHours(1);
+    /// <summary>Repeated log lines of one print job are one cue.</summary>
+    public static readonly TimeSpan PrintCueMerge = TimeSpan.FromSeconds(5);
+
+    /// <summary>Pause between database probes: often right after a print, rarely while a document stays unposted.</summary>
+    public static TimeSpan ProbePause(TimeSpan newestCueAge) =>
+        newestCueAge <= TimeSpan.FromSeconds(20) ? TimeSpan.FromSeconds(1)
+        : newestCueAge <= TimeSpan.FromMinutes(2) ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(30);
+
+    /// <summary>The cue time, or the posting time when the document was posted clearly later than an earlier stray cue.</summary>
+    public static DateTimeOffset PrintMoment(DateTimeOffset cue, DateTimeOffset? postedAt, DateTimeOffset now) =>
+        postedAt is { } posted && posted - cue > TimeSpan.FromMinutes(1) && posted <= now ? posted : cue;
+
     public const string StaleReason = "stale_unresolved";
     public const string CapacityReason = "capacity_pressure";
 
