@@ -752,6 +752,8 @@ class DashboardIntegrationTest {
 
         assertEquals(3, tillPresenceQuery.recordToday(now))
         assertEquals(0, tillPresenceQuery.recordToday(now))
+        // As the job calls it: through the Spring proxy with the default moment (02.12.2026: it failed on production).
+        assertEquals(0, tillPresenceQuery.recordToday())
 
         mockMvc.perform(
             get("/api/admin/dashboard/tills").header("Authorization", bearer)
