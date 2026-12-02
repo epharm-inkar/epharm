@@ -107,7 +107,7 @@ class EarnService(
         val from = periodStart(period)
         val keys = keysOf(offers())
         val sold = data.pharmacistSold(me.id, from, SOLD_LIMIT)
-        // The bonus is for any sale of a matrix product; sales after a suggestion are only counted, for analysis.
+        // The bonus is for any sale of the bonus list; sales after a suggestion are only counted, for analysis.
         val (earned, bonusSales) = data.saleBonusTotals(me.id, from)
         val hintSales = data.hintTotals(me.id, from).second
         val month = if (period == PERIOD_MONTH) earned else data.saleBonusTotals(me.id, periodStart(PERIOD_MONTH)).first

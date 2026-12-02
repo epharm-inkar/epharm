@@ -82,7 +82,7 @@ data class EarnStatusDto(
 data class EarnSummaryDto(
     val period: String,
     val from: Instant,
-    /** Bonus for every sale of a matrix product in the period, suggested by the till or not (28.11.2026). */
+    /** Bonus for every sale of the bonus list in the period, suggested by the till or not (28.11.2026). */
     val earnedKzt: Long,
     /** Receipts that earned a bonus. */
     val bonusSales: Int,
