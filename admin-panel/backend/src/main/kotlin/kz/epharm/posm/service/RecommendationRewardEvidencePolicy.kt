@@ -225,7 +225,7 @@ class RecommendationRewardEvidencePolicy(private val additionWindow: Duration? =
      * The wire carries whole KZT, the evidence carries the exact amount (part of a package costs tiyn: 590.34). Tills from
      * 1.0.104 (02.12.2026) send such receipts rounded half away from zero; before that they never sent them at all.
      */
-    private fun matchesWholeKzt(exact: BigDecimal, reported: Long) =>
+    private fun matchesWholeKzt(exact: BigDecimal, reported: Long) =
         exact.setScale(0, RoundingMode.HALF_UP).compareTo(BigDecimal.valueOf(reported)) == 0
 
     private fun whole(value: BigDecimal) = value >= BigDecimal.ZERO && value <= MAX_QUANTITY && value.stripTrailingZeros().scale() <= 0
