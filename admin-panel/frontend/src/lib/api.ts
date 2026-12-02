@@ -22,6 +22,7 @@ import type {
   RefreshResponse,
   UserDto,
 } from './api-types'
+import { tokenStore } from './tokenStore'
 
 // Базовый URL бэкенда. В проде пуст ('') → same-origin (Caddy проксирует /api/*),
 // в dev — localhost:8080. Экспортируем: image-прокси (proxyMedia) строит абсолютный
@@ -153,21 +154,62 @@ api.interceptors.response.use(
   },
 )
 
+/** Whose session a token is: the JWT subject; null when the token is not a readable JWT. */
+function subjectOf(accessToken: string | undefined): string | null {
+  try {
+    const payload = accessToken?.split('.')[1]
+    if (!payload) return null
+    const sub = (JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: unknown }).sub
+    return typeof sub === 'string' && sub ? sub : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The admin is often open in several tabs (02.12.2026: renewing in one tab signed the other out). A refresh token works
+ * once, so when another tab of the SAME user has already renewed the session, its tokens are the valid ones.
+ */
+function tokensOfOtherTab(ownRefreshToken: string): AuthTokens | null {
+  const stored = tokenStore.load()?.tokens
+  if (!stored?.refreshToken || stored.refreshToken === ownRefreshToken) return null
+  const subject = subjectOf(currentTokens?.accessToken)
+  return subject !== null && subject === subjectOf(stored.accessToken) ? stored : null
+}
+
+const stillValid = (tokens: AuthTokens) => Date.parse(tokens.accessTokenExpiresAt) > Date.now() + 5_000
+
+/** One renewal at a time across the tabs; browsers without Web Locks go on as before. */
+function acrossTabs<T>(run: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+  return locks ? (locks.request('epharm.admin.refresh', run) as Promise<T>) : run()
+}
+
 async function ensureRefreshing(refreshToken: string, epoch: number): Promise<AuthTokens | null> {
   if (refreshInFlight?.epoch === epoch && refreshInFlight.promise) return refreshInFlight.promise
   const flight: { epoch: number; promise?: Promise<AuthTokens | null> } = { epoch }
   refreshInFlight = flight
   flight.promise = (async () => {
-    try {
-      const { data } = await api.post<RefreshResponse>('/api/admin/auth/refresh', {
-        refreshToken,
-      })
+    const accept = (tokens: AuthTokens) => {
       if (epoch !== adminSessionEpoch) return null
-      currentTokens = data.tokens
-      tokenRefreshHandlers.forEach((handler) => handler(data.tokens))
-      return data.tokens
+      currentTokens = tokens
+      tokenRefreshHandlers.forEach((handler) => handler(tokens))
+      return tokens
+    }
+    try {
+      return await acrossTabs(async () => {
+        const other = tokensOfOtherTab(refreshToken)
+        if (other && stillValid(other)) return accept(other)
+        const { data } = await api.post<RefreshResponse>('/api/admin/auth/refresh', {
+          refreshToken: other?.refreshToken ?? refreshToken,
+        })
+        return accept(data.tokens)
+      })
     } catch (error) {
       if (axios.isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0)) {
+        // Another tab may have renewed between our read and our request.
+        const other = epoch === adminSessionEpoch ? tokensOfOtherTab(refreshToken) : null
+        if (other && stillValid(other)) return accept(other)
         if (epoch === adminSessionEpoch) currentTokens = null
         return null
       }

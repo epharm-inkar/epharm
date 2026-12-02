@@ -33,19 +33,19 @@ describe('CoverageChart axis', () => {
   })
 
   it('does not print a regular label over the last one when they are a day or two apart', () => {
-    // 22 days: a label every 4th, so the 21st day (index 20) is regular and the 22nd is the last.
+    // 23 days: a label every 3rd, so the 22nd day (index 21) is regular and the 23rd is the last.
     render(
       <CoverageChart
         title="Ряд"
-        points={days(22)}
+        points={days(23)}
         series={[{ key: 'n', label: 'n', color: '#000' }]}
       />,
     )
     const labels = axisLabels()
-    expect(labels).not.toContain('21.11')
-    expect(labels.at(-1)).toBe('22.11')
+    expect(labels).not.toContain('22.11')
+    expect(labels.at(-1)).toBe('23.11')
     // Nothing else is lost: the labels before it are still there.
-    expect(labels).toContain('17.11')
+    expect(labels).toContain('19.11')
   })
 
   it('keeps every label when each day is named', () => {
@@ -68,5 +68,35 @@ describe('CoverageChart axis', () => {
       />,
     )
     expect(axisLabels()).toEqual(['01.11'])
+  })
+
+  // 02.12.2026 (owner's screenshot): «3 000 000 ₸» ran over the left edge of the card, the last value over the right.
+  it('keeps a long scale and a long last value inside the chart', () => {
+    render(
+      <CoverageChart
+        title="Сумма"
+        points={days(5).map((p) => ({ ...p, values: { n: 2_652_520 } }))}
+        series={[
+          {
+            key: 'n',
+            label: 'сумма',
+            color: '#000',
+            format: (value) => `${value.toLocaleString('ru-RU')} ₸`,
+          },
+        ]}
+      />,
+    )
+    const chart = screen.getByRole('img')
+    const width = Number(chart.getAttribute('width'))
+    const size = (node: Element) =>
+      (node.textContent ?? '').length * Number(node.getAttribute('font-size')) * 0.6
+    const scale = Array.from(chart.querySelectorAll('text[text-anchor="end"]'))
+    expect(scale).toHaveLength(5)
+    for (const node of scale)
+      expect(Number(node.getAttribute('x')) - size(node)).toBeGreaterThanOrEqual(0)
+    const end = Array.from(chart.querySelectorAll('text')).find((node) =>
+      node.textContent?.includes('сумма'),
+    )!
+    expect(Number(end.getAttribute('x')) + size(end)).toBeLessThanOrEqual(width)
   })
 })

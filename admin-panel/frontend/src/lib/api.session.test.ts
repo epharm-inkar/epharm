@@ -145,6 +145,55 @@ describe('Real axios administrator session epochs', () => {
     },
   )
 
+  it('takes the tokens another tab of the same user has already renewed instead of signing out', async () => {
+    const jwt = (sub: string, n: number) => `h.${btoa(JSON.stringify({ sub, n }))}.s`
+    const own = { ...tokens('own'), accessToken: jwt('user-1', 1) }
+    const renewed = { ...tokens('renewed'), accessToken: jwt('user-1', 2) }
+    setTokens(own)
+    localStorage.setItem('epharm.auth.tokens', JSON.stringify(renewed))
+    localStorage.setItem('epharm.auth.user', JSON.stringify({ id: 'user-1' }))
+    const refreshes: string[] = []
+    const forced = vi.fn()
+    const off = onForcedLogout(forced)
+    api.defaults.adapter = async (config) => {
+      if (config.url?.includes('/auth/refresh')) {
+        refreshes.push(String(config.data))
+        throw unauthorized(config)
+      }
+      if (config.headers.get('Authorization') === `Bearer ${renewed.accessToken}`) return response(config, { ok: true })
+      throw unauthorized(config)
+    }
+    try {
+      const { data } = await api.get('/api/admin/anything')
+      expect(data).toEqual({ ok: true })
+      expect(refreshes).toEqual([])
+      expect(getTokens()?.refreshToken).toBe('refresh-renewed')
+      expect(forced).not.toHaveBeenCalled()
+    } finally {
+      off()
+      localStorage.clear()
+    }
+  })
+
+  it('never takes the tokens of another user signed in in a second tab', async () => {
+    const jwt = (sub: string) => `h.${btoa(JSON.stringify({ sub }))}.s`
+    setTokens({ ...tokens('own'), accessToken: jwt('user-1') })
+    localStorage.setItem('epharm.auth.tokens', JSON.stringify({ ...tokens('other'), accessToken: jwt('user-2') }))
+    localStorage.setItem('epharm.auth.user', JSON.stringify({ id: 'user-2' }))
+    const refreshes: string[] = []
+    api.defaults.adapter = async (config) => {
+      if (config.url?.includes('/auth/refresh')) refreshes.push(String(config.data))
+      throw unauthorized(config)
+    }
+    try {
+      await expect(api.get('/api/admin/anything')).rejects.toBeTruthy()
+      expect(refreshes).toEqual([JSON.stringify({ refreshToken: 'refresh-own' })])
+      expect(getTokens()).toBeNull()
+    } finally {
+      localStorage.clear()
+    }
+  })
+
   it('captures the original request principal synchronously before an immediate account switch', async () => {
     const pending = deferred<AxiosResponse>()
     let captured!: InternalAxiosRequestConfig

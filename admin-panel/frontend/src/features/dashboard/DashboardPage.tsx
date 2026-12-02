@@ -4,7 +4,7 @@
 // блоках (раньше плитка 590 без архивных правил, журнал 674 со всеми), блок «Как считаются цифры» для команды.
 // 01.12.2026 вечером (владелец): продажи промо-товаров по чекам (сколько, на какую сумму, какая доля), «за 2 минуты»
 // и медиану времени до продажи убрали отовсюду, панель периода прилипает к верху при прокрутке.
-// Порядок: период → промо-товары → фармацевты в ePharm → подсказки (цифры, графики, как считаем) → топы → журнал.
+// Порядок: период → промо-товары → кассы на связи → фармацевты в ePharm → подсказки (цифры, графики, как считаем) → топы → журнал.
 
 import { useState, type ReactNode } from 'react'
 import { Button, Empty, HelpTip, IconButton, Input, Metric, PageHeader, SectionCard } from '@/ui'
@@ -31,6 +31,7 @@ import {
   type CoveragePoint,
 } from '@/features/pharmacists/CoverageChart'
 import { PharmacistsUsage } from './PharmacistsUsage'
+import { TillsOnline } from './TillsOnline'
 import {
   PRESETS,
   daysBetween,
@@ -54,6 +55,9 @@ export default function DashboardPage() {
 
       {/* Продажи промо-товаров по чекам: главное для команды, сразу под периодом */}
       {s?.promo && <PromoBlock p={s.promo} />}
+
+      {/* Сколько касс с ePharm выходили на связь и какая доля аптек это (владелец, 02.12.2026) */}
+      <TillsOnline period={period} />
 
       {/* Сколько фармацевтов работают с ePharm (те же данные, что вкладка «Покрытие»); графики за период */}
       <PharmacistsUsage period={period} />

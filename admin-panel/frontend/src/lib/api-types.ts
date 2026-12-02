@@ -793,6 +793,24 @@ export interface PromoDayDto {
   bonus: number
 }
 
+/** Tills with ePharm online: now and by Almaty day (GET /api/admin/dashboard/tills). */
+export interface TillPresenceDto {
+  onlineNow: number
+  pharmaciesNow: number
+  activePharmacies: number
+  /** Only days with data, in order. */
+  daily: TillPresenceDayDto[]
+}
+
+export interface TillPresenceDayDto {
+  date: string
+  tills: number
+  pharmacies: number
+  activePharmacies: number
+  /** false: the peak online at one moment from monitoring, so the day may have had more. */
+  exact: boolean
+}
+
 /** One Almaty day of the period (YYYY-MM-DD); days without tips come as zeros. */
 export interface HintDayDto {
   date: string
