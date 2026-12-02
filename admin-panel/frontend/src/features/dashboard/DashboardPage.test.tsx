@@ -19,6 +19,7 @@ import { addDays, almatyToday } from './analyticsPeriod'
 const dashHooks = vi.hoisted(() => ({
   useDashboardSummary: vi.fn(),
   useRecommendationAnalytics: vi.fn(),
+  useTillPresence: vi.fn(),
 }))
 
 vi.mock('@/lib/queries/dashboard', () => dashHooks)
@@ -203,6 +204,12 @@ beforeEach(() => {
   useUiStore.setState({ language: 'ru' })
   setSummary(mkSummary())
   setAnalytics(mkAnalytics())
+  dashHooks.useTillPresence.mockReturnValue({
+    data: { onlineNow: 541, pharmaciesNow: 447, activePharmacies: 536, daily: [] },
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  })
   coverageHook.usePharmacistCoverage.mockReturnValue({
     data: mkCoverage(),
     isLoading: false,

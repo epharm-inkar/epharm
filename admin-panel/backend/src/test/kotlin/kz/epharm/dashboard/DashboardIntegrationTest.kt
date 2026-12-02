@@ -5,6 +5,7 @@ import java.sql.Timestamp
 import java.time.Instant
 import java.time.LocalDate
 import kz.epharm.dashboard.service.AnalyticsPeriod
+import kz.epharm.dashboard.service.TillPresenceQuery
 import kz.epharm.auth.domain.AdminRole
 import kz.epharm.auth.domain.AdminUserStatus
 import kz.epharm.auth.dto.LoginRequest
@@ -98,6 +99,7 @@ class DashboardIntegrationTest {
     @Autowired private lateinit var adminUserRepository: AdminUserRepository
     @Autowired private lateinit var passwordEncoder: PasswordEncoder
     @Autowired private lateinit var jdbcTemplate: JdbcTemplate
+    @Autowired private lateinit var tillPresenceQuery: TillPresenceQuery
 
     private lateinit var bearer: String
 
@@ -724,6 +726,52 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$.page").value(33))
             .andExpect(jsonPath("$.totalElements").value(100))
             .andExpect(jsonPath("$.log.length()").value(1))
+    }
+
+    private fun till(deviceId: String, pharmacyId: String, registeredAt: Instant, lastSeenAt: Instant, active: Boolean = true) {
+        jdbcTemplate.update(
+            "INSERT INTO fulfillment_devices(id, device_id, pharmacy_id, secret_sha256, secret_hint, active, registered_at, last_seen_at) " +
+                "VALUES (gen_random_uuid(), ?, ?, ?, 'test', ?, ?, ?)",
+            deviceId, pharmacyId, deviceId.hashCode().toUInt().toString(16).padStart(64, '0'), active,
+            Timestamp.from(registeredAt), Timestamp.from(lastSeenAt),
+        )
+    }
+
+    @Test
+    fun `tills counts every till that came online today once and keeps monitoring days before`() {
+        val now = Instant.now()
+        val today = LocalDate.now(AnalyticsPeriod.ALMATY)
+        val longAgo = now.minusSeconds(40L * 24 * 3600)
+        till("till-1", "ph_hi", longAgo, now)
+        till("till-2", "ph_hi", longAgo, now)
+        till("till-3", "ph_lo", longAgo, now)
+        till("till-yesterday", "ph_lo", longAgo, today.minusDays(1).atStartOfDay(AnalyticsPeriod.ALMATY).toInstant())
+        till("till-only-issued", "ph_lo", now, now)
+        till("till-revoked", "ph_lo", longAgo, now, active = false)
+        jdbcTemplate.update("INSERT INTO till_presence_history(day, tills, pharmacies) VALUES (?, 5, 2)", java.sql.Date.valueOf(today.minusDays(2)))
+
+        assertEquals(3, tillPresenceQuery.recordToday(now))
+        assertEquals(0, tillPresenceQuery.recordToday(now))
+
+        mockMvc.perform(
+            get("/api/admin/dashboard/tills").header("Authorization", bearer)
+                .param("from", today.minusDays(6).toString()).param("to", today.toString()),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.activePharmacies").value(2))
+            .andExpect(jsonPath("$.daily.length()").value(2))
+            .andExpect(jsonPath("$.daily[0].date").value(today.minusDays(2).toString()))
+            .andExpect(jsonPath("$.daily[0].tills").value(5))
+            .andExpect(jsonPath("$.daily[0].exact").value(false))
+            .andExpect(jsonPath("$.daily[1].date").value(today.toString()))
+            .andExpect(jsonPath("$.daily[1].tills").value(3))
+            .andExpect(jsonPath("$.daily[1].pharmacies").value(2))
+            .andExpect(jsonPath("$.daily[1].activePharmacies").value(2))
+            .andExpect(jsonPath("$.daily[1].exact").value(true))
+    }
+
+    @Test
+    fun `tills needs a signed-in admin`() {
+        mockMvc.perform(get("/api/admin/dashboard/tills")).andExpect(status().isUnauthorized)
     }
 
     private fun login(): LoginResponse {

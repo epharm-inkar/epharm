@@ -17,7 +17,51 @@ export const COVERAGE_REFERENCE = '#8A8A84'
 export const COVERAGE_SECONDARY = '#4D4A45'
 
 const HEIGHT = 220
-const PAD = { top: 14, right: 112, bottom: 26, left: 40 }
+const PAD = { top: 14, bottom: 26 }
+const TICK_SIZE = 11
+const LABEL_SIZE = 12
+/** Between the scale and the plot, and between the last point and its label. */
+const GAP = 8
+/** Below this width the last values go above the plot: beside it they would leave no room for the lines. */
+const NARROW = 480
+const LEGEND_LINE = 20
+
+let measureContext: CanvasRenderingContext2D | null | undefined
+
+/** The drawn width of a label in the page font; where there is no canvas (tests), a safe estimate. */
+function textWidth(text: string, size: number, weight: number, font: string): number {
+  if (measureContext === undefined) {
+    measureContext =
+      typeof document === 'undefined' || typeof CanvasRenderingContext2D === 'undefined'
+        ? null
+        : document.createElement('canvas').getContext('2d')
+  }
+  if (!measureContext) return text.length * size * 0.64
+  measureContext.font = `${weight} ${size}px ${font}`
+  return measureContext.measureText(text).width
+}
+
+/** The font of the page as it is loaded: labels measured before the web font arrives come out narrower. */
+function usePageFont(ref: React.RefObject<HTMLElement | null>) {
+  const [font, setFont] = useState('sans-serif')
+  useEffect(() => {
+    let live = true
+    const read = () => {
+      if (live && ref.current) setFont(getComputedStyle(ref.current).fontFamily || 'sans-serif')
+    }
+    read()
+    const ready = document.fonts?.ready
+    // A new string even when the family is the same one: the second pass measures with the loaded font.
+    void ready?.then(() => {
+      if (live && ref.current)
+        setFont(`${getComputedStyle(ref.current).fontFamily || 'sans-serif'}, sans-serif`)
+    })
+    return () => {
+      live = false
+    }
+  }, [ref])
+  return font
+}
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T | null>(null)
@@ -66,23 +110,38 @@ export function CoverageChart({
   title: string
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
+  const font = usePageFont(ref)
   const [hover, setHover] = useState<number | null>(null)
-  const plotWidth = width - PAD.left - PAD.right
-  const plotHeight = HEIGHT - PAD.top - PAD.bottom
   const top =
     max ??
     niceMax(
       Math.max(1, ...points.flatMap((point) => series.map((s) => point.values[s.key] ?? 0))),
       series.every((s) => !s.format),
     )
-  const x = (index: number) =>
-    PAD.left + (points.length <= 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth)
-  const y = (value: number) => PAD.top + plotHeight - (value / top) * plotHeight
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((share) => top * share)
-  const labelEvery = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(plotWidth / 64))))
+  const tickText = (tick: number) =>
+    series[0]?.format ? series[0].format(tick) : Math.round(tick).toLocaleString('ru-RU')
   const fmt = (s: CoverageSeries, value: number) =>
     s.format ? s.format(value) : value.toLocaleString('ru-RU')
   const last = points.length - 1
+  // The margins follow the longest label: «3 000 000 ₸» is twice as wide as «1 500», and a fixed
+  // margin let it run over the edge of the card.
+  const widest = (texts: string[], size: number, weight: number) =>
+    Math.max(0, ...texts.map((text) => textWidth(text, size, weight, font)))
+  const endLabels = series.map((s) => `${fmt(s, points[last]?.values[s.key] ?? 0)} ${s.label}`)
+  const endWidth = widest(endLabels, LABEL_SIZE, 700)
+  const narrow = width < NARROW || endWidth > width * 0.3
+  const legendHeight = narrow ? series.length * LEGEND_LINE : 0
+  const left = Math.max(40, Math.ceil(widest(ticks.map(tickText), TICK_SIZE, 400)) + GAP + 2)
+  const right = narrow ? 18 : Math.max(48, Math.ceil(endWidth) + GAP + 4)
+  const plotTop = PAD.top + legendHeight
+  const height = HEIGHT + legendHeight
+  const plotWidth = Math.max(40, width - left - right)
+  const plotHeight = HEIGHT - PAD.top - PAD.bottom
+  const x = (index: number) =>
+    left + (points.length <= 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth)
+  const y = (value: number) => plotTop + plotHeight - (value / top) * plotHeight
+  const labelEvery = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(plotWidth / 64))))
   // End labels never print over each other: equal last values (0 and 0) stack 14 px apart, upwards,
   // so the lowest stays on its line and none drops onto the day labels.
   const labelY = new Map<string, number>()
@@ -105,7 +164,7 @@ export function CoverageChart({
     <div ref={ref} className="relative w-full">
       <svg
         width={width}
-        height={HEIGHT}
+        height={height}
         role="img"
         aria-label={title}
         className="block overflow-visible"
@@ -113,17 +172,21 @@ export function CoverageChart({
         {ticks.map((tick) => (
           <g key={tick}>
             <line
-              x1={PAD.left}
-              x2={PAD.left + plotWidth}
+              x1={left}
+              x2={left + plotWidth}
               y1={y(tick)}
               y2={y(tick)}
               stroke="#ECECE9"
               strokeWidth={1}
             />
-            <text x={PAD.left - 8} y={y(tick) + 4} textAnchor="end" fontSize={11} fill="#8A8A84">
-              {series[0]?.format
-                ? series[0].format(tick)
-                : Math.round(tick).toLocaleString('ru-RU')}
+            <text
+              x={left - GAP}
+              y={y(tick) + 4}
+              textAnchor="end"
+              fontSize={TICK_SIZE}
+              fill="#8A8A84"
+            >
+              {tickText(tick)}
             </text>
           </g>
         ))}
@@ -134,7 +197,7 @@ export function CoverageChart({
             <text
               key={point.date}
               x={x(index)}
-              y={HEIGHT - 6}
+              y={height - 6}
               textAnchor="middle"
               fontSize={11}
               fill="#8A8A84"
@@ -143,7 +206,7 @@ export function CoverageChart({
             </text>
           ) : null,
         )}
-        {series.map((s) => {
+        {series.map((s, seriesIndex) => {
           const path = points
             .map(
               (point, index) =>
@@ -174,10 +237,21 @@ export function CoverageChart({
                       strokeWidth={2}
                     />
                   )}
+                  {narrow && (
+                    <line
+                      x1={0}
+                      x2={14}
+                      y1={seriesIndex * LEGEND_LINE + 8}
+                      y2={seriesIndex * LEGEND_LINE + 8}
+                      stroke={s.color}
+                      strokeWidth={2}
+                      strokeDasharray={s.reference ? '5 4' : undefined}
+                    />
+                  )}
                   <text
-                    x={x(last) + 8}
-                    y={labelY.get(s.key) ?? y(lastValue) + 4}
-                    fontSize={12}
+                    x={narrow ? 20 : x(last) + GAP}
+                    y={narrow ? seriesIndex * LEGEND_LINE + 12 : (labelY.get(s.key) ?? y(lastValue) + 4)}
+                    fontSize={LABEL_SIZE}
                     fontWeight={700}
                     fill="#2B2B28"
                   >
@@ -193,15 +267,15 @@ export function CoverageChart({
           <line
             x1={x(hover)}
             x2={x(hover)}
-            y1={PAD.top}
-            y2={PAD.top + plotHeight}
+            y1={plotTop}
+            y2={plotTop + plotHeight}
             stroke="#B8B8B2"
             strokeWidth={1}
           />
         )}
         <rect
-          x={PAD.left}
-          y={PAD.top}
+          x={left}
+          y={plotTop}
           width={Math.max(1, plotWidth)}
           height={plotHeight}
           fill="transparent"
@@ -211,8 +285,11 @@ export function CoverageChart({
       </svg>
       {hover !== null && points[hover] && (
         <div
-          className="pointer-events-none absolute z-10 min-w-[150px] rounded-lg border border-ink-100 bg-white px-3 py-2 text-[12px] shadow-lg"
-          style={{ left: Math.min(width - 170, Math.max(0, x(hover) + 10)), top: 8 }}
+          className="pointer-events-none absolute z-10 min-w-[150px] max-w-full whitespace-nowrap rounded-lg border border-ink-100 bg-white px-3 py-2 text-[12px] shadow-lg"
+          style={{
+            left: Math.max(0, Math.min(width - Math.max(170, endWidth + 46), x(hover) + 10)),
+            top: 8 + legendHeight,
+          }}
         >
           <div className="mb-1 font-semibold text-ink-500">{dayLabel(points[hover].date)}</div>
           {series.map((s) => (

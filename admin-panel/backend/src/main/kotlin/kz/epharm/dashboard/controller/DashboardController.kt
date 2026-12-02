@@ -2,8 +2,10 @@ package kz.epharm.dashboard.controller
 
 import kz.epharm.dashboard.dto.DashboardSummaryDto
 import kz.epharm.dashboard.dto.RecommendationAnalyticsDto
+import kz.epharm.dashboard.dto.TillPresenceDto
 import kz.epharm.dashboard.service.DashboardService
 import kz.epharm.dashboard.service.RecommendationAnalyticsService
+import kz.epharm.dashboard.service.TillPresenceQuery
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -16,6 +18,7 @@ import java.time.LocalDate
 class DashboardController(
     private val dashboardService: DashboardService,
     private val recommendationAnalyticsService: RecommendationAnalyticsService,
+    private val tillPresenceQuery: TillPresenceQuery,
 ) {
 
     /** `from`/`to`: Almaty days, both included (YYYY-MM-DD); without them the last `app.analytics.window-days`. */
@@ -24,6 +27,13 @@ class DashboardController(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
     ): DashboardSummaryDto = dashboardService.summary(from, to)
+
+    /** Tills with ePharm online: now and by Almaty day, for the same period as the rest of the page. */
+    @GetMapping("/tills")
+    fun tills(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
+    ): TillPresenceDto = tillPresenceQuery.between(from, to)
 
     /**
      * Аналитика «Показано рекомендаций» (Задача 1 + 1.2): конверсия показ→продажа, время до

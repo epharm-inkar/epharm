@@ -3,7 +3,7 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { DashboardSummaryDto, RecommendationAnalyticsDto } from '@/lib/api-types'
+import type { DashboardSummaryDto, RecommendationAnalyticsDto, TillPresenceDto } from '@/lib/api-types'
 
 export interface PeriodParams {
   from: string
@@ -14,6 +14,7 @@ export const dashboardKeys = {
   all: ['dashboard'] as const,
   summary: (period?: PeriodParams) =>
     [...dashboardKeys.all, 'summary', period?.from ?? '', period?.to ?? ''] as const,
+  tills: (period: PeriodParams) => [...dashboardKeys.all, 'tills', period.from, period.to] as const,
   recommendations: (page: number, size: number, period?: PeriodParams) =>
     [...dashboardKeys.all, 'recommendations', page, size, period?.from ?? '', period?.to ?? ''] as const,
 }
@@ -31,6 +32,19 @@ export function useDashboardSummary(period?: PeriodParams) {
     placeholderData: keepPreviousData,
     // Keep summary counters current alongside the live sales journal.
     refetchInterval: 15_000,
+  })
+}
+
+/** Tills with ePharm online: now and by day of the period. */
+export function useTillPresence(period: PeriodParams) {
+  return useQuery<TillPresenceDto>({
+    queryKey: dashboardKeys.tills(period),
+    queryFn: () =>
+      api
+        .get<TillPresenceDto>('/api/admin/dashboard/tills', { params: { from: period.from, to: period.to } })
+        .then((r) => r.data),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
   })
 }
 
