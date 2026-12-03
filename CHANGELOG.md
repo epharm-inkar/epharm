@@ -12,6 +12,8 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Added
 
+- Analytics: substitutions by pharmacist, pharmacy, city and division with opening a division, a city or a pharmacy
+  (03.12.2026, owner). Divisions come from `pharmacy_divisions`, filled on the server from the INKAR division table.
 - Before the official launch the till window (1.0.105) and the cabinet (home, profile, «Бонусы») explain the empty balance
   (03.12.2026, owner: «сейчас у всех людей ноль, и они не понимают»). One server switch `BONUSES_PRE_LAUNCH`; the help page
   of the till says that a bonus is for every sale.

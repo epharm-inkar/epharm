@@ -38,7 +38,7 @@ class DashboardController(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
     ): TillPresenceDto = tillPresenceQuery.between(from, to)
 
-    /** Substitution tips by pharmacist: shown, done, for how much; the same period as the rest of the page. */
+    /** Substitution tips by pharmacist and pharmacy (city, division): shown, done, for how much; the page period. */
     @GetMapping("/substitutions")
     fun substitutions(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,

@@ -55,7 +55,7 @@ export function useTillPresence(period: PeriodParams) {
   })
 }
 
-/** Substitution tips by pharmacist for the period. */
+/** Substitution tips by pharmacist and pharmacy for the period. */
 export function useSubstitutionSellers(period: PeriodParams) {
   return useQuery<SubstitutionSellersDto>({
     queryKey: dashboardKeys.substitutions(period),

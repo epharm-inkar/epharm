@@ -811,25 +811,33 @@ export interface TillPresenceDayDto {
   exact: boolean
 }
 
-/** Substitution tips of the period by pharmacist (GET /api/admin/dashboard/substitutions). */
+/** Substitution tips of the period (GET /api/admin/dashboard/substitutions): one cell per pharmacist and pharmacy. */
 export interface SubstitutionSellersDto {
   shown: number
   done: number
   amount: number
-  /** Tips whose seller is unknown: in the totals, not in the rows. */
-  unknownShown: number
-  unknownDone: number
-  rows: SubstitutionSellerDto[]
+  cells: SubstitutionCellDto[]
+  sellers: { id: string; name: string }[]
+  pharmacies: SubstitutionPharmacyDto[]
 }
 
-export interface SubstitutionSellerDto {
-  id: string
-  name: string
-  pharmacy: string
-  city: string
+export interface SubstitutionCellDto {
+  /** Blank: the seller is unknown. */
+  sellerId: string
+  pharmacyId: string
   shown: number
   done: number
   amount: number
+}
+
+export interface SubstitutionPharmacyDto {
+  id: string
+  name: string
+  /** Blank: unknown. */
+  city: string
+  /** Null: the pharmacy is not in the division table. */
+  division: number | null
+  director: string
 }
 
 /** One Almaty day of the period (YYYY-MM-DD); days without tips come as zeros. */

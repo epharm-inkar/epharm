@@ -1,23 +1,46 @@
-// «Замены по фармацевтам»: who made how many substitutions and who uses the tips best (owner, 03.12.2026). The numbers
-// come for the page period; the list is sorted and paged in the browser (under a thousand pharmacists).
+// «Замены по подсказкам»: who made how many substitutions and who uses the tips best (owner, 03.12.2026), by pharmacist,
+// pharmacy, city or division. The numbers come for the page period; the list is added up, sorted and paged in the browser.
 
 import { useState } from 'react'
 import { Button, Empty, IconButton, Input, Metric } from '@/ui'
-import { IconBox, IconCheck, IconChevLeft, IconChevRight, IconEye, IconPharmacist } from '@/ui/icons'
+import { IconBox, IconCheck, IconChevLeft, IconChevRight, IconClose, IconEye, IconPharmacist } from '@/ui/icons'
 import { describeError } from '@/lib/describeError'
 import { useSubstitutionSellers, type PeriodParams } from '@/lib/queries/dashboard'
 import { useT } from '@/i18n'
 import { formatKzt, formatNum } from '@/mocks/fixtures'
 import { percentRu } from './pharmacistUsage'
+import {
+  DIMENSIONS,
+  NEXT_DIMENSION,
+  filterName,
+  groupRows,
+  totals,
+  type Dimension,
+  type PlaceFilter,
+} from './substitutionGroups'
 import { SELLER_SORTS, share, sortSellers, type SellerSort } from './substitutionSellers.sort'
+import { SubstitutionTable } from './SubstitutionTable'
 
 const PAGE_SIZE = 20
 
 const shareRu = (row: { done: number; shown: number }) => percentRu(Math.round(share(row) * 1000) / 10)
 
+/** The name of a row or of the chosen place: an unknown city or division gets a name too. */
+function usePlaceTitle() {
+  const t = useT()
+  return (by: Dimension, name: string) => {
+    if (by === 'division') return name ? t('subst.division', { n: name }) : t('subst.noDivision')
+    if (by === 'city') return name || t('subst.noCity')
+    return name
+  }
+}
+
 export function SubstitutionSellers({ period }: { period: PeriodParams }) {
   const t = useT()
   const query = useSubstitutionSellers(period)
+  const titleOf = usePlaceTitle()
+  const [by, setBy] = useState<Dimension>('seller')
+  const [places, setPlaces] = useState<PlaceFilter[]>([])
   const [sort, setSort] = useState<SellerSort>('done')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
@@ -53,13 +76,24 @@ export function SubstitutionSellers({ period }: { period: PeriodParams }) {
   }
 
   const needle = search.trim().toLowerCase()
-  const rows = sortSellers(data.rows, sort).filter(
-    (row) => !needle || `${row.name} ${row.pharmacy} ${row.city}`.toLowerCase().includes(needle),
-  )
+  const sum = totals(data, places)
+  const rows = sortSellers(
+    groupRows(data, by, places).map((row) => ({ ...row, title: titleOf(by, row.name) })),
+    sort,
+  ).filter((row) => !needle || `${row.title} ${row.sub}`.toLowerCase().includes(needle))
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const current = Math.min(page, pages - 1)
   const visible = rows.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE)
-  const sellersWithDone = data.rows.filter((row) => row.done > 0).length
+
+  const show = (next: Dimension, filters: PlaceFilter[]) => {
+    setBy(next)
+    setPlaces(filters)
+    setSearch('')
+    setPage(0)
+  }
+  const open = (id: string) => {
+    if (by !== 'seller') show(NEXT_DIMENSION[by], [...places.filter((p) => p.place !== by), { place: by, id }])
+  }
 
   return (
     <section className="flex flex-col gap-4" data-testid="an-subst">
@@ -78,36 +112,77 @@ export function SubstitutionSellers({ period }: { period: PeriodParams }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" data-testid="an-subst-kpis">
         <Metric
           label={t('subst.mShown')}
-          value={formatNum(data.shown)}
+          value={formatNum(sum.shown)}
           accent="ink"
           icon={<IconEye size={16} />}
           help={t('subst.hShown')}
         />
         <Metric
           label={t('subst.mDone')}
-          value={formatNum(data.done)}
-          sub={t('subst.mDoneSub', { v: shareRu(data) })}
+          value={formatNum(sum.done)}
+          sub={t('subst.mDoneSub', { v: shareRu(sum) })}
           accent="green"
           icon={<IconCheck size={16} />}
           help={t('subst.hDone')}
         />
         <Metric
           label={t('subst.mSellers')}
-          value={formatNum(sellersWithDone)}
-          sub={t('subst.mSellersSub', { n: formatNum(data.rows.length) })}
+          value={formatNum(sum.sellersDone)}
+          sub={t('subst.mSellersSub', { n: formatNum(sum.sellers) })}
           accent="ink"
           icon={<IconPharmacist size={16} />}
           help={t('subst.hSellers')}
         />
         <Metric
           label={t('subst.mAmount')}
-          value={formatKzt(data.amount)}
+          value={formatKzt(sum.amount)}
           accent="amber"
           icon={<IconBox size={16} />}
           help={t('subst.hAmount')}
         />
       </div>
       <div className="card min-w-0 p-4 sm:p-5">
+        {/* Four words do not fit one phone line, and a clipped one would hide the divisions: two by two there. */}
+        <div
+          className="hairline mb-3 grid grid-cols-2 gap-1 rounded-md border bg-paper-hover p-1 sm:inline-grid sm:grid-cols-4"
+          data-testid="an-subst-by"
+          role="group"
+          aria-label={t('subst.byAria')}
+        >
+          {DIMENSIONS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={by === value}
+              onClick={() => show(value, places)}
+              className={`h-9 rounded px-4 text-[13px] font-bold transition-colors ${
+                by === value ? 'bg-paper-card text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-900'
+              }`}
+            >
+              {t(`subst.by.${value}`)}
+            </button>
+          ))}
+        </div>
+        {places.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2" data-testid="an-subst-places">
+            {places.map((place) => {
+              const title = titleOf(place.place, filterName(data, place))
+              return (
+                <button
+                  key={place.place}
+                  type="button"
+                  onClick={() => show(place.place, places.filter((p) => p !== place))}
+                  aria-label={t('subst.clear', { v: title })}
+                  title={t('subst.clear', { v: title })}
+                  className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-md bg-brand-green-100 px-3 py-1 text-left text-[13px] font-bold text-brand-green-700"
+                >
+                  <span className="min-w-0 break-words">{title}</span>
+                  <IconClose size={14} className="shrink-0" />
+                </button>
+              )
+            })}
+          </div>
+        )}
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div
             className="scrollbar-thin -mx-1 flex w-full gap-1.5 overflow-x-auto px-1 sm:mx-0 sm:w-auto sm:px-0"
@@ -154,41 +229,7 @@ export function SubstitutionSellers({ period }: { period: PeriodParams }) {
           />
         ) : (
           <div className={query.isFetching ? 'opacity-70' : ''}>
-            <table className="w-full text-[13px]" data-testid="an-subst-table">
-              <thead className="hairline border-b">
-                <tr className="text-left text-[11px] font-bold text-ink-500 sm:uppercase sm:tracking-[0.06em]">
-                  <th className="w-8 py-2.5 pr-2">№</th>
-                  <th className="py-2.5 pr-3">{t('subst.colSeller')}</th>
-                  <th className="hidden py-2.5 pr-3 md:table-cell">{t('subst.colPharmacy')}</th>
-                  <th className="py-2.5 pr-3 text-right">{t('subst.colShown')}</th>
-                  <th className="py-2.5 pr-3 text-right">{t('subst.colDone')}</th>
-                  <th className="py-2.5 text-right sm:pr-3">{t('subst.colShare')}</th>
-                  <th className="hidden py-2.5 text-right sm:table-cell">{t('subst.colAmount')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink-100">
-                {visible.map((row, i) => (
-                  <tr key={row.id} className="hover:bg-paper-hover" data-testid={`an-subst-row-${row.id}`}>
-                    <td className="num py-2.5 pr-2 align-top text-[12px] font-bold text-ink-400">
-                      {current * PAGE_SIZE + i + 1}
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      <div className="break-words font-extrabold text-ink-900">{row.name}</div>
-                      <div className="text-[11px] text-ink-500 md:hidden">{row.pharmacy}</div>
-                    </td>
-                    <td className="hidden py-2.5 pr-3 text-ink-600 md:table-cell">{row.pharmacy}</td>
-                    <td className="num py-2.5 pr-3 text-right text-ink-600">{formatNum(row.shown)}</td>
-                    <td className="num py-2.5 pr-3 text-right font-extrabold text-brand-green-700">
-                      {formatNum(row.done)}
-                    </td>
-                    <td className="num py-2.5 text-right font-bold text-ink-900 sm:pr-3">{shareRu(row)}</td>
-                    <td className="num hidden whitespace-nowrap py-2.5 text-right text-ink-600 sm:table-cell">
-                      {formatKzt(row.amount)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <SubstitutionTable by={by} rows={visible} from={current * PAGE_SIZE + 1} onOpen={open} />
             {pages > 1 && (
               <nav
                 className="hairline mt-1 flex items-center justify-end gap-2 border-t pt-3"
@@ -220,8 +261,8 @@ export function SubstitutionSellers({ period }: { period: PeriodParams }) {
       </div>
       <p className="text-[12px] text-ink-500" data-testid="an-subst-rule">
         {t('subst.rule')}{' '}
-        {data.unknownShown > 0
-          ? t('subst.unknown', { n: formatNum(data.unknownShown), d: formatNum(data.unknownDone) })
+        {sum.unknownShown > 0
+          ? t('subst.unknown', { n: formatNum(sum.unknownShown), d: formatNum(sum.unknownDone) })
           : ''}
       </p>
     </section>

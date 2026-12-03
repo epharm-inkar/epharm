@@ -206,7 +206,7 @@ beforeEach(() => {
   setSummary(mkSummary())
   setAnalytics(mkAnalytics())
   dashHooks.useSubstitutionSellers.mockReturnValue({
-    data: { shown: 0, done: 0, amount: 0, unknownShown: 0, unknownDone: 0, rows: [] },
+    data: { shown: 0, done: 0, amount: 0, cells: [], sellers: [], pharmacies: [] },
     isError: false,
     isFetching: false,
     refetch: vi.fn(),
