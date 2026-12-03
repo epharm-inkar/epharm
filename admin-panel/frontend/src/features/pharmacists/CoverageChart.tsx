@@ -87,6 +87,24 @@ function niceMax(value: number, counts = false): number {
   return Math.ceil(value / (step * power)) * step * power
 }
 
+const fmt = (s: CoverageSeries, value: number) => (s.format ? s.format(value) : value.toLocaleString('ru-RU'))
+
+const ticksOf = (top: number) => [0, 0.25, 0.5, 0.75, 1].map((share) => top * share)
+
+const tickLabel = (series: CoverageSeries[], tick: number) =>
+  series[0]?.format ? series[0].format(tick) : Math.round(tick).toLocaleString('ru-RU')
+
+function scaleTop(points: CoveragePoint[], series: CoverageSeries[]): number {
+  return niceMax(
+    Math.max(1, ...points.flatMap((point) => series.map((s) => point.values[s.key] ?? 0))),
+    series.every((s) => !s.format),
+  )
+}
+
+/** «6,3% доля чеков»: the last value of every line with its name. */
+const lastLabels = (points: CoveragePoint[], series: CoverageSeries[]) =>
+  series.map((s) => `${fmt(s, points[points.length - 1]?.values[s.key] ?? 0)} ${s.label}`)
+
 const dayLabel = (iso: string) => {
   const [, month, day] = iso.split('-')
   return `${day}.${month}`
@@ -102,37 +120,40 @@ export function CoverageChart({
   series,
   max,
   title,
+  peer,
+  hover: sharedHover,
+  onHover,
 }: {
   points: CoveragePoint[]
   series: CoverageSeries[]
   /** Fixed top of the scale (100 for percents); otherwise a round number above the data. */
   max?: number
   title: string
+  /** Another chart over the same days: both take the wider margins, so a day stands at the same place in both. */
+  peer?: { points: CoveragePoint[]; series: CoverageSeries[] }
+  /** The day under the pointer, when two charts share it; without them the chart keeps its own. */
+  hover?: number | null
+  onHover?: (index: number | null) => void
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const font = usePageFont(ref)
-  const [hover, setHover] = useState<number | null>(null)
-  const top =
-    max ??
-    niceMax(
-      Math.max(1, ...points.flatMap((point) => series.map((s) => point.values[s.key] ?? 0))),
-      series.every((s) => !s.format),
-    )
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((share) => top * share)
-  const tickText = (tick: number) =>
-    series[0]?.format ? series[0].format(tick) : Math.round(tick).toLocaleString('ru-RU')
-  const fmt = (s: CoverageSeries, value: number) =>
-    s.format ? s.format(value) : value.toLocaleString('ru-RU')
+  const [ownHover, setOwnHover] = useState<number | null>(null)
+  const hover = onHover ? (sharedHover ?? null) : ownHover
+  const setHover = onHover ?? setOwnHover
+  const top = max ?? scaleTop(points, series)
+  const ticks = ticksOf(top)
+  const tickText = (tick: number) => tickLabel(series, tick)
   const last = points.length - 1
   // The margins follow the longest label: «3 000 000 ₸» is twice as wide as «1 500», and a fixed
   // margin let it run over the edge of the card.
   const widest = (texts: string[], size: number, weight: number) =>
     Math.max(0, ...texts.map((text) => textWidth(text, size, weight, font)))
-  const endLabels = series.map((s) => `${fmt(s, points[last]?.values[s.key] ?? 0)} ${s.label}`)
+  const endLabels = [...lastLabels(points, series), ...(peer ? lastLabels(peer.points, peer.series) : [])]
   const endWidth = widest(endLabels, LABEL_SIZE, 700)
   const narrow = width < NARROW || endWidth > width * 0.3
   const legendHeight = narrow ? series.length * LEGEND_LINE : 0
-  const left = Math.max(40, Math.ceil(widest(ticks.map(tickText), TICK_SIZE, 400)) + GAP + 2)
+  const peerTicks = peer ? ticksOf(scaleTop(peer.points, peer.series)).map((tick) => tickLabel(peer.series, tick)) : []
+  const left = Math.max(40, Math.ceil(widest([...ticks.map(tickText), ...peerTicks], TICK_SIZE, 400)) + GAP + 2)
   const right = narrow ? 18 : Math.max(48, Math.ceil(endWidth) + GAP + 4)
   const plotTop = PAD.top + legendHeight
   const height = HEIGHT + legendHeight

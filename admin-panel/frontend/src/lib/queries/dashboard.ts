@@ -5,6 +5,9 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type {
   DashboardSummaryDto,
+  PharmacistEventKind,
+  PharmacistEventsDto,
+  PharmacistReportDto,
   RecommendationAnalyticsDto,
   SubstitutionSellersDto,
   TillPresenceDto,
@@ -22,6 +25,10 @@ export const dashboardKeys = {
   tills: (period: PeriodParams) => [...dashboardKeys.all, 'tills', period.from, period.to] as const,
   substitutions: (period: PeriodParams) =>
     [...dashboardKeys.all, 'substitutions', period.from, period.to] as const,
+  pharmacistReport: (period: PeriodParams) =>
+    [...dashboardKeys.all, 'pharmacist-report', period.from, period.to] as const,
+  pharmacistEvents: (id: string, kind: PharmacistEventKind, page: number, period: PeriodParams) =>
+    [...dashboardKeys.all, 'pharmacist-events', id, kind, page, period.from, period.to] as const,
   recommendations: (page: number, size: number, period?: PeriodParams) =>
     [...dashboardKeys.all, 'recommendations', page, size, period?.from ?? '', period?.to ?? ''] as const,
 }
@@ -67,6 +74,38 @@ export function useSubstitutionSellers(period: PeriodParams) {
         .then((r) => r.data),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
+  })
+}
+
+/** The report by pharmacist: one row per pharmacist for the period. */
+export function usePharmacistReport(period: PeriodParams) {
+  return useQuery<PharmacistReportDto>({
+    queryKey: dashboardKeys.pharmacistReport(period),
+    queryFn: () =>
+      api
+        .get<PharmacistReportDto>('/api/admin/dashboard/pharmacist-report', {
+          params: { from: period.from, to: period.to },
+          // A long period reads a million receipts: longer than the common 15 seconds is not an error here.
+          timeout: 60_000,
+        })
+        .then((r) => r.data),
+    placeholderData: keepPreviousData,
+    // Every receipt line of the period is read for it: refreshed, but not every few seconds.
+    refetchInterval: 300_000,
+  })
+}
+
+/** Each tip and each receipt of one pharmacist; the caller remounts per pharmacist, so lists never mix. */
+export function usePharmacistEvents(id: string, kind: PharmacistEventKind, page: number, period: PeriodParams) {
+  return useQuery<PharmacistEventsDto>({
+    queryKey: dashboardKeys.pharmacistEvents(id, kind, page, period),
+    queryFn: () =>
+      api
+        .get<PharmacistEventsDto>('/api/admin/dashboard/pharmacist-report/events', {
+          params: { pharmacistId: id, kind, page, size: 20, from: period.from, to: period.to },
+        })
+        .then((r) => r.data),
+    placeholderData: keepPreviousData,
   })
 }
 

@@ -12,6 +12,9 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Added
 
+- Analytics, new tab «Отчёт по фармацевтам» (03.12.2026, Sasha): active days of 30, sales and promo sales in packs and ₸,
+  tips shown and accepted (same receipt, no time limit) by pharmacist for any dates; a row opens into each tip and each
+  receipt. Under the share of promo receipts: receipts with a product from our tip by day.
 - Analytics: substitutions by pharmacist, pharmacy, city and division with opening a division, a city or a pharmacy
   (03.12.2026, owner). Divisions come from `pharmacy_divisions`, filled on the server from the INKAR division table.
 - Before the official launch the till window (1.0.105) and the cabinet (home, profile, «Бонусы») explain the empty balance

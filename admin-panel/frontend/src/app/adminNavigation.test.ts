@@ -50,6 +50,17 @@ describe('unified navigation preserves route identities and separate boundaries'
         '/dashboard/reports',
       ),
     ).toBe(false)
+    // The report by pharmacist is a tab of «Аналитика»: on its page only its own tab is active.
+    expect(
+      items
+        .filter((item) => activeNavigationItem(item, 'dashboard', 'overview', '/dashboard/pharmacists'))
+        .map((item) => item.id),
+    ).toEqual(['pharmacist_report'])
+    expect(
+      items
+        .filter((item) => activeNavigationItem(item, 'dashboard', 'overview', '/dashboard'))
+        .map((item) => item.id),
+    ).toEqual(['dashboard'])
     expect(
       items
         .filter((item) => activeNavigationItem(item, 'lms', 'results', '/lms'))

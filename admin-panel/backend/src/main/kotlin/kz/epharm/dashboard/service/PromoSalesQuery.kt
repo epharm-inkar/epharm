@@ -28,6 +28,7 @@ class PromoSalesQuery(private val jdbc: NamedParameterJdbcTemplate) {
         val rows = jdbc.query(SQL, params) { rs, _ -> row(rs) }
         val total = rows.firstOrNull { it.date == null } ?: Row(null, 0, 0, 0, 0.0, 0, 0, 0, 0)
         val byDay = rows.filter { it.date != null }.associateBy { it.date }
+        val tipReceipts = jdbc.query(TIP_RECEIPTS, params) { rs, _ -> rs.getString("day") to rs.getLong("receipts") }.toMap()
         val activePromos = jdbc.queryForObject(
             "SELECT COUNT(*) FROM promos WHERE status = 'active'",
             MapSqlParameterSource(),
@@ -43,6 +44,7 @@ class PromoSalesQuery(private val jdbc: NamedParameterJdbcTemplate) {
             bonus = total.bonus,
             pharmacies = total.pharmacies.toInt(),
             pharmacists = total.pharmacists.toInt(),
+            tipReceipts = tipReceipts[null] ?: 0,
             daily = period.dates().map { date ->
                 val d = byDay[date.toString()]
                 PromoDayDto(
@@ -53,6 +55,7 @@ class PromoSalesQuery(private val jdbc: NamedParameterJdbcTemplate) {
                     packs = d?.packs ?: 0.0,
                     amount = d?.amount ?: 0,
                     bonus = d?.bonus ?: 0,
+                    tipReceipts = tipReceipts[date.toString()] ?: 0,
                 )
             },
         )
@@ -83,19 +86,17 @@ class PromoSalesQuery(private val jdbc: NamedParameterJdbcTemplate) {
     )
 
     private companion object {
+        // Receipts with at least one product offered by a tip (03.12.2026, Sasha: under the share of promo receipts,
+        // «чтобы можно было корреляцию видеть»), by the day of the receipt, as the rest of this block.
+        const val TIP_RECEIPTS = """
+            SELECT TO_CHAR((sold_at AT TIME ZONE 'Asia/Almaty')::date, 'YYYY-MM-DD') AS day,
+                   COUNT(DISTINCT sale_id) AS receipts
+            FROM recommendation_events
+            WHERE sold_at >= :since AND sold_at < :until AND sale_id IS NOT NULL
+            GROUP BY GROUPING SETS ((TO_CHAR((sold_at AT TIME ZONE 'Asia/Almaty')::date, 'YYYY-MM-DD')), ())
+        """
         val SQL = """
-            WITH promo AS (
-                SELECT DISTINCT ON (b.bc) b.bc, COALESCE((p.tiers -> 0 ->> 'bonus')::numeric, 0) AS bonus
-                FROM promos p,
-                     LATERAL (
-                         SELECT jsonb_array_elements_text(p.barcodes) AS bc UNION SELECT p.barcode
-                         UNION SELECT 'name:' || k
-                         FROM unnest(ARRAY[${BonusNameKey.sql("p.title")}, ${BonusNameKey.sql("p.product_name")}]) k
-                         WHERE k <> ''
-                     ) b
-                WHERE p.status = 'active' AND b.bc IS NOT NULL AND b.bc <> ''
-                ORDER BY b.bc, p.updated_at DESC
-            ), s AS (
+            WITH ${PromoProductsSql.CTE}, s AS (
                 SELECT id, pharmacy_id, pharmacist_id, total_amount, items,
                        TO_CHAR((printed_at AT TIME ZONE 'Asia/Almaty')::date, 'YYYY-MM-DD') AS d
                 FROM pos_sales

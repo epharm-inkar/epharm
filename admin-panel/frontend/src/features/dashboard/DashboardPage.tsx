@@ -7,7 +7,7 @@
 // Порядок: период → промо-товары → кассы на связи → фармацевты в ePharm → подсказки (цифры, графики, как считаем) → топы → журнал.
 
 import { useState, type ReactNode } from 'react'
-import { Button, Empty, HelpTip, IconButton, Input, Metric, PageHeader, SectionCard } from '@/ui'
+import { Button, Empty, HelpTip, IconButton, Metric, PageHeader, SectionCard } from '@/ui'
 import {
   IconBox,
   IconCheck,
@@ -33,15 +33,11 @@ import {
 import { PharmacistsUsage } from './PharmacistsUsage'
 import { SubstitutionSellers } from './SubstitutionSellers'
 import { TillsOnline } from './TillsOnline'
-import {
-  PRESETS,
-  daysBetween,
-  matchingPreset,
-  presetPeriod,
-  ruDay,
-  useAnalyticsPeriod,
-  type AnalyticsPeriod,
-} from './analyticsPeriod'
+import { PeriodBar } from './PeriodBar'
+import { PromoTipsCharts } from './PromoTipsCharts'
+import { useAnalyticsPeriod, type AnalyticsPeriod } from './analyticsPeriod'
+import { pctRu } from './chartFormat'
+import { fmtWhen } from './eventTime'
 
 export default function DashboardPage() {
   const t = useT()
@@ -96,81 +92,6 @@ export default function DashboardPage() {
   )
 }
 
-/** Presets and two dates; the line under them names the exact days, so nobody guesses what «30 дней» means. */
-function PeriodBar({
-  period,
-  today,
-  onChange,
-}: {
-  period: AnalyticsPeriod
-  today: string
-  onChange: (next: AnalyticsPeriod) => void
-}) {
-  const t = useT()
-  const active = matchingPreset(period, today)
-  return (
-    <section
-      className="card sticky -top-4 z-20 flex flex-col gap-2 p-2.5 shadow-md sm:gap-3 sm:p-4"
-      aria-label={t('an.periodAria')}
-      data-testid="an-period"
-    >
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2 sm:gap-y-3">
-        <div
-          className="scrollbar-thin -mx-1 flex w-full gap-1.5 overflow-x-auto px-1 sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0"
-          role="group"
-          aria-label={t('an.periodAria')}
-        >
-          {PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              aria-pressed={active === preset.id}
-              data-testid={`an-preset-${preset.id}`}
-              onClick={() => onChange(presetPeriod(preset.id, today))}
-              className={`h-9 shrink-0 whitespace-nowrap rounded-md border px-3 text-[13px] font-bold transition-colors ${
-                active === preset.id
-                  ? 'border-ink-900 bg-ink-900 text-white'
-                  : 'hairline bg-paper-card text-ink-700 hover:bg-paper-hover'
-              }`}
-            >
-              {t(preset.labelKey)}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-end gap-2">
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-ink-500">
-            {t('an.from')}
-            <Input
-              type="date"
-              value={period.from}
-              max={today}
-              data-testid="an-from"
-              onChange={(e) => e.target.value && onChange({ from: e.target.value, to: period.to })}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-ink-500">
-            {t('an.to')}
-            <Input
-              type="date"
-              value={period.to}
-              max={today}
-              data-testid="an-to"
-              onChange={(e) => e.target.value && onChange({ from: period.from, to: e.target.value })}
-            />
-          </label>
-        </div>
-      </div>
-      <p className="hidden text-[12px] font-semibold text-ink-500 sm:block" data-testid="an-period-line">
-        {t('an.periodLine', {
-          from: ruDay(period.from),
-          to: ruDay(period.to),
-          n: daysBetween(period.from, period.to),
-        })}
-      </p>
-    </section>
-  )
-}
-
 /** A share in %: one decimal, two below 1% (24 of 74 579 tips is 0,03%, not «0%»). */
 const pct = (part: number, whole: number) => {
   if (whole <= 0) return 0
@@ -178,7 +99,6 @@ const pct = (part: number, whole: number) => {
   const digits = value > 0 && value < 1 ? 100 : 10
   return Math.round(value * digits) / digits
 }
-const pctRu = (value: number) => `${value.toLocaleString('ru-RU', { maximumFractionDigits: 2 })}%`
 
 /** Tips of the period: the figures, the charts by day, how they are counted, then the tops. */
 function HintsBlock({ s }: { s: DashboardSummaryDto }) {
@@ -320,6 +240,7 @@ function PromoBlock({ p }: { p: PromoSalesDto }) {
       packs: Math.round(day.packs),
       amount: day.amount,
       share: pct(day.promoReceipts, day.receipts),
+      tipReceipts: day.tipReceipts ?? 0,
     },
   }))
   return (
@@ -381,13 +302,7 @@ function PromoBlock({ p }: { p: PromoSalesDto }) {
               />
             </ChartCard>
           </div>
-          <ChartCard title={t('an.chPromoShare')}>
-            <CoverageChart
-              title={t('an.chPromoShare')}
-              points={points}
-              series={[{ key: 'share', label: t('an.sShare'), color: COVERAGE_ACCENT, format: pctRu }]}
-            />
-          </ChartCard>
+          <PromoTipsCharts points={points} tipReceipts={p.tipReceipts ?? 0} />
         </div>
       )}
     </section>
@@ -429,23 +344,6 @@ function HowCounted() {
       </ul>
     </section>
   )
-}
-
-/**
- * Точное дата/время события (дд.мм чч:мм:сс). Рендерим в ЛОКАЛЬНОМ поясе зрителя (без фиксации
- * timeZone): кто из какого региона открыл админку — у того и пояс. Бэкенд отдаёт UTC (ISO с 'Z'),
- * браузер сам переводит в местное время.
- */
-function fmtWhen(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleString('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
 }
 
 function MiniKpi({

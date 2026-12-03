@@ -49,6 +49,8 @@ data class PromoSalesDto(
     val bonus: Long,
     val pharmacies: Int,
     val pharmacists: Int,
+    /** Receipts with at least one product offered by a tip. */
+    val tipReceipts: Long = 0,
     val daily: List<PromoDayDto> = emptyList(),
 )
 
@@ -60,6 +62,7 @@ data class PromoDayDto(
     val packs: Double,
     val amount: Long,
     val bonus: Long,
+    val tipReceipts: Long = 0,
 )
 
 /** One Almaty day of the period; days without tips come as zeros so the chart has no gaps. */

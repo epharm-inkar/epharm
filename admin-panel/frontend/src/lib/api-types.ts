@@ -780,6 +780,8 @@ export interface PromoSalesDto {
   bonus: number
   pharmacies: number
   pharmacists: number
+  /** 03.12.2026: receipts with at least one product offered by a tip. Optional while an older backend answers. */
+  tipReceipts?: number
   daily: PromoDayDto[]
 }
 
@@ -791,6 +793,60 @@ export interface PromoDayDto {
   packs: number
   amount: number
   bonus: number
+  tipReceipts?: number
+}
+
+/** The report by pharmacist for the period (GET /api/admin/dashboard/pharmacist-report). */
+export interface PharmacistReportDto {
+  from: string
+  to: string
+  /** The 30 days of «активные дни»: they end on the last day of the period. */
+  activeFrom: string
+  activeTo: string
+  rows: PharmacistReportRowDto[]
+  /** Receipts and tips without a known seller. */
+  unknown: { receipts: number; amount: number; shown: number; accepted: number }
+}
+
+export interface PharmacistReportRowDto {
+  id: string
+  name: string
+  pharmacyName: string
+  city: string
+  activeDays: number
+  receipts: number
+  packs: number
+  amount: number
+  promoPacks: number
+  promoAmount: number
+  shown: number
+  accepted: number
+}
+
+export type PharmacistEventKind = 'all' | 'shown' | 'accepted' | 'sales' | 'promo'
+
+/** Each tip and each receipt behind one row (GET /api/admin/dashboard/pharmacist-report/events). */
+export interface PharmacistEventsDto {
+  counts: Record<PharmacistEventKind, number>
+  page: number
+  pageSize: number
+  total: number
+  entries: PharmacistEventDto[]
+}
+
+export interface PharmacistEventDto {
+  type: 'tip' | 'sale'
+  id: string
+  at: string
+  pharmacyName: string
+  amount: number
+  title: string
+  triggerName: string | null
+  accepted: boolean
+  secondsToSale: number | null
+  refund: boolean
+  items: { name: string; qty: number; total: number; promo: boolean }[]
+  tips: string[]
 }
 
 /** Tills with ePharm online: now and by Almaty day (GET /api/admin/dashboard/tills). */

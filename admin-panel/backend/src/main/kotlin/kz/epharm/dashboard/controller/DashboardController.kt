@@ -1,10 +1,15 @@
 package kz.epharm.dashboard.controller
 
 import kz.epharm.dashboard.dto.DashboardSummaryDto
+import kz.epharm.dashboard.dto.PharmacistEventsDto
+import kz.epharm.dashboard.dto.PharmacistReportDto
 import kz.epharm.dashboard.dto.RecommendationAnalyticsDto
 import kz.epharm.dashboard.dto.SubstitutionSellersDto
 import kz.epharm.dashboard.dto.TillPresenceDto
 import kz.epharm.dashboard.service.DashboardService
+import kz.epharm.dashboard.service.PharmacistEventKind
+import kz.epharm.dashboard.service.PharmacistEventsQuery
+import kz.epharm.dashboard.service.PharmacistReportQuery
 import kz.epharm.dashboard.service.RecommendationAnalyticsService
 import kz.epharm.dashboard.service.SubstitutionSellersQuery
 import kz.epharm.dashboard.service.TillPresenceQuery
@@ -22,6 +27,8 @@ class DashboardController(
     private val recommendationAnalyticsService: RecommendationAnalyticsService,
     private val tillPresenceQuery: TillPresenceQuery,
     private val substitutionSellersQuery: SubstitutionSellersQuery,
+    private val pharmacistReportQuery: PharmacistReportQuery,
+    private val pharmacistEventsQuery: PharmacistEventsQuery,
 ) {
 
     /** `from`/`to`: Almaty days, both included (YYYY-MM-DD); without them the last `app.analytics.window-days`. */
@@ -44,6 +51,24 @@ class DashboardController(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
     ): SubstitutionSellersDto = substitutionSellersQuery.between(from, to)
+
+    /** The report by pharmacist: active days, sales, promo sales, tips shown and accepted; the same period rule. */
+    @GetMapping("/pharmacist-report")
+    fun pharmacistReport(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
+    ): PharmacistReportDto = pharmacistReportQuery.between(from, to)
+
+    /** Each tip and each receipt behind one row of the report, the newest first. */
+    @GetMapping("/pharmacist-report/events")
+    fun pharmacistEvents(
+        @RequestParam pharmacistId: String,
+        @RequestParam(required = false, defaultValue = "all") kind: PharmacistEventKind,
+        @RequestParam(required = false, defaultValue = "0") page: Int,
+        @RequestParam(required = false, defaultValue = "20") size: Int,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
+    ): PharmacistEventsDto = pharmacistEventsQuery.page(pharmacistId, from, to, kind, page, size)
 
     /**
      * Аналитика «Показано рекомендаций» (Задача 1 + 1.2): конверсия показ→продажа, время до
