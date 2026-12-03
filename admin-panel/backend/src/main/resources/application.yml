@@ -269,6 +269,9 @@ app:
     # Почасовой рефреш цен/фото/штрихкодов связанных акций и POSM-товаров.
     # Cron в TZ Asia/Almaty (зафиксирована в коде), запуск в :05 каждого часа.
     price-refresh-cron: ${PROMO_PRICE_REFRESH_CRON:0 5 * * * *}
+  bonuses:
+    # До официального запуска ePharm касса и кабинет объясняют баланс (PreLaunchNotice). При запуске: false.
+    pre-launch: ${BONUSES_PRE_LAUNCH:true}
   analytics:
     # Окно (дни) для агрегации Dashboard/Lift из recommendation_events.
     window-days: ${ANALYTICS_WINDOW_DAYS:90}

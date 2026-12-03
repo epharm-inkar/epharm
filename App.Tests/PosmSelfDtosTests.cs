@@ -24,6 +24,20 @@ public sealed class PosmSelfDtosTests
         Assert.False(view.PasswordSet);
         Assert.Null(view.CabinetUrl);
         Assert.Equal(200, Assert.Single(view.Recent).BonusKzt);
+        Assert.Null(view.BalanceNotice);
+    }
+
+    [Fact]
+    public void Reads_why_the_sums_are_not_real_before_the_launch()
+    {
+        const string json = """
+            {"fullName":"Synthetic Person","iinMasked":"000101•••••5","pharmacy":"Synthetic pharmacy","earnedMonthKzt":0,"balanceKzt":0,
+             "recent":[],"phoneBound":true,"passwordSet":true,"cabinetUrl":null,"cabinetUrlExpiresAt":null,
+             "balanceNoticeTitle":"Заголовок","balanceNotice":"Пояснение"}
+            """;
+        var view = JsonSerializer.Deserialize<PosmSelfDto>(json, EpharmJson.Options)!;
+        Assert.Equal("Заголовок", view.BalanceNoticeTitle);
+        Assert.Equal("Пояснение", view.BalanceNotice);
     }
 
     [Fact]

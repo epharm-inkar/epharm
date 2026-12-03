@@ -2,6 +2,7 @@ package kz.epharm.mobile.profile.service
 
 import kz.epharm.catalog.entity.ProductEntity
 import kz.epharm.catalog.repository.ProductRepository
+import kz.epharm.finance.PreLaunchNotice
 import kz.epharm.mobile.profile.dto.PharmacistBalanceDto
 import kz.epharm.mobile.profile.dto.PharmacistLanguageDto
 import kz.epharm.mobile.profile.dto.PharmacistOfferDto
@@ -40,9 +41,11 @@ class PharmacistSelfService(
     private val promos: PromoRepository,
     private val products: ProductRepository,
     private val soldProducts: PharmacistSoldProducts? = null,
+    private val preLaunch: PreLaunchNotice? = null,
 ) {
     @Transactional(readOnly = true)
-    fun balance(pharmacistId: String): PharmacistBalanceDto = PharmacistBalanceDto(activeAccount(pharmacistId).balance)
+    fun balance(pharmacistId: String): PharmacistBalanceDto =
+        PharmacistBalanceDto(activeAccount(pharmacistId).balance, preLaunch = preLaunch?.active == true)
 
     /** Kept on the card (V128); tills show HQ notices in it when HQ wrote a Kazakh text. */
     @Transactional

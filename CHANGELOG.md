@@ -12,6 +12,9 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Added
 
+- Before the official launch the till window (1.0.105) and the cabinet (home, profile, «Бонусы») explain the empty balance
+  (03.12.2026, owner: «сейчас у всех людей ноль, и они не понимают»). One server switch `BONUSES_PRE_LAUNCH`; the help page
+  of the till says that a bonus is for every sale.
 - Admin Analytics, «Замены по фармацевтам» (03.12.2026, owner: «кто больше и какое количество замен сделали, какие
   фармацевты лучше использовали замены»): offered, done, share and sum by pharmacist for the page period, ranking by
   done, by share (at least 10 offers) and those who used none. `GET /api/admin/dashboard/substitutions`.

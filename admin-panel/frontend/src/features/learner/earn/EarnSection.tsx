@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { proxyMedia } from '../../../lib/media'
 import { useLearnerT } from '../learner-i18n'
+import { PreLaunchEarnNote } from '../PreLaunchNote'
 import {
   LEVEL_NAMES,
   LEVEL_ORDER,
@@ -77,13 +78,20 @@ function useLoad<T>(fetchJson: EarnFetch, path: string) {
   }
 }
 
-export function EarnSection({ fetchJson }: { fetchJson: EarnFetch }) {
+export function EarnSection({
+  fetchJson,
+  preLaunch = false,
+}: {
+  fetchJson: EarnFetch
+  preLaunch?: boolean
+}) {
   const t = useLearnerT()
   const [tab, setTab] = useState<Tab>('products')
   const today = useLoad<EarnSummary>(fetchJson, '/api/mobile/me/earn/summary?period=today')
   return (
     <section className="space-y-4" aria-label={t('Бонусы')}>
       <StatusCard summary={today.data} loading={today.loading} />
+      {preLaunch ? <PreLaunchEarnNote /> : null}
       <div className="flex gap-1 rounded-2xl bg-white p-1 shadow-card" role="tablist">
         {(
           [

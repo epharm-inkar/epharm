@@ -50,6 +50,28 @@ internal static partial class Program
                 new("substitution", "Венолекс 450 мг №60", 300, new DateTimeOffset(2026, 11, 24, 17, 22, 0, TimeSpan.FromHours(5))),
             },
         }),
+        ("staff-self-12-before-launch", new StaffSelfModel
+        {
+            FullName = "Синтетова Ирина",
+            Iin = "850627•••••4",
+            Pharmacy = "Аптека со склада, Бузурбаева 23",
+            PhoneBound = true,
+            PasswordSet = true,
+            TasksCount = 0,
+            CabinetUrl = "https://epharm.inkar.kz/learn/enter#t=onetime-demo-token-onetime-demo-token-0012",
+            BalanceNoticeTitle = "Бонусы появятся после запуска ePharm",
+            BalanceNotice = "Сейчас здесь не настоящая сумма. Ваши продажи и бонусы считаются и никуда не пропадут: на балансе они появятся, когда ePharm официально установят во всех аптеках. Извините за временные неудобства.",
+        }),
+        ("staff-self-13-zero-without-notice", new StaffSelfModel
+        {
+            FullName = "Синтетова Ирина",
+            Iin = "850627•••••4",
+            Pharmacy = "Аптека со склада, Бузурбаева 23",
+            PhoneBound = true,
+            PasswordSet = true,
+            TasksCount = 0,
+            CabinetUrl = "https://epharm.inkar.kz/learn/enter#t=onetime-demo-token-onetime-demo-token-0013",
+        }),
         ("staff-self-4-phone-bound-no-password", new StaffSelfModel
         {
             FullName = "Айгерим Сапарова",

@@ -2,6 +2,7 @@ package kz.epharm.posm.self
 
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
+import kz.epharm.finance.PreLaunchNotice
 import kz.epharm.finance.premium.SalesPremiumLabels
 import kz.epharm.learnercredentials.LearnerPasswordVault
 import kz.epharm.mobile.auth.service.CabinetLinkService
@@ -46,6 +47,9 @@ data class PosmSelfDto(
     /** One-time cabinet link for the QR in the window (minutes-lived, single use); null when not asked for. */
     val cabinetUrl: String?,
     val cabinetUrlExpiresAt: Instant?,
+    /** Until the official launch: why the sums are not real yet (PreLaunchNotice), under the sums of the till window. */
+    val balanceNoticeTitle: String? = null,
+    val balanceNotice: String? = null,
 )
 
 data class PosmCabinetLinkDto(val url: String, val expiresAt: Instant)
@@ -66,6 +70,7 @@ class PosmSelfService(
     private val phoneOwners: PharmacistPhoneOwners,
     private val refreshTokens: MobileRefreshTokenService,
     private val presence: TillPersonPresence,
+    private val preLaunch: PreLaunchNotice,
 ) {
     fun view(device: PosmDeviceIdentity, req: PosmSelfRequest): PosmSelfDto {
         val person = person(device, req)
@@ -166,6 +171,8 @@ class PosmSelfService(
             passwordSet = !card.passwordHash.isNullOrBlank(),
             cabinetUrl = link?.url,
             cabinetUrlExpiresAt = link?.expiresAt,
+            balanceNoticeTitle = preLaunch.title,
+            balanceNotice = preLaunch.text,
         )
     }
 
