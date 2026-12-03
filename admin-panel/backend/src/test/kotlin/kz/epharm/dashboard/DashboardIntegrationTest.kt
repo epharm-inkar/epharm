@@ -371,7 +371,7 @@ class DashboardIntegrationTest {
                 "VALUES (?, 'ph_1', 'ph_hi', ?, CAST(? AS jsonb), ?, 'posm_internal')",
             id, total, items, Timestamp.from(today.minusDays(daysAgo).atTime(12, 0).atZone(AnalyticsPeriod.ALMATY).toInstant()),
         )
-        sale("dash_s1", 0, 3_500, """[{"qty": 2.0, "barcode": "112", "total": 3000}, {"qty": 1.0, "barcode": "999", "total": 500}]""")
+        sale("dash_s1", 0, 3_500, """[{"qty": 1.0, "barcode": "112", "name": "Promo pr_dash_active", "total": 1500}, {"qty": 1.0, "barcode": "8811", "name": "promo PR_dash active", "total": 1500}, {"qty": 1.0, "barcode": "999", "name": "Другой", "total": 500}]""")
         sale("dash_s2", 0, 1_000, """[{"qty": 1.0, "barcode": "222", "total": 1000}]""")
         sale("dash_s3", 20, 1_500, """[{"qty": 1.0, "barcode": "111", "total": 1500}]""")
 

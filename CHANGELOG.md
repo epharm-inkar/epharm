@@ -5,6 +5,11 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Bonuses since December and the Analytics promo block: a promo product sold under an internal Standard-N barcode
+  (8811…) is found by its exact name (03.12.2026: a third of the bonuses was not shown, for example Лифта and Тайлолфен).
+
 ### Added
 
 - Admin Analytics, «Замены по фармацевтам» (03.12.2026, owner: «кто больше и какое количество замен сделали, какие
