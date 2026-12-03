@@ -7,7 +7,7 @@
       "repo": "sabirovv17/epharm",
       "revision": "b946592549db9eab8d108c6c5bdbd7022915a655",
       "ui": ["admin-panel/frontend/src/features/dashboard/DashboardPage.tsx"],
-      "api": ["GET /api/admin/dashboard/summary", "GET /api/admin/dashboard/tills"],
+      "api": ["GET /api/admin/dashboard/summary", "GET /api/admin/dashboard/tills", "GET /api/admin/dashboard/substitutions"],
       "jobs": [],
       "data": ["recommendation_events", "pos_sales", "pharmacies", "pharmacists"],
       "files": [
