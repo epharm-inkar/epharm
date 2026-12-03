@@ -812,16 +812,38 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$.shown").value(7))
             .andExpect(jsonPath("$.done").value(2))
             .andExpect(jsonPath("$.amount").value(3000))
-            .andExpect(jsonPath("$.unknownShown").value(1))
-            .andExpect(jsonPath("$.unknownDone").value(1))
-            .andExpect(jsonPath("$.rows.length()").value(2))
-            .andExpect(jsonPath("$.rows[0].id").value("seller_a"))
-            .andExpect(jsonPath("$.rows[0].shown").value(5))
-            .andExpect(jsonPath("$.rows[0].done").value(1))
-            .andExpect(jsonPath("$.rows[0].amount").value(1500))
-            .andExpect(jsonPath("$.rows[0].pharmacy").value("Аптека Тихая"))
-            .andExpect(jsonPath("$.rows[1].id").value("seller_b"))
-            .andExpect(jsonPath("$.rows[1].done").value(0))
+            // Cells come by seller and pharmacy; the blank seller is the unknown one.
+            .andExpect(jsonPath("$.cells.length()").value(4))
+            .andExpect(jsonPath("$.cells[0].sellerId").value(""))
+            .andExpect(jsonPath("$.cells[0].shown").value(1))
+            .andExpect(jsonPath("$.cells[0].done").value(1))
+            .andExpect(jsonPath("$.cells[?(@.sellerId == 'seller_a' && @.pharmacyId == 'ph_lo')].shown").value(3))
+            .andExpect(jsonPath("$.cells[?(@.sellerId == 'seller_a' && @.pharmacyId != 'ph_lo')].shown").value(2))
+            .andExpect(jsonPath("$.cells[?(@.sellerId == 'seller_a' && @.pharmacyId != 'ph_lo')].done").value(1))
+            .andExpect(jsonPath("$.cells[?(@.sellerId == 'seller_a' && @.pharmacyId != 'ph_lo')].amount").value(1500))
+            .andExpect(jsonPath("$.cells[?(@.sellerId == 'seller_b')].done").value(0))
+            .andExpect(jsonPath("$.pharmacies.length()").value(2))
+            .andExpect(jsonPath("$.pharmacies[?(@.id == 'ph_lo')].name").value("Аптека Тихая"))
+    }
+
+    @Test
+    fun `substitutions name the division of a pharmacy by its Standard-N profile`() {
+        eventRepository.deleteAllInBatch()
+        jdbcTemplate.update("DELETE FROM pharmacy_divisions")
+        jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 990001, standardn_profile_source = 'manual' WHERE id = 'ph_lo'")
+        jdbcTemplate.update("INSERT INTO pharmacy_divisions (standardn_profile_id, division, director) VALUES (990001, 4, 'Директор Тестовый')")
+        substitution("sub_1", "seller_a", "s1", "p_other", pharmacy = "ph_lo")
+        substitution("sub_2", "seller_a", "s2", "p_other")
+        try {
+            mockMvc.perform(get("/api/admin/dashboard/substitutions").header("Authorization", bearer))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.pharmacies[?(@.id == 'ph_lo')].division").value(4))
+                .andExpect(jsonPath("$.pharmacies[?(@.id == 'ph_lo')].director").value("Директор Тестовый"))
+                .andExpect(jsonPath("$.pharmacies[?(@.id != 'ph_lo' && @.division == null)].director").value(""))
+        } finally {
+            jdbcTemplate.update("DELETE FROM pharmacy_divisions")
+            jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = NULL, standardn_profile_source = NULL WHERE id = 'ph_lo'")
+        }
     }
 
     @Test
@@ -830,7 +852,9 @@ class DashboardIntegrationTest {
         mockMvc.perform(get("/api/admin/dashboard/substitutions").header("Authorization", bearer))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.shown").value(0))
-            .andExpect(jsonPath("$.rows.length()").value(0))
+            .andExpect(jsonPath("$.cells.length()").value(0))
+            .andExpect(jsonPath("$.sellers.length()").value(0))
+            .andExpect(jsonPath("$.pharmacies.length()").value(0))
         mockMvc.perform(get("/api/admin/dashboard/substitutions")).andExpect(status().isUnauthorized)
     }
 

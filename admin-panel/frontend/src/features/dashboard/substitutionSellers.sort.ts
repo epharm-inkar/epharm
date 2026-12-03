@@ -1,17 +1,21 @@
-import type { SubstitutionSellerDto } from '@/lib/api-types'
-
 /** A share of one or two offers says nothing: 1 of 1 would always come first. */
 export const MIN_SHOWN_FOR_SHARE = 10
 
 export const SELLER_SORTS = ['done', 'share', 'unused'] as const
 export type SellerSort = (typeof SELLER_SORTS)[number]
 
+interface Sortable {
+  name: string
+  shown: number
+  done: number
+}
+
 export const share = (row: { done: number; shown: number }) => (row.shown > 0 ? row.done / row.shown : 0)
 
-const byName = (a: SubstitutionSellerDto, b: SubstitutionSellerDto) => a.name.localeCompare(b.name, 'ru')
+const byName = (a: Sortable, b: Sortable) => a.name.localeCompare(b.name, 'ru', { numeric: true })
 
 /** `done`: most substitutions first; `share`: best share among those offered enough; `unused`: offered a lot, used none. */
-export function sortSellers(rows: SubstitutionSellerDto[], sort: SellerSort): SubstitutionSellerDto[] {
+export function sortSellers<T extends Sortable>(rows: T[], sort: SellerSort): T[] {
   if (sort === 'share') {
     return rows
       .filter((row) => row.shown >= MIN_SHOWN_FOR_SHARE)
