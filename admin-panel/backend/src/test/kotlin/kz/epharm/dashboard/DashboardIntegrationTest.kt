@@ -858,6 +858,119 @@ class DashboardIntegrationTest {
         mockMvc.perform(get("/api/admin/dashboard/substitutions")).andExpect(status().isUnauthorized)
     }
 
+    private fun reportSale(
+        id: String, pharmacist: String, items: String, total: Long, at: Instant,
+        pharmacy: String = "ph_hi", evidence: String? = null,
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO pos_sales (id, pharmacist_id, pharmacy_id, total_amount, items, printed_at, pharmacist_source, reward_evidence) " +
+                "VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?, 'posm_internal', CAST(? AS jsonb))",
+            id, pharmacist, pharmacy, total, items, Timestamp.from(at), evidence,
+        )
+    }
+
+    private fun reportPerson(id: String, name: String) {
+        jdbcTemplate.update(
+            "INSERT INTO pharmacists (id, name, iin, phone, pharmacy_id, pharmacy_name, city, tier, status, joined_at) " +
+                "VALUES (?, ?, ?, ?, 'ph_lo', 'Аптека Тихая', 'Астана', 'Silver', 'active', CURRENT_DATE)",
+            id, name, "88" + id.hashCode().toString().takeLast(8).padStart(10, '0'), "+7700" + id.hashCode().toString().takeLast(7).padStart(7, '0'),
+        )
+    }
+
+    /** Anna: two sales (one promo) and a refund, two tips (one accepted), days of the period and before it. */
+    private fun seedReport(noon: Instant) {
+        eventRepository.deleteAllInBatch()
+        jdbcTemplate.update("DELETE FROM promos WHERE id LIKE 'pr_rep_%'")
+        jdbcTemplate.update(
+            "INSERT INTO promos (id, title, status, brand, barcode, barcodes, tiers) VALUES " +
+                "('pr_rep_1', 'Promo rep', 'active', 'Brand', '7771', CAST('[\"7771\"]' AS jsonb), CAST('[{\"bonus\": 100}]' AS jsonb))",
+        )
+        reportPerson("rep_anna", "Анна")
+        val day = 24L * 3600
+        reportSale("rep_s1", "rep_anna", """[{"qty": 2.0, "barcode": "7771", "name": "Промо", "total": 3000}, {"qty": 1.0, "barcode": "8811", "name": "promo REP", "total": 1500}, {"qty": 0.5, "barcode": "999", "name": "Другой", "total": 500}]""", 5_000, noon)
+        reportSale("rep_s2", "rep_anna", """[{"qty": 1.0, "name": "Без штрихкода", "total": 700}]""", 700, noon.minusSeconds(day))
+        reportSale("rep_refund", "rep_anna", """[{"qty": 1.0, "barcode": "7771", "name": "Промо", "total": 1500}]""", 1_500, noon, evidence = """{"completion": {"status": "refund"}}""")
+        // Outside a two-day period, inside the 30 active days; then outside both.
+        reportSale("rep_s3", "rep_anna", "[]", 100, noon.minusSeconds(10 * day))
+        reportSale("rep_s4", "rep_anna", "[]", 100, noon.minusSeconds(40 * day))
+        reportSale("rep_s5", "", """[{"qty": 1.0, "barcode": "7771", "total": 900}]""", 900, noon)
+        substitution("rep_t1", "rep_anna", "rs1", "p_aquamaris", shownAt = noon.minusSeconds(60))
+        // The till did not know the seller: the receipt that closed the tip names her.
+        substitution("rep_t2", "", "rs1", "p_other", sold = true, shownAt = noon.minusSeconds(60))
+        jdbcTemplate.update("UPDATE recommendation_events SET sale_id = 'rep_s1', seconds_to_sale = 60 WHERE id = 'rep_t2'")
+        substitution("rep_t3", "", "rs9", "p_other", shownAt = noon)
+    }
+
+    @Test
+    fun `pharmacist report counts active days, sales, promo and tips of the period`() {
+        val today = LocalDate.now(AnalyticsPeriod.ALMATY)
+        seedReport(today.minusDays(1).atTime(12, 0).atZone(AnalyticsPeriod.ALMATY).toInstant())
+        val anna = "$.rows[?(@.id == 'rep_anna')]"
+        mockMvc.perform(
+            get("/api/admin/dashboard/pharmacist-report").header("Authorization", bearer)
+                .param("from", today.minusDays(2).toString()).param("to", today.minusDays(1).toString()),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.activeFrom").value(today.minusDays(30).toString()))
+            .andExpect(jsonPath("$.activeTo").value(today.minusDays(1).toString()))
+            .andExpect(jsonPath("$anna.name").value("Анна"))
+            .andExpect(jsonPath("$anna.pharmacyName").value("Аптека Лидер"))
+            .andExpect(jsonPath("$anna.city").value("Алматы"))
+            .andExpect(jsonPath("$anna.activeDays").value(3))
+            .andExpect(jsonPath("$anna.receipts").value(2))
+            .andExpect(jsonPath("$anna.packs").value(4.5))
+            .andExpect(jsonPath("$anna.amount").value(5_700))
+            .andExpect(jsonPath("$anna.promoPacks").value(3.0))
+            .andExpect(jsonPath("$anna.promoAmount").value(4_500))
+            .andExpect(jsonPath("$anna.shown").value(2))
+            .andExpect(jsonPath("$anna.accepted").value(1))
+            .andExpect(jsonPath("$.unknown.receipts").value(1))
+            .andExpect(jsonPath("$.unknown.amount").value(900))
+            .andExpect(jsonPath("$.unknown.shown").value(1))
+        mockMvc.perform(
+            get("/api/admin/dashboard/summary").header("Authorization", bearer)
+                .param("from", today.minusDays(2).toString()).param("to", today.minusDays(1).toString()),
+        ).andExpect(jsonPath("$.promo.tipReceipts").value(1))
+            .andExpect(jsonPath("$.promo.daily[1].tipReceipts").value(1))
+            .andExpect(jsonPath("$.promo.daily[0].tipReceipts").value(0))
+        mockMvc.perform(get("/api/admin/dashboard/pharmacist-report")).andExpect(status().isUnauthorized)
+    }
+
+    @Test
+    fun `pharmacist report opens each tip and each receipt of a pharmacist`() {
+        val today = LocalDate.now(AnalyticsPeriod.ALMATY)
+        seedReport(today.minusDays(1).atTime(12, 0).atZone(AnalyticsPeriod.ALMATY).toInstant())
+        fun events(kind: String, page: Int = 0, size: Int = 20, id: String = "rep_anna") = mockMvc.perform(
+            get("/api/admin/dashboard/pharmacist-report/events").header("Authorization", bearer)
+                .param("pharmacistId", id).param("kind", kind).param("page", "$page").param("size", "$size")
+                .param("from", today.minusDays(2).toString()).param("to", today.minusDays(1).toString()),
+        )
+        val sale = "$.entries[?(@.id == 'rep_s1')]"
+        events("all").andExpect(status().isOk)
+            .andExpect(jsonPath("$.counts.all").value(5))
+            .andExpect(jsonPath("$.counts.shown").value(2))
+            .andExpect(jsonPath("$.counts.accepted").value(1))
+            .andExpect(jsonPath("$.counts.sales").value(2))
+            .andExpect(jsonPath("$.counts.promo").value(1))
+            .andExpect(jsonPath("$.entries.length()").value(5))
+            .andExpect(jsonPath("$sale.items.length()").value(3))
+            .andExpect(jsonPath("$sale.items[0].promo").value(true))
+            .andExpect(jsonPath("$sale.items[1].promo").value(true))
+            .andExpect(jsonPath("$sale.items[2].promo").value(false))
+            .andExpect(jsonPath("$sale.tips[0]").value("Аквамарис"))
+            .andExpect(jsonPath("$.entries[?(@.id == 'rep_refund')].refund").value(true))
+        events("accepted").andExpect(jsonPath("$.entries.length()").value(1))
+            .andExpect(jsonPath("$.entries[0].id").value("rep_t2"))
+            .andExpect(jsonPath("$.entries[0].secondsToSale").value(60))
+        events("promo").andExpect(jsonPath("$.entries.length()").value(1)).andExpect(jsonPath("$.entries[0].id").value("rep_s1"))
+        // A page past the end is the last one.
+        events("sales", page = 9, size = 1).andExpect(jsonPath("$.page").value(1)).andExpect(jsonPath("$.total").value(2))
+            .andExpect(jsonPath("$.entries[0].id").value("rep_s2"))
+        events("all", id = "").andExpect(status().isOk).andExpect(jsonPath("$.total").value(0))
+        events("nonsense").andExpect(status().isBadRequest)
+        mockMvc.perform(get("/api/admin/dashboard/pharmacist-report/events").param("pharmacistId", "rep_anna"))
+            .andExpect(status().isUnauthorized)
+    }
+
     private fun login(): LoginResponse {
         val req = LoginRequest(email = "damir@jadran.com", password = "damir2026")
         val result = mockMvc.perform(

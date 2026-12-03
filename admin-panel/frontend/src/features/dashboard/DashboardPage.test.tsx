@@ -1,7 +1,7 @@
 // Тесты DashboardPage — KPI из real API, топ-списки, loading/error.
 
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -322,6 +322,24 @@ describe('DashboardPage — период для всей страницы', () =
     expect(screen.getByTestId('an-promo-charts')).toBeInTheDocument()
     // promo goes before the tips
     expect(promo.compareDocumentPosition(screen.getByTestId('an-hints')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('под долей чеков с промо стоит график чеков по нашей рекомендации, наведение отмечает день на обоих', async () => {
+    const day = (date: string, tipReceipts: number) => ({
+      date, receipts: 100, revenue: 1000, promoReceipts: 5, packs: 5, amount: 500, bonus: 50, tipReceipts,
+    })
+    const promo = { ...mkSummary().promo!, tipReceipts: 9, daily: [day('2026-12-01', 2), day('2026-12-02', 7)] }
+    setSummary(mkSummary({ promo }))
+    renderPage()
+    const card = screen.getByTestId('an-promo-tips')
+    expect(card).toHaveTextContent('Чеки по нашей рекомендации по дням, шт')
+    expect(card).toHaveTextContent('За период: 9')
+    const charts = within(card).getAllByRole('img')
+    expect(charts).toHaveLength(2)
+    expect(charts[1]).toHaveTextContent('7 чеков')
+    fireEvent.pointerMove(charts[0].querySelector('rect')!, { clientX: 0 })
+    expect(within(card).getByText('2', { selector: 'strong' })).toBeInTheDocument()
+    expect(within(card).getByText('5%', { selector: 'strong' })).toBeInTheDocument()
   })
 
   it('без блока промо от старого сервера страница не ломается', () => {

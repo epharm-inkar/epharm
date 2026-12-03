@@ -493,6 +493,8 @@ not evidence of real delivery or a production release. RPS remains disabled.
 Protected under `AppShell`:
 
 - `/dashboard`
+- `/dashboard/pharmacists` — «Отчёт по фармацевтам», tab of «Аналитика» with the same `?from=&to=` (`PharmacistReportPage`): one row per
+  pharmacist, opened in place into tips and receipts (`PharmacistEvents`); a table from 1280 px, blocks below
 - `/dashboard/reports` — HQ/SYSTEM_ADMIN XLSX reports and explicit producer provenance, linked from Dashboard
 - `/promo`
 - `/promo/:id`

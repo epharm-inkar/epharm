@@ -730,6 +730,11 @@ sale attribution or wallet eligibility. Redis/local presence expiry applies norm
 
 - `POST /api/admin/auth/login|refresh|logout`, `GET /api/admin/auth/me`
 - `/api/admin/dashboard/summary`
+- `/api/admin/dashboard/pharmacist-report?from&to` — отчёт по фармацевтам (03.12.2026): активные дни за 30 дней до конца
+  периода, продажи и промо (шт, ₸), показы и принятые рекомендации; `unknown` = чеки и показы без продавца. Возвраты не
+  считаются; промо по `PromoProductsSql` (одно правило с блоком промо «Аналитики»)
+- `/api/admin/dashboard/pharmacist-report/events?pharmacistId&kind=all|shown|accepted|sales|promo&page&size&from&to` —
+  каждый показ и каждый чек за строкой отчёта, с теми же правилами и счётчиками
 - `/api/admin/dashboard/recommendations` — конверсия показ→продажа + время до продажи (V032)
 - `/api/admin/reports/campaigns/{promoId}` and `/{promoId}/pdf` — HQ/SYSTEM_ADMIN-only campaign reporting;
   inclusive `from`/`to` dates in Asia/Almaty, at most 366 days, `no-store`. Confirmed display ACKs,

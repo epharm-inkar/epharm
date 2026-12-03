@@ -53,7 +53,16 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationModule[] = [
     Icon: IconDashboard,
     // «Аналитика lift» and «Отчёты по кампаниям» are out of the menu (owner, 01.12.2026: nobody uses them);
     // /lift and /dashboard/reports still open for old links.
-    items: [section('dashboard')],
+    items: [
+      section('dashboard'),
+      {
+        id: 'pharmacist_report',
+        section: 'dashboard',
+        labelKey: 'nav.pharmacist_report',
+        path: '/dashboard/pharmacists',
+        available: true,
+      },
+    ],
   },
   {
     id: 'motivation',
@@ -147,10 +156,14 @@ export function activeNavigationItem(
 ): boolean {
   if (item.trainingTab) return active === 'lms' && item.trainingTab === trainingTab
   if (item.id === 'campaign_reports') return pathname.startsWith('/dashboard/reports')
+  if (item.id === 'pharmacist_report') return pathname.startsWith('/dashboard/pharmacists')
   return (
     item.section === active &&
     !(item.section === 'merch_tasks' && pathname.startsWith('/merch/staff-access')) &&
-    !(active === 'dashboard' && pathname.startsWith('/dashboard/reports'))
+    !(
+      active === 'dashboard' &&
+      (pathname.startsWith('/dashboard/reports') || pathname.startsWith('/dashboard/pharmacists'))
+    )
   )
 }
 
