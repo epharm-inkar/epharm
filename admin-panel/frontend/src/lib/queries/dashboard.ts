@@ -3,7 +3,12 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { DashboardSummaryDto, RecommendationAnalyticsDto, TillPresenceDto } from '@/lib/api-types'
+import type {
+  DashboardSummaryDto,
+  RecommendationAnalyticsDto,
+  SubstitutionSellersDto,
+  TillPresenceDto,
+} from '@/lib/api-types'
 
 export interface PeriodParams {
   from: string
@@ -15,6 +20,8 @@ export const dashboardKeys = {
   summary: (period?: PeriodParams) =>
     [...dashboardKeys.all, 'summary', period?.from ?? '', period?.to ?? ''] as const,
   tills: (period: PeriodParams) => [...dashboardKeys.all, 'tills', period.from, period.to] as const,
+  substitutions: (period: PeriodParams) =>
+    [...dashboardKeys.all, 'substitutions', period.from, period.to] as const,
   recommendations: (page: number, size: number, period?: PeriodParams) =>
     [...dashboardKeys.all, 'recommendations', page, size, period?.from ?? '', period?.to ?? ''] as const,
 }
@@ -42,6 +49,21 @@ export function useTillPresence(period: PeriodParams) {
     queryFn: () =>
       api
         .get<TillPresenceDto>('/api/admin/dashboard/tills', { params: { from: period.from, to: period.to } })
+        .then((r) => r.data),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  })
+}
+
+/** Substitution tips by pharmacist for the period. */
+export function useSubstitutionSellers(period: PeriodParams) {
+  return useQuery<SubstitutionSellersDto>({
+    queryKey: dashboardKeys.substitutions(period),
+    queryFn: () =>
+      api
+        .get<SubstitutionSellersDto>('/api/admin/dashboard/substitutions', {
+          params: { from: period.from, to: period.to },
+        })
         .then((r) => r.data),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,

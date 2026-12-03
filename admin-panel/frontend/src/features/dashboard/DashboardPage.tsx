@@ -31,6 +31,7 @@ import {
   type CoveragePoint,
 } from '@/features/pharmacists/CoverageChart'
 import { PharmacistsUsage } from './PharmacistsUsage'
+import { SubstitutionSellers } from './SubstitutionSellers'
 import { TillsOnline } from './TillsOnline'
 import {
   PRESETS,
@@ -85,6 +86,9 @@ export default function DashboardPage() {
       )}
 
       {s && <HintsBlock s={s} />}
+
+      {/* Кто сколько замен сделал и кто использует их лучше (владелец, 03.12.2026) */}
+      <SubstitutionSellers period={period} />
 
       {/* Журнал: каждый показ и каждая позиция чека за тот же период */}
       <RecommendationsSection period={period} />
