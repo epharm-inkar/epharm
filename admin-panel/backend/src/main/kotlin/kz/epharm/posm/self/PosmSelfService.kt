@@ -2,6 +2,7 @@ package kz.epharm.posm.self
 
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
+import kz.epharm.finance.PreLaunchNotice
 import kz.epharm.finance.premium.SalesPremiumLabels
 import kz.epharm.learnercredentials.LearnerPasswordVault
 import kz.epharm.mobile.auth.service.CabinetLinkService
