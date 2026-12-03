@@ -1,5 +1,6 @@
 package kz.epharm.posm
 
+import kz.epharm.finance.PreLaunchNotice
 import kz.epharm.mobile.auth.service.CabinetLinkService
 import kz.epharm.mobile.auth.service.MobileAuthService
 import kz.epharm.posm.self.PosmSelfRequest
@@ -148,6 +149,8 @@ class NoRegistrationSelfIntegrationTest {
         assertFalse(view.phoneBound)
         assertFalse(view.passwordSet)
         assertEquals(0L, view.earnedMonthKzt)
+        assertEquals(PreLaunchNotice.TITLE, view.balanceNoticeTitle)
+        assertEquals(PreLaunchNotice.TEXT, view.balanceNotice)
         assertTrue(view.cabinetUrl!!.contains("/learn/enter#t="))
         assertTrue(view.cabinetUrlExpiresAt!!.isAfter(Instant.now()))
     }

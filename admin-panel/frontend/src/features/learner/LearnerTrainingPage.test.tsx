@@ -622,6 +622,7 @@ describe('learner training portal', () => {
     const home = renderPortal()
 
     expect(await screen.findByText('42 000 ₸')).toBeInTheDocument()
+    expect(screen.queryByTestId('pre-launch-note')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('heading', { name: 'Что предлагать покупателю' }),
     ).not.toBeInTheDocument()

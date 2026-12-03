@@ -5,7 +5,8 @@ import kz.epharm.rules.entity.RuleType
 import java.time.Instant
 import java.time.LocalDate
 
-data class PharmacistBalanceDto(val balanceKzt: Long, val currency: String = "KZT")
+/** [preLaunch]: ePharm is not officially launched yet, the cabinet explains the balance (PreLaunchNotice). */
+data class PharmacistBalanceDto(val balanceKzt: Long, val currency: String = "KZT", val preLaunch: Boolean = false)
 
 /** The cabinet's language kept on the card (V128): `ru` or `kk`. */
 data class PharmacistLanguageDto(val language: String? = null)

@@ -60,6 +60,7 @@ import type { CourseLiveRoomDto } from '@/lib/api-types'
 import { parseLoginIdentifier } from './login-identifier'
 import { GuardedVideo, type GuardedVideoProgress } from './GuardedVideo'
 import { EarnSection } from './earn/EarnSection'
+import { PreLaunchNote } from './PreLaunchNote'
 import { videoProgressToSave } from './guardedVideoRules'
 import { CoursePath } from './course/CoursePath'
 import { FinalTest } from './course/FinalTest'
@@ -103,6 +104,8 @@ type Pharmacist = {
 type PersonalBalance = {
   balanceKzt: number
   currency: 'KZT'
+  /** ePharm is not officially launched yet: the cabinet explains the balance (03.12.2026). */
+  preLaunch?: boolean
 }
 
 type RecommendationProduct = {
@@ -1695,7 +1698,7 @@ export default function LearnerTrainingPage() {
               onComplete={completeStage}
             />
           ) : portalSection === 'earn' && tokens ? (
-            <EarnSection fetchJson={earnFetch} />
+            <EarnSection fetchJson={earnFetch} preLaunch={personalBalance?.preLaunch === true} />
           ) : portalSection === 'recommendations' ? (
             <RecommendationsView
               recommendations={personalRecommendations}
@@ -2458,7 +2461,12 @@ function ProfileView({
               <Loader2 className="animate-spin" size={18} /> {t('Загружаем баланс…')}
             </div>
           ) : balance ? (
-            <div className="mt-2 text-3xl font-extrabold">{formatKzt(balance.balanceKzt)}</div>
+            <>
+              <div className={`mt-2 text-3xl font-extrabold ${balance.preLaunch ? 'text-white/55' : ''}`}>
+                {formatKzt(balance.balanceKzt)}
+              </div>
+              {balance.preLaunch ? <PreLaunchNote className="mt-4" /> : null}
+            </>
           ) : (
             <div className="mt-3" role="status">
               <div className="text-sm font-bold text-white">
@@ -3106,7 +3114,9 @@ function BalanceOverview({
   const t = useLearnerT()
   return (
     <section className="learner-metrics mb-6" aria-label={t('Баланс')}>
-      <article className="learner-balance-card flex items-center justify-between gap-4 rounded-3xl p-4 text-white sm:p-5">
+      <article
+        className={`learner-balance-card flex items-center justify-between gap-4 rounded-3xl p-4 text-white sm:p-5 ${balance?.preLaunch ? 'flex-wrap' : ''}`}
+      >
         <div className="min-w-0">
           <div id="balance-heading" className="text-xs font-bold text-white/70">
             {t('Личный баланс')}
@@ -3116,7 +3126,9 @@ function BalanceOverview({
               <Loader2 className="animate-spin" size={18} /> {t('Загружаем…')}
             </div>
           ) : balance ? (
-            <div className="mt-0.5 text-3xl font-extrabold tracking-tight">
+            <div
+              className={`mt-0.5 text-3xl font-extrabold tracking-tight ${balance.preLaunch ? 'text-white/55' : ''}`}
+            >
               {formatKzt(balance.balanceKzt)}
             </div>
           ) : (
@@ -3130,6 +3142,7 @@ function BalanceOverview({
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10">
           <CircleDollarSign size={22} />
         </span>
+        {balance?.preLaunch ? <PreLaunchNote className="w-full" /> : null}
       </article>
     </section>
   )

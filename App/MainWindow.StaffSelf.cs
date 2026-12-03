@@ -211,6 +211,8 @@ public partial class MainWindow
             Pharmacy = self.Pharmacy,
             EarnedMonthKzt = self.EarnedMonthKzt,
             BalanceKzt = self.BalanceKzt,
+            BalanceNoticeTitle = self.BalanceNoticeTitle,
+            BalanceNotice = self.BalanceNotice,
             Recent = (self.Recent ?? new()).Select(r => new StaffSelfReward(r.Kind, r.Label, r.BonusKzt, r.At)).ToList(),
             PhoneBound = self.PhoneBound,
             PasswordSet = self.PasswordSet,

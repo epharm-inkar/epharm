@@ -26,7 +26,9 @@ namespace CustomerDisplay.Models.Posm
         bool PhoneBound,
         bool PasswordSet,
         string? CabinetUrl,
-        DateTimeOffset? CabinetUrlExpiresAt);
+        DateTimeOffset? CabinetUrlExpiresAt,
+        string? BalanceNoticeTitle = null,
+        string? BalanceNotice = null);
 
     public sealed record PosmCabinetLinkDto(string Url, DateTimeOffset ExpiresAt);
 

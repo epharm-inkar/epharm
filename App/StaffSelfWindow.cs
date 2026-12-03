@@ -43,6 +43,9 @@ namespace CustomerDisplay
         public string Pharmacy { get; init; } = "";
         public long EarnedMonthKzt { get; init; }
         public long BalanceKzt { get; init; }
+        /// <summary>Until the official launch the server explains why the sums are not real yet; null: nothing is shown.</summary>
+        public string? BalanceNoticeTitle { get; init; }
+        public string? BalanceNotice { get; init; }
         public IReadOnlyList<StaffSelfReward> Recent { get; init; } = Array.Empty<StaffSelfReward>();
         public bool PhoneBound { get; init; }
         public bool PasswordSet { get; init; }
@@ -570,9 +573,28 @@ namespace CustomerDisplay
             var row = new Grid { Margin = new Thickness(16, 14, 16, 4) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(Metric("Заработано за месяц", Tenge(model.EarnedMonthKzt), "#1F8A70", 0));
-            row.Children.Add(Metric("На балансе", Tenge(model.BalanceKzt), "#171A2F", 1));
-            return row;
+            var notice = !string.IsNullOrWhiteSpace(model.BalanceNotice);
+            row.Children.Add(Metric("Заработано за месяц", Tenge(model.EarnedMonthKzt), notice ? "#9AA2AE" : "#1F8A70", 0));
+            row.Children.Add(Metric("На балансе", Tenge(model.BalanceKzt), notice ? "#9AA2AE" : "#171A2F", 1));
+            if (!notice) return row;
+            var stack = new StackPanel();
+            stack.Children.Add(row);
+            stack.Children.Add(BuildBalanceNotice(model));
+            return stack;
+        }
+
+        /// <summary>The sums are not real until ePharm is launched: said right under them (owner, 03.12.2026).</summary>
+        private static UIElement BuildBalanceNotice(StaffSelfModel model)
+        {
+            var text = new StackPanel();
+            if (!string.IsNullOrWhiteSpace(model.BalanceNoticeTitle))
+                text.Children.Add(new TextBlock { Text = model.BalanceNoticeTitle, Foreground = Brush("#7A5200"), FontSize = 14, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 3) });
+            text.Children.Add(new TextBlock { Text = model.BalanceNotice, Foreground = Brush("#6B5A35"), FontSize = 12.5, TextWrapping = TextWrapping.Wrap });
+            return new Border
+            {
+                Margin = new Thickness(16, 4, 16, 4), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 11, 14, 12),
+                Background = Brush("#FFF8E6"), BorderBrush = Brush("#F3DDA6"), BorderThickness = new Thickness(1), Child = text,
+            };
         }
 
         private static UIElement Metric(string label, string value, string valueHex, int column)
