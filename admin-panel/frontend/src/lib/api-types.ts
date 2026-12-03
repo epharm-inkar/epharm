@@ -811,6 +811,27 @@ export interface TillPresenceDayDto {
   exact: boolean
 }
 
+/** Substitution tips of the period by pharmacist (GET /api/admin/dashboard/substitutions). */
+export interface SubstitutionSellersDto {
+  shown: number
+  done: number
+  amount: number
+  /** Tips whose seller is unknown: in the totals, not in the rows. */
+  unknownShown: number
+  unknownDone: number
+  rows: SubstitutionSellerDto[]
+}
+
+export interface SubstitutionSellerDto {
+  id: string
+  name: string
+  pharmacy: string
+  city: string
+  shown: number
+  done: number
+  amount: number
+}
+
 /** One Almaty day of the period (YYYY-MM-DD); days without tips come as zeros. */
 export interface HintDayDto {
   date: string

@@ -776,6 +776,64 @@ class DashboardIntegrationTest {
         mockMvc.perform(get("/api/admin/dashboard/tills")).andExpect(status().isUnauthorized)
     }
 
+    private fun substitution(
+        id: String, pharmacist: String, session: String, sku: String,
+        sold: Boolean = false, pharmacy: String = "ph_hi", shownAt: Instant = Instant.now(),
+    ) {
+        jdbcTemplate.update(
+            "INSERT INTO recommendation_events(id, session_id, pharmacist_id, pharmacy_id, rule_id, kind, recommend_sku, " +
+                "recommend_name, expected_amount, bonus, outcome, shown_at, sold_at) " +
+                "VALUES (?, ?, ?, ?, 'r_active', 'substitution', ?, 'Аквамарис', 1500, 100, 'shown', ?, ?)",
+            id, session, pharmacist, pharmacy, sku, Timestamp.from(shownAt),
+            if (sold) Timestamp.from(shownAt.plusSeconds(60)) else null,
+        )
+    }
+
+    @Test
+    fun `substitutions counts one offer per receipt and ranks pharmacists by substitutions done`() {
+        eventRepository.deleteAll()
+        // Two windows of one offer in one receipt, the second one closed by the sale: one offer, one substitution.
+        substitution("sub_1", "seller_a", "s1", "p_aquamaris")
+        substitution("sub_2", "seller_a", "s1", "p_aquamaris", sold = true)
+        substitution("sub_3", "seller_a", "s2", "p_aquamaris")
+        // Most offers in another pharmacy: that one is named.
+        substitution("sub_4", "seller_a", "s3", "p_other", pharmacy = "ph_lo")
+        substitution("sub_5", "seller_a", "s4", "p_other", pharmacy = "ph_lo")
+        substitution("sub_6", "seller_a", "s5", "p_other", pharmacy = "ph_lo")
+        substitution("sub_7", "seller_b", "s6", "p_other")
+        substitution("sub_8", "", "s7", "p_other", sold = true)
+        substitution("sub_9", "seller_b", "s8", "p_other", sold = true, shownAt = Instant.now().minusSeconds(200L * 24 * 3600))
+
+        val today = LocalDate.now(AnalyticsPeriod.ALMATY)
+        mockMvc.perform(
+            get("/api/admin/dashboard/substitutions").header("Authorization", bearer)
+                .param("from", today.minusDays(6).toString()).param("to", today.toString()),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.shown").value(7))
+            .andExpect(jsonPath("$.done").value(2))
+            .andExpect(jsonPath("$.amount").value(3000))
+            .andExpect(jsonPath("$.unknownShown").value(1))
+            .andExpect(jsonPath("$.unknownDone").value(1))
+            .andExpect(jsonPath("$.rows.length()").value(2))
+            .andExpect(jsonPath("$.rows[0].id").value("seller_a"))
+            .andExpect(jsonPath("$.rows[0].shown").value(5))
+            .andExpect(jsonPath("$.rows[0].done").value(1))
+            .andExpect(jsonPath("$.rows[0].amount").value(1500))
+            .andExpect(jsonPath("$.rows[0].pharmacy").value("Аптека Тихая"))
+            .andExpect(jsonPath("$.rows[1].id").value("seller_b"))
+            .andExpect(jsonPath("$.rows[1].done").value(0))
+    }
+
+    @Test
+    fun `substitutions of an empty period are zeros and need a signed-in admin`() {
+        eventRepository.deleteAll()
+        mockMvc.perform(get("/api/admin/dashboard/substitutions").header("Authorization", bearer))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.shown").value(0))
+            .andExpect(jsonPath("$.rows.length()").value(0))
+        mockMvc.perform(get("/api/admin/dashboard/substitutions")).andExpect(status().isUnauthorized)
+    }
+
     private fun login(): LoginResponse {
         val req = LoginRequest(email = "damir@jadran.com", password = "damir2026")
         val result = mockMvc.perform(

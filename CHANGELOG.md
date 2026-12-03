@@ -5,6 +5,12 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Admin Analytics, «Замены по фармацевтам» (03.12.2026, owner: «кто больше и какое количество замен сделали, какие
+  фармацевты лучше использовали замены»): offered, done, share and sum by pharmacist for the page period, ranking by
+  done, by share (at least 10 offers) and those who used none. `GET /api/admin/dashboard/substitutions`.
+
 ### Changed
 - Admin Analytics: new «Промо-товары: все продажи по чекам» block on top (packs, sum, share of receipts, pharmacist bonus, by day) counted from receipts for the active promos; the period bar sticks to the top while scrolling; «за 2 минуты» and the median time to sale are gone from the page and the journal.
 
