@@ -189,22 +189,28 @@ class JdbcEarnData(private val jdbc: JdbcTemplate) : EarnData {
         /**
          * Receipt lines since the first parameter (of the pharmacist in the second) that earn a bonus: the line's
          * barcode is in the bonus list on the receipt's day (Almaty time); a barcode of several products or promos
-         * takes the highest bonus once. Pieces of a pack (qty 0.5) earn their share.
+         * takes the highest bonus once. Pieces of a pack (qty 0.5) earn their share. A promo line is also found by its
+         * exact product name ([BonusNameKey]): part of the stock is sold under an internal Standard-N barcode.
          */
         val BONUS_LINES = """
-            with bonus_list as (
+            with bonus_list as materialized (
                 select b.barcode, (m.period || '-01')::date as day_from,
                        ((m.period || '-01')::date + interval '1 month - 1 day')::date as day_to,
                        m.bonus_per_pack::numeric as bonus
                   from acc_catalog_barcodes b
-                  join acc_catalog_state st on st.active_snapshot_id = b.snapshot_id
+                  join acc_catalog_state st on st.active_snapshot_id = b.snapshot_id and st.singleton = 1
                   join sales_premium_matrix m on upper(m.ware_id) = upper(b.ware_id)
                  where m.period < to_char(date '$PROMO_LIST_FROM', 'YYYY-MM')
                 union all
                 select b.barcode, greatest(p.date_start, date '$PROMO_LIST_FROM'),
                        coalesce(p.date_end, 'infinity'::date), (p.tiers -> 0 ->> 'bonus')::numeric
                   from promos p
-                 cross join lateral (select jsonb_array_elements_text(p.barcodes) as barcode union select p.barcode) b
+                 cross join lateral (
+                     select jsonb_array_elements_text(p.barcodes) as barcode
+                     union select p.barcode
+                     union select 'name:' || k from unnest(array[${BonusNameKey.sql("p.title")}, ${BonusNameKey.sql("p.product_name")}]) k
+                      where k <> ''
+                 ) b
                  where p.status = 'active' and coalesce(b.barcode, '') <> ''
                    and coalesce((p.tiers -> 0 ->> 'bonus')::numeric, 0) > 0
             ), lines as (
@@ -214,9 +220,14 @@ class JdbcEarnData(private val jdbc: JdbcTemplate) : EarnData {
                  cross join lateral jsonb_array_elements(
                        case when jsonb_typeof(s.items) = 'array' then s.items else '[]'::jsonb end)
                        with ordinality as i(item, line)
-                  join bonus_list l on l.barcode = i.item->>'barcode'
+                 cross join lateral (
+                     values (i.item->>'barcode'), ('name:' || ${BonusNameKey.sql("i.item->>'name'")})
+                 ) k(key)
+                  join bonus_list l on l.barcode = k.key
                    and (s.printed_at at time zone 'Asia/Almaty')::date between l.day_from and l.day_to
                  where s.printed_at >= ? and s.pharmacist_id <> '' and s.pharmacist_id = ?
+                   and (i.item->>'barcode' in (select barcode from bonus_list)
+                        or 'name:' || ${BonusNameKey.sql("i.item->>'name'")} in (select barcode from bonus_list))
                  group by s.id, i.line, i.item
             )
         """.trimIndent()

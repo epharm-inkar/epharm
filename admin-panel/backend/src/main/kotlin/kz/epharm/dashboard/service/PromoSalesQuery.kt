@@ -4,6 +4,7 @@ import java.sql.ResultSet
 import java.sql.Timestamp
 import kz.epharm.dashboard.dto.PromoDayDto
 import kz.epharm.dashboard.dto.PromoSalesDto
+import kz.epharm.mobile.earn.BonusNameKey
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Component
@@ -12,7 +13,8 @@ import org.springframework.stereotype.Component
  * 01.12.2026: sales of the promo products by receipts, for the Analytics page. Grigoriy: «какую долю бонусных товаров,
  * сколько бонусных товаров продали, на какую сумму общую» — every sale counts, not only the tips.
  *
- * Promo products = the ACTIVE promos of the admin (the bonus list of the month), matched to receipt lines by barcode;
+ * Promo products = the ACTIVE promos of the admin (the bonus list of the month), matched to receipt lines by barcode
+ * or by the exact product name ([BonusNameKey]: part of the stock is sold under an internal Standard-N barcode);
  * the bonus per pack comes from the promo's first tier. One scan of pos_sales gives the days and the whole period
  * (GROUPING SETS), so distinct pharmacies and pharmacists of the period are exact.
  */
@@ -85,7 +87,12 @@ class PromoSalesQuery(private val jdbc: NamedParameterJdbcTemplate) {
             WITH promo AS (
                 SELECT DISTINCT ON (b.bc) b.bc, COALESCE((p.tiers -> 0 ->> 'bonus')::numeric, 0) AS bonus
                 FROM promos p,
-                     LATERAL (SELECT jsonb_array_elements_text(p.barcodes) AS bc UNION SELECT p.barcode) b
+                     LATERAL (
+                         SELECT jsonb_array_elements_text(p.barcodes) AS bc UNION SELECT p.barcode
+                         UNION SELECT 'name:' || k
+                         FROM unnest(ARRAY[${BonusNameKey.sql("p.title")}, ${BonusNameKey.sql("p.product_name")}]) k
+                         WHERE k <> ''
+                     ) b
                 WHERE p.status = 'active' AND b.bc IS NOT NULL AND b.bc <> ''
                 ORDER BY b.bc, p.updated_at DESC
             ), s AS (
@@ -106,7 +113,10 @@ class PromoSalesQuery(private val jdbc: NamedParameterJdbcTemplate) {
                        COUNT(DISTINCT NULLIF(s.pharmacist_id, '')) AS pharmacists
                 FROM s
                 CROSS JOIN LATERAL jsonb_array_elements(s.items) it
-                JOIN promo ON promo.bc = it ->> 'barcode'
+                LEFT JOIN promo by_code ON by_code.bc = it ->> 'barcode'
+                LEFT JOIN promo by_name ON by_name.bc = 'name:' || ${BonusNameKey.sql("it ->> 'name'")}
+                CROSS JOIN LATERAL (SELECT COALESCE(by_code.bonus, by_name.bonus) AS bonus) promo
+                WHERE promo.bonus IS NOT NULL
                 GROUP BY GROUPING SETS ((s.d), ())
             )
             SELECT a.d AS day, a.receipts, a.revenue,

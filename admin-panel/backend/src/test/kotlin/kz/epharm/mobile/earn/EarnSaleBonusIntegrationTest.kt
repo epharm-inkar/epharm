@@ -139,4 +139,18 @@ class EarnSaleBonusIntegrationTest {
         assertEquals(listOf("ph_bonus_a" to 625L, "ph_bonus_b" to 140L), data.leaders(since, byPharmacy = false).map { it.id to it.earnedKzt })
         assertEquals(listOf("ph_bonus" to 765L), data.leaders(since, byPharmacy = true).map { it.id to it.earnedKzt })
     }
+
+    @Test
+    fun `a promo sold under an internal Standard-N barcode is found by its exact name`() {
+        pharmacist("ph_bonus_a", "990101400001")
+        promo("Лифта 20мг таб №2", "8699514090120", "[]", 290)
+        sale("ph_bonus_a", """[{"barcode":"8811000143411","name":"Лифта 20мг  таб №2","qty":1}]""", december)
+        // The factory barcode of the same promo is still one bonus per line.
+        sale("ph_bonus_a", """[{"barcode":"8699514090120","name":"Лифта 20мг таб №2","qty":1}]""", december)
+        // The same internal code on another product, a similar name and a line without a name earn nothing.
+        sale("ph_bonus_a", """[{"barcode":"8811000143411","name":"Унибром","qty":1}]""", december)
+        sale("ph_bonus_a", """[{"barcode":"8811000143412","name":"Лифта 20мг таб №20","qty":1},{"barcode":"1","name":"","qty":1},{"qty":1}]""", december)
+
+        assertEquals(580L to 2, data.saleBonusTotals("ph_bonus_a", Instant.parse("2026-11-30T19:00:00Z")))
+    }
 }
