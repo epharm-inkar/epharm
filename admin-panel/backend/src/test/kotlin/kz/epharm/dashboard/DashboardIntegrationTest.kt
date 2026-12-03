@@ -791,7 +791,7 @@ class DashboardIntegrationTest {
 
     @Test
     fun `substitutions counts one offer per receipt and ranks pharmacists by substitutions done`() {
-        eventRepository.deleteAll()
+        eventRepository.deleteAllInBatch()
         // Two windows of one offer in one receipt, the second one closed by the sale: one offer, one substitution.
         substitution("sub_1", "seller_a", "s1", "p_aquamaris")
         substitution("sub_2", "seller_a", "s1", "p_aquamaris", sold = true)
@@ -826,7 +826,7 @@ class DashboardIntegrationTest {
 
     @Test
     fun `substitutions of an empty period are zeros and need a signed-in admin`() {
-        eventRepository.deleteAll()
+        eventRepository.deleteAllInBatch()
         mockMvc.perform(get("/api/admin/dashboard/substitutions").header("Authorization", bearer))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.shown").value(0))
