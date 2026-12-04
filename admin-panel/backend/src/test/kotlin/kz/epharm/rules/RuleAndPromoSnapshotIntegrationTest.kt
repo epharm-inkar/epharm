@@ -102,6 +102,15 @@ class RuleAndPromoSnapshotIntegrationTest {
     }
 
     @Test
+    fun `a read-write transaction that has not written shares the committed snapshot and sees later commits`() {
+        assertThat(activeRuleIds()).contains("snap_r1")
+        assertThat(readWrite.execute { rules.findActiveMatchReferences().map { it.id } }).contains("snap_r1")
+        jdbc.update("UPDATE rules SET status = 'paused', updated_at = now() + interval '1 second' WHERE id = 'snap_r1'")
+        assertThat(readWrite.execute { rules.findActiveMatchReferences().map { it.id } }).doesNotContain("snap_r1")
+        assertThat(activeRuleIds()).doesNotContain("snap_r1")
+    }
+
+    @Test
     fun `campaign windows follow a committed status change`() {
         val today = LocalDate.of(2026, 12, 4)
         fun runs() = readOnly.execute { promos.windows(listOf("snap_c"))["snap_c"]?.runsOn(today, pilotTill = false) }

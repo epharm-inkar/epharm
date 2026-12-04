@@ -1,11 +1,11 @@
 package kz.epharm.rules.repository
 
 import jakarta.persistence.EntityManager
-import jakarta.persistence.FlushModeType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
-import kz.epharm.shared.cache.inReadWriteTransaction
+import kz.epharm.shared.cache.flushPending
+import kz.epharm.shared.cache.tableVersion
 
 interface RuleMatchReferenceLookup {
     fun findActiveMatchReferences(): List<RuleMatchReference>
@@ -19,8 +19,9 @@ interface RuleMatchReferenceLookup {
  * callers now share one snapshot that is rebuilt as soon as the rules change: a cheap version query
  * (row count and the latest `updated_at`, kept current by RuleEntity's @PreUpdate) runs on every call, and a
  * snapshot never lives longer than [MAX_AGE_NANOS] so a raw SQL edit that leaves `updated_at` alone shows
- * up within a minute. A read/write transaction may see its own uncommitted rules: it reads the table
- * directly and never fills or reads the shared snapshot.
+ * up within a minute. A transaction that has already written (it may hold uncommitted rules) reads the table
+ * directly and never fills or reads the shared snapshot; one that has not written yet (the till's request
+ * matches before it records its events) sees committed data and shares the snapshot.
  */
 @Repository
 class RuleMatchReferenceLookupImpl(
@@ -35,9 +36,9 @@ class RuleMatchReferenceLookupImpl(
     @Transactional(readOnly = true)
     override fun findActiveMatchReferences(): List<RuleMatchReference> {
         // Preserve the prior JPA query's visibility of pending writes in a read/write transaction.
-        if (entityManager.isJoinedToTransaction && entityManager.flushMode == FlushModeType.AUTO) entityManager.flush()
-        if (inReadWriteTransaction()) return load()
-        val version = jdbc.queryForObject(VERSION_SQL, String::class.java).orEmpty()
+        entityManager.flushPending()
+        val (version, clean) = jdbc.tableVersion("rules")
+        if (!clean) return load()
         val now = System.nanoTime()
         snapshot?.takeIf { it.version == version && now - it.builtAt < MAX_AGE_NANOS }?.let { return it.rows }
         return load().also { snapshot = Snapshot(version, now, it) }
@@ -60,7 +61,6 @@ class RuleMatchReferenceLookupImpl(
     }
 
     private companion object {
-        const val VERSION_SQL = "SELECT count(*) || ':' || COALESCE(max(updated_at)::text, '') FROM rules"
         const val MAX_AGE_NANOS = 60_000_000_000L
     }
 }

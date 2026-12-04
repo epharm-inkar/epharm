@@ -64,3 +64,19 @@ class TtlCache<K : Any, V : Any>(
 fun inReadWriteTransaction(): Boolean =
     TransactionSynchronizationManager.isActualTransactionActive() &&
         !TransactionSynchronizationManager.isCurrentTransactionReadOnly()
+
+/**
+ * Version of a small table (row count and the latest `updated_at`) and whether the current transaction has written
+ * nothing yet (04.12.2026). A transaction without a write sees exactly the committed data, so it may use and fill a
+ * shared snapshot even when it is read/write: the till's recommendation request matches the cart before it writes its
+ * events. Once the transaction has written (it may hold uncommitted rows of this table), callers must read the table.
+ */
+fun org.springframework.jdbc.core.JdbcTemplate.tableVersion(table: String): Pair<String, Boolean> =
+    queryForObject(
+        "SELECT count(*) || ':' || COALESCE(max(updated_at)::text, ''), pg_current_xact_id_if_assigned() IS NULL FROM $table",
+    ) { rs, _ -> rs.getString(1).orEmpty() to rs.getBoolean(2) }!!
+
+/** Pending JPA changes of a read/write transaction are written first, as an automatic flush before a query would. */
+fun jakarta.persistence.EntityManager.flushPending() {
+    if (isJoinedToTransaction && flushMode == jakarta.persistence.FlushModeType.AUTO) flush()
+}
