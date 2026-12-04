@@ -415,9 +415,9 @@ function ProductCard({ item, onOpen }: { item: EarnProduct; onOpen: () => void }
         <div className="mt-0.5 truncate text-[11px] text-ink-500">
           {[item.brand, item.volume].filter(Boolean).join(' · ')}
         </div>
-        <div className="mt-2 flex items-center gap-1 text-[11px] font-bold text-ink-500">
-          <TrendingUp size={13} className="shrink-0" />
-          {t('Сеть продала за неделю: {count} уп.', { count: item.soldWeek.toLocaleString('ru-RU') })}
+        <div className="mt-2 flex items-start gap-1 text-[11px] font-bold leading-4 text-ink-500">
+          <TrendingUp size={13} className="mt-px shrink-0" />
+          {t('Сеть продала за неделю: {count}\u00a0уп.', { count: item.soldWeek.toLocaleString('ru-RU') })}
         </div>
         <div className="mt-2 flex items-center justify-between">
           <span className="flex flex-wrap gap-1">
