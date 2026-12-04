@@ -125,6 +125,15 @@ export default function PharmacistReportPage() {
           </Button>
         </div>
       )}
+      {data.missingDays > 0 && (
+        <p
+          role="status"
+          className="hairline rounded-md border bg-accent-warning/10 px-4 py-2 text-[12px] font-semibold text-ink-700"
+          data-testid="prep-missing"
+        >
+          {t('prep.missing', { n: formatNum(data.missingDays) })}
+        </p>
+      )}
       <dl className="card divide-y divide-ink-100 px-4 py-1 sm:hidden" data-testid="prep-kpis-phone">
         {figures.map((figure) => (
           <div key={figure.label} className="flex items-baseline justify-between gap-3 py-2">

@@ -41,6 +41,7 @@ class PharmacistEventsQuery(
         page: Int,
         size: Int,
     ): PharmacistEventsDto {
+        jdbc.jdbcTemplate.execute(StatementLimit.PAGE)
         val period = AnalyticsPeriod.of(from, to, windowDays, clock)
         val pageSize = size.coerceIn(1, MAX_PAGE_SIZE)
         // A blank id would be every receipt without a seller: hundreds of thousands, and no row opens them.

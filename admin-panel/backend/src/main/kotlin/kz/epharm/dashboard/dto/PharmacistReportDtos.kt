@@ -9,6 +9,8 @@ data class PharmacistReportDto(
     /** The 30 days of the «active days» column: they end on the last day of the period. */
     val activeFrom: String,
     val activeTo: String,
+    /** Days of the period whose sales are still being computed. */
+    val missingDays: Int,
     val rows: List<PharmacistReportRowDto>,
     /** Receipts and tips whose seller is unknown: part of the network, but of no pharmacist. */
     val unknown: PharmacistReportUnknownDto,

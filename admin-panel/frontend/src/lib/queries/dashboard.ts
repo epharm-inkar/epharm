@@ -85,13 +85,10 @@ export function usePharmacistReport(period: PeriodParams) {
       api
         .get<PharmacistReportDto>('/api/admin/dashboard/pharmacist-report', {
           params: { from: period.from, to: period.to },
-          // A long period reads a million receipts: longer than the common 15 seconds is not an error here.
-          timeout: 60_000,
         })
         .then((r) => r.data),
     placeholderData: keepPreviousData,
-    // Every receipt line of the period is read for it: refreshed, but not every few seconds.
-    refetchInterval: 300_000,
+    refetchInterval: 60_000,
   })
 }
 

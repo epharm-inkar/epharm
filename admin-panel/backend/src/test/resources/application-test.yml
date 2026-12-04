@@ -13,6 +13,9 @@ spring:
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
 
 app:
+  analytics:
+    # The job writes outside the tests' rolled-back transactions and would wait for their rows.
+    pharmacist-sales-initial-delay-ms: 86400000
   public-base-url: http://localhost
   jwt:
     secret: test-secret-key-of-at-least-32-bytes-for-hs256-tests-only-please

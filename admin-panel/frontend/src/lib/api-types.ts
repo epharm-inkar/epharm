@@ -803,6 +803,8 @@ export interface PharmacistReportDto {
   /** The 30 days of «активные дни»: they end on the last day of the period. */
   activeFrom: string
   activeTo: string
+  /** Days whose sales are still being computed. */
+  missingDays: number
   rows: PharmacistReportRowDto[]
   /** Receipts and tips without a known seller. */
   unknown: { receipts: number; amount: number; shown: number; accepted: number }
