@@ -52,6 +52,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.transaction.annotation.Transactional
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
@@ -936,6 +937,26 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$.promo.daily[1].tipReceipts").value(1))
             .andExpect(jsonPath("$.promo.daily[0].tipReceipts").value(0))
         mockMvc.perform(get("/api/admin/dashboard/pharmacist-report")).andExpect(status().isUnauthorized)
+    }
+
+    @Test
+    fun `pharmacist report downloads as Excel with the same rows`() {
+        val today = LocalDate.now(AnalyticsPeriod.ALMATY)
+        seedReport(today.minusDays(1).atTime(12, 0).atZone(AnalyticsPeriod.ALMATY).toInstant())
+        val from = today.minusDays(2).toString()
+        val to = today.minusDays(1).toString()
+        val response = mockMvc.perform(
+            get("/api/admin/dashboard/pharmacist-report.xlsx").header("Authorization", bearer).param("from", from).param("to", to),
+        ).andExpect(status().isOk)
+            .andExpect(header().string("Content-Disposition", "attachment; filename=\"pharmacist-report-$from-$to.xlsx\""))
+            .andReturn().response
+        org.apache.poi.xssf.usermodel.XSSFWorkbook(java.io.ByteArrayInputStream(response.contentAsByteArray)).use { book ->
+            val sheet = book.getSheet("Отчёт")
+            val anna = (1..sheet.lastRowNum).mapNotNull { sheet.getRow(it) }.first { it.getCell(0).stringCellValue == "Анна" }
+            assertEquals(5_700.0, anna.getCell(5).numericCellValue)
+            assertEquals(1.0, anna.getCell(9).numericCellValue)
+        }
+        mockMvc.perform(get("/api/admin/dashboard/pharmacist-report.xlsx")).andExpect(status().isUnauthorized)
     }
 
     @Test
