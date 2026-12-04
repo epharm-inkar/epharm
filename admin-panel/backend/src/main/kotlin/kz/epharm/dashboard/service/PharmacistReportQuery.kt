@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional
  *
  * A tip is counted as on the Analytics page (every tip shown, `sold_at` = the product is in the same receipt, no time
  * limit); a tip without a seller takes the seller of the receipt that closed it. Promo products are those of the promo
- * block ([PromoProductsSql]). «Active» is the rule of the coverage chart: a sale, a tip shown or a cabinet sign-in.
+ * block ([PromoProductsSql]). Sales come from the sums by day ([PharmacistSalesDaily]), never from the receipts. «Active» is the rule of the coverage chart: a sale, a tip shown or a cabinet sign-in.
  */
 @Component
 class PharmacistReportQuery(
@@ -30,6 +30,7 @@ class PharmacistReportQuery(
 
     @Transactional(readOnly = true)
     fun between(from: LocalDate?, to: LocalDate?): PharmacistReportDto {
+        jdbc.jdbcTemplate.execute(StatementLimit.PAGE)
         val period = AnalyticsPeriod.of(from, to, windowDays, clock)
         val active = AnalyticsPeriod(period.to.minusDays(ACTIVE_DAYS - 1), period.to)
         val places = placeCells(period)
@@ -69,6 +70,7 @@ class PharmacistReportQuery(
                 compareByDescending<PharmacistReportRowDto> { it.accepted }
                     .thenByDescending { it.shown }.thenByDescending { it.amount }.thenBy { it.name }.thenBy { it.id },
             ),
+            missingDays = missingDays(period),
             unknown = PharmacistReportUnknownDto(
                 receipts = unknown.sumOf { it.receipts },
                 amount = unknown.sumOf { it.amount },
@@ -128,6 +130,16 @@ class PharmacistReportQuery(
                 compareBy({ it.value.sumOf { c -> c.receipts } }, { it.value.sumOf { c -> c.shown } }, { it.key }),
             )?.key
 
+    /** Days of the period that are still being computed: the page says so instead of showing less in silence. */
+    private fun missingDays(period: AnalyticsPeriod): Int {
+        val ready = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM pharmacist_sales_days WHERE day BETWEEN CAST(:firstDay AS date) AND CAST(:lastDay AS date)",
+            params(period),
+            Int::class.java,
+        ) ?: 0
+        return (period.days.toInt() - ready).coerceAtLeast(0)
+    }
+
     private fun people(): Map<String, Person> =
         jdbc.query("SELECT id, name, pharmacy_id FROM pharmacists") { rs, _ ->
             rs.getString("id") to Person(rs.getString("name"), rs.getString("pharmacy_id"))
@@ -141,34 +153,14 @@ class PharmacistReportQuery(
     private companion object {
         const val ACTIVE_DAYS = 30L
 
-        // One pass over the receipts of the period: they are the bulk of the work. Promo or not is decided once per
-        // product, not per line: the name key is a regexp, and a month holds about a million lines of a few thousand
-        // products. Receipts without a seller are only counted, so their lines stay unread; a receipt without lines is
-        // still a receipt.
-        val SALES = """
-            WITH ${PromoProductsSql.CTE}, lines AS MATERIALIZED (
-                SELECT s.pharmacist_id, s.pharmacy_id, s.pharmacist_name, s.total_amount, COALESCE(i.line, 1) AS line,
-                       COALESCE(i.it ->> 'barcode', '') AS barcode, COALESCE(i.it ->> 'name', '') AS name,
-                       COALESCE((i.it ->> 'qty')::numeric, 0) AS qty, COALESCE((i.it ->> 'total')::numeric, 0) AS total
-                FROM pos_sales s
-                LEFT JOIN LATERAL jsonb_array_elements(
-                    CASE WHEN s.pharmacist_id = '' THEN '[]'::jsonb ELSE s.items END
-                ) WITH ORDINALITY AS i(it, line) ON TRUE
-                WHERE s.printed_at >= :since AND s.printed_at < :until AND ${PromoProductsSql.notRefund("s")}
-            ), promo_products AS (
-                SELECT p.barcode, p.name FROM (SELECT DISTINCT barcode, name FROM lines) p
-                WHERE ${PromoProductsSql.isPromo("p.barcode", "p.name")}
-            )
-            SELECT l.pharmacist_id, l.pharmacy_id, MAX(NULLIF(l.pharmacist_name, '')) AS reported_name,
-                   COUNT(*) FILTER (WHERE l.line = 1) AS receipts,
-                   COALESCE(SUM(l.total_amount) FILTER (WHERE l.line = 1), 0) AS amount,
-                   SUM(l.qty) AS packs,
-                   COALESCE(SUM(l.qty) FILTER (WHERE pp.name IS NOT NULL), 0) AS promo_packs,
-                   COALESCE(SUM(l.total) FILTER (WHERE pp.name IS NOT NULL), 0) AS promo_amount
-            FROM lines l
-            LEFT JOIN promo_products pp ON pp.barcode = l.barcode AND pp.name = l.name
+        const val SALES = """
+            SELECT pharmacist_id, pharmacy_id, MAX(reported_name) AS reported_name, SUM(receipts) AS receipts,
+                   SUM(amount) AS amount, SUM(packs) AS packs, SUM(promo_packs) AS promo_packs,
+                   SUM(promo_amount) AS promo_amount
+            FROM pharmacist_sales_daily
+            WHERE day BETWEEN CAST(:firstDay AS date) AND CAST(:lastDay AS date)
             GROUP BY 1, 2
-        """.trimIndent()
+        """
 
         val TIPS = """
             SELECT COALESCE(NULLIF(e.pharmacist_id, ''), s.pharmacist_id, '') AS pharmacist_id, e.pharmacy_id,
@@ -179,22 +171,11 @@ class PharmacistReportQuery(
             GROUP BY 1, 2
         """.trimIndent()
 
-        // A sale of the day is one probe of the (pharmacist_id, printed_at) index per person and day. LIMIT 1 keeps it a
-        // probe: an EXISTS is turned into a join that reads every receipt of the 30 days.
         val ACTIVE = """
-            WITH days AS (
-                SELECT d::date AS day, d::date::timestamp AT TIME ZONE 'Asia/Almaty' AS since,
-                       (d::date + 1)::timestamp AT TIME ZONE 'Asia/Almaty' AS until
-                FROM generate_series(CAST(:firstDay AS date), CAST(:lastDay AS date), INTERVAL '1 day') d
-            )
             SELECT a.pharmacist_id, COUNT(*) AS days FROM (
-                SELECT p.id AS pharmacist_id, d.day
-                FROM pharmacists p
-                CROSS JOIN days d
-                CROSS JOIN LATERAL (SELECT 1 FROM pos_sales s
-                                    WHERE s.pharmacist_id = p.id AND s.pharmacist_id <> ''
-                                      AND s.printed_at >= d.since AND s.printed_at < d.until
-                                    LIMIT 1) sale
+                SELECT pharmacist_id, day
+                FROM pharmacist_sales_daily
+                WHERE pharmacist_id <> '' AND day BETWEEN CAST(:firstDay AS date) AND CAST(:lastDay AS date)
                 UNION
                 SELECT r.pharmacist_id, (r.shown_at AT TIME ZONE 'Asia/Almaty')::date
                 FROM recommendation_events r

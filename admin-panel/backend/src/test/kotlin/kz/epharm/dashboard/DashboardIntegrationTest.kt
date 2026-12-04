@@ -100,6 +100,7 @@ class DashboardIntegrationTest {
     @Autowired private lateinit var passwordEncoder: PasswordEncoder
     @Autowired private lateinit var jdbcTemplate: JdbcTemplate
     @Autowired private lateinit var tillPresenceQuery: TillPresenceQuery
+    @Autowired private lateinit var salesDaily: kz.epharm.dashboard.service.PharmacistSalesDaily
 
     private lateinit var bearer: String
 
@@ -886,19 +887,21 @@ class DashboardIntegrationTest {
                 "('pr_rep_1', 'Promo rep', 'active', 'Brand', '7771', CAST('[\"7771\"]' AS jsonb), CAST('[{\"bonus\": 100}]' AS jsonb))",
         )
         reportPerson("rep_anna", "Анна")
-        val day = 24L * 3600
+        val daySeconds = 24L * 3600
         reportSale("rep_s1", "rep_anna", """[{"qty": 2.0, "barcode": "7771", "name": "Промо", "total": 3000}, {"qty": 1.0, "barcode": "8811", "name": "promo REP", "total": 1500}, {"qty": 0.5, "barcode": "999", "name": "Другой", "total": 500}]""", 5_000, noon)
-        reportSale("rep_s2", "rep_anna", """[{"qty": 1.0, "name": "Без штрихкода", "total": 700}]""", 700, noon.minusSeconds(day))
+        reportSale("rep_s2", "rep_anna", """[{"qty": 1.0, "name": "Без штрихкода", "total": 700}]""", 700, noon.minusSeconds(daySeconds))
         reportSale("rep_refund", "rep_anna", """[{"qty": 1.0, "barcode": "7771", "name": "Промо", "total": 1500}]""", 1_500, noon, evidence = """{"completion": {"status": "refund"}}""")
         // Outside a two-day period, inside the 30 active days; then outside both.
-        reportSale("rep_s3", "rep_anna", "[]", 100, noon.minusSeconds(10 * day))
-        reportSale("rep_s4", "rep_anna", "[]", 100, noon.minusSeconds(40 * day))
+        reportSale("rep_s3", "rep_anna", "[]", 100, noon.minusSeconds(10 * daySeconds))
+        reportSale("rep_s4", "rep_anna", "[]", 100, noon.minusSeconds(40 * daySeconds))
         reportSale("rep_s5", "", """[{"qty": 1.0, "barcode": "7771", "total": 900}]""", 900, noon)
         substitution("rep_t1", "rep_anna", "rs1", "p_aquamaris", shownAt = noon.minusSeconds(60))
         // The till did not know the seller: the receipt that closed the tip names her.
         substitution("rep_t2", "", "rs1", "p_other", sold = true, shownAt = noon.minusSeconds(60))
         jdbcTemplate.update("UPDATE recommendation_events SET sale_id = 'rep_s1', seconds_to_sale = 60 WHERE id = 'rep_t2'")
         substitution("rep_t3", "", "rs9", "p_other", shownAt = noon)
+        val day = noon.atZone(AnalyticsPeriod.ALMATY).toLocalDate()
+        listOf(0L, 1L, 10L, 40L).forEach { salesDaily.compute(day.minusDays(it), "k") }
     }
 
     @Test
@@ -933,6 +936,28 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$.promo.daily[1].tipReceipts").value(1))
             .andExpect(jsonPath("$.promo.daily[0].tipReceipts").value(0))
         mockMvc.perform(get("/api/admin/dashboard/pharmacist-report")).andExpect(status().isUnauthorized)
+    }
+
+    @Test
+    fun `pharmacist sales of a day are replaced, and days go newest first, stale promo list included`() {
+        jdbcTemplate.update("DELETE FROM pharmacist_sales_daily")
+        jdbcTemplate.update("DELETE FROM pharmacist_sales_days")
+        val today = LocalDate.now(AnalyticsPeriod.ALMATY)
+        assertEquals(today, salesDaily.nextDay("k", emptySet()))
+        salesDaily.compute(today, "k")
+        assertEquals(today.minusDays(1), salesDaily.nextDay("k", emptySet()))
+        assertEquals(today.minusDays(2), salesDaily.nextDay("k", setOf(today.minusDays(1))))
+        assertEquals(today, salesDaily.nextDay("other promo list", emptySet()))
+        reportSale("rep_day", "rep_x", "[]", 700, today.atTime(0, 30).atZone(AnalyticsPeriod.ALMATY).toInstant())
+        repeat(2) { salesDaily.compute(today, "k") }
+        assertEquals(
+            700L,
+            jdbcTemplate.queryForObject("SELECT SUM(amount) FROM pharmacist_sales_daily WHERE pharmacist_id = 'rep_x'", Long::class.java),
+        )
+        mockMvc.perform(
+            get("/api/admin/dashboard/pharmacist-report").header("Authorization", bearer)
+                .param("from", today.minusDays(1).toString()).param("to", today.toString()),
+        ).andExpect(jsonPath("$.missingDays").value(1))
     }
 
     @Test

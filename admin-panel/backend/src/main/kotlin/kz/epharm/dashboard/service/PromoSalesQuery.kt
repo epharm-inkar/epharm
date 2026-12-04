@@ -22,6 +22,8 @@ import org.springframework.stereotype.Component
 class PromoSalesQuery(private val jdbc: NamedParameterJdbcTemplate) {
 
     fun between(period: AnalyticsPeriod): PromoSalesDto {
+        // Inside the read-only transaction of the summary: an abandoned summary must not keep a connection either.
+        jdbc.jdbcTemplate.execute(StatementLimit.PAGE)
         val params = MapSqlParameterSource()
             .addValue("since", Timestamp.from(period.since))
             .addValue("until", Timestamp.from(period.until))

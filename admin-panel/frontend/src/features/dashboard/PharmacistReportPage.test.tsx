@@ -36,6 +36,7 @@ const report = (over: Partial<PharmacistReportDto> = {}): PharmacistReportDto =>
   to: '2026-12-02',
   activeFrom: '2026-11-03',
   activeTo: '2026-12-02',
+  missingDays: 0,
   rows,
   unknown: { receipts: 7, amount: 1500, shown: 3, accepted: 0 },
   ...over,
@@ -182,6 +183,12 @@ describe('report by pharmacist: phone and states', () => {
     hooks.usePharmacistReport.mockReturnValue(query({ isError: true, error: new Error('x') }))
     show()
     expect(screen.getByRole('alert')).toHaveTextContent('Не удалось загрузить отчёт')
+  })
+
+  it('says when some days are still being counted', () => {
+    hooks.usePharmacistReport.mockReturnValue(query({ data: report({ missingDays: 12 }) }))
+    show()
+    expect(screen.getByTestId('prep-missing')).toHaveTextContent('дней: 12')
   })
 
   it('keeps the figures of an older answer when a refresh fails', () => {
