@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using CustomerDisplay.Models.Posm;
@@ -71,6 +72,11 @@ namespace CustomerDisplay
 
             _targetScreen = targetScreen;
             Render();
+            if (NewYearSeason.IsOn(DateTime.Now)) ApplyNewYearTheme();
+            OffersScroll.PreviewMouseDown += OnOffersMiddleDown;
+            OffersScroll.PreviewMouseUp += OnOffersMiddleUp;
+            OffersScroll.LostMouseCapture += (_, _) => StopAutoScroll();
+            _autoScroll.Tick += OnAutoScrollTick;
 
             if (autoCloseSec > 0)
             {
@@ -280,6 +286,47 @@ namespace CustomerDisplay
             }
         }
 
+        // Hold the wheel button and move the mouse: the list follows, faster the further from where it was pressed.
+        private readonly DispatcherTimer _autoScroll = new() { Interval = TimeSpan.FromMilliseconds(16) };
+        private Point _autoScrollOrigin;
+
+        private void OnOffersMiddleDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Middle || OffersScroll.ScrollableHeight <= 0) return;
+            _autoScrollOrigin = e.GetPosition(OffersScroll);
+            if (!OffersScroll.CaptureMouse()) return;
+            OffersScroll.Cursor = Cursors.ScrollNS;
+            _autoScroll.Start();
+            e.Handled = true;
+        }
+
+        private void OnOffersMiddleUp(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Middle || !_autoScroll.IsEnabled) return;
+            OffersScroll.ReleaseMouseCapture();
+            e.Handled = true;
+        }
+
+        private void OnAutoScrollTick(object? sender, EventArgs e)
+        {
+            var delta = Mouse.GetPosition(OffersScroll).Y - _autoScrollOrigin.Y;
+            if (Math.Abs(delta) < 6) return;
+            OffersScroll.ScrollToVerticalOffset(OffersScroll.VerticalOffset + delta / 6);
+        }
+
+        private void StopAutoScroll()
+        {
+            _autoScroll.Stop();
+            OffersScroll.Cursor = null;
+        }
+
+        /// <summary>New Year look: tinsel with toys over the header, the title moved below it.</summary>
+        public void ApplyNewYearTheme()
+        {
+            NewYearGarland.Visibility = Visibility.Visible;
+            HeaderBorder.Padding = new Thickness(16, 40, 9, 9);
+        }
+
         private void OnSourceInitialized(object? sender, EventArgs e)
         {
             _hwnd = new WindowInteropHelper(this).Handle;
@@ -317,6 +364,7 @@ namespace CustomerDisplay
         {
             _topmostGuard.Stop();
             _autoClose?.Stop();
+            _autoScroll.Stop();
         }
 
         private void ApplyTargetScreenConstraints()
