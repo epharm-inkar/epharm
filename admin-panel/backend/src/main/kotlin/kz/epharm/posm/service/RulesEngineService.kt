@@ -83,6 +83,8 @@ class RulesEngineService(
     private val replacementGuard: kz.epharm.posm.guard.ReplacementGuard? = null,
     /** Shared campaign windows (04.12.2026): no full PromoEntity load on every scan. Null in unit tests. */
     private val promoWindows: kz.epharm.promo.repository.PromoWindowLookup? = null,
+    /** Shared copy of the products table for cart matching (04.12.2026). Null in unit tests. */
+    private val productCatalog: kz.epharm.catalog.repository.ProductMatchCatalog? = null,
 ) {
     private val log = LoggerFactory.getLogger(RulesEngineService::class.java)
 
@@ -157,7 +159,7 @@ class RulesEngineService(
         val candidates = potential.mapNotNull { fullById[it.id] }
             .filter { it.status == RuleStatus.active && (it.promoId == null || it.promoId in activePromoIds) }
         val recommendById = if (needsFallback || candidates.isEmpty()) relevantById
-            else productRepository.findMatchProductsByIds(candidates.map { it.recommend }.toSet()).associateBy(ProductEntity::id)
+            else productsByIds(candidates.map { it.recommend }.toSet()).associateBy(ProductEntity::id)
 
         val raw = candidates.mapNotNull { rule ->
             val accKind = AccScopeKind.entries.firstOrNull { it.wire == rule.trigger.kind }
@@ -339,7 +341,7 @@ class RulesEngineService(
     fun canonicalProductIds(ids: Collection<String>): Map<String, String> {
         val wanted = ids.filter { it.isNotBlank() }.toSet()
         if (wanted.size < 2) return wanted.associateWith { it }
-        return canonicalIds(wanted, productRepository.findMatchProductsByIds(wanted))
+        return canonicalIds(wanted, productsByIds(wanted))
     }
 
     internal fun canonicalIds(wanted: Set<String>, products: List<ProductEntity>): Map<String, String> {
@@ -383,7 +385,7 @@ class RulesEngineService(
         val ipartIds = cart.mapNotNull { it.sku?.trim()?.takeIf { id -> id.isNotEmpty() } }.distinct()
         if (ipartIds.isEmpty()) return emptyMap()
         val products = candidates?.filter { it.ipartId?.trim() in ipartIds }
-            ?: productRepository.findAllByIpartIdIn(ipartIds)
+            ?: (productCatalog?.byIpartIds(ipartIds) ?: productRepository.findAllByIpartIdIn(ipartIds))
         return products
             .filter { !it.ipartId.isNullOrBlank() }
             .groupBy { it.ipartId!!.trim() }
@@ -391,11 +393,14 @@ class RulesEngineService(
             .toMap()
     }
 
+    private fun productsByIds(ids: Collection<String>): List<ProductEntity> =
+        productCatalog?.byIds(ids) ?: productRepository.findMatchProductsByIds(ids)
+
     /** Null retains a known collision, so it cannot be mistaken for an absent key and name-matched. */
     private fun barcodeIndex(cart: List<CartItemDto>): Map<String, ProductEntity?> {
         val barcodes = cart.mapNotNull { it.barcode?.trim()?.takeIf { b -> b.isNotEmpty() } }.distinct()
         if (barcodes.isEmpty()) return emptyMap()
-        return productRepository.findAllByBarcodeIn(barcodes)
+        return (productCatalog?.byBarcodes(barcodes) ?: productRepository.findAllByBarcodeIn(barcodes))
             .flatMap { product -> product.scanBarcodes().filter { it in barcodes }.map { it to product } }
             .groupBy({ it.first }, { it.second })
             .mapValues { (barcode, products) -> uniqueOrWarn(barcode, products, "штрих-код") }
@@ -419,7 +424,7 @@ class RulesEngineService(
                 !item.name.isNullOrBlank()
         }
         if (!needName) return emptyMap()
-        return (candidates ?: productRepository.findAllByOrderByNameAsc())
+        return (candidates ?: productCatalog?.allByName() ?: productRepository.findAllByOrderByNameAsc())
             .filter { it.name.isNotBlank() }
             .groupBy { normalizeName(it.name) }
             .mapValues { (_, products) -> products.distinctBy { it.id } }
@@ -524,9 +529,9 @@ class RulesEngineService(
         }
         // A scan may see thousands of active rules; load each key set once, not one SQL query per product/MNN.
         val byId = if (productIds.isEmpty()) emptyMap()
-            else productRepository.findMatchProductsByIds(productIds).associateBy(ProductEntity::id)
+            else productsByIds(productIds).associateBy(ProductEntity::id)
         val byMnn = if (mnns.isEmpty()) emptyMap()
-            else productRepository.findMatchProductsByMnns(mnns).groupBy(ProductEntity::mnn)
+            else (productCatalog?.byMnns(mnns) ?: productRepository.findMatchProductsByMnns(mnns)).groupBy(ProductEntity::mnn)
         return buildList {
             productIds.mapNotNullTo(this, byId::get)
             mnns.forEach { addAll(byMnn[it].orEmpty()) }
