@@ -27,6 +27,8 @@ data class EarnProductDto(
     val inMyPharmacy: Boolean,
     /** Among the three most sold over the week. */
     val hit: Boolean,
+    /** A «Товар месяца» of the current month: listed first, [bonusKzt] is 0 unless a running promo pays for it too. */
+    val monthProduct: Boolean = false,
 )
 
 data class EarnProductsDto(

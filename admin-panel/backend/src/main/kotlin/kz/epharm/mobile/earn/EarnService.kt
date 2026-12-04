@@ -24,6 +24,7 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import java.util.concurrent.ConcurrentHashMap
@@ -54,7 +55,7 @@ class EarnService(
     fun products(pharmacistId: String, sort: String = SORT_SALES, onlyMine: Boolean = true): EarnProductsDto {
         val me = activeAccount(pharmacistId)
         if (sort !in SORTS) invalid("Неизвестная сортировка")
-        val offers = offers()
+        val offers = listed()
         val keys = keysOf(offers)
         val now = clock.instant()
         val week = cached("network-week", NETWORK_TTL) { unitsByProduct(data.networkSold(now.minus(Duration.ofDays(7)), keys.items), keys) }
@@ -64,19 +65,19 @@ class EarnService(
             }
         }.orEmpty()
         val hits = week.entries.filter { it.value > BigDecimal.ZERO }.sortedByDescending { it.value }.take(3).map { it.key }.toSet()
+        val bySort = if (sort == SORT_BONUS) compareByDescending<EarnProductDto> { it.bonusKzt }.thenByDescending { it.soldWeek }.thenBy { it.name }
+            else compareByDescending<EarnProductDto> { it.soldWeek }.thenByDescending { it.bonusKzt }.thenBy { it.name }
+        // «Товары месяца» stay on top in the list's own order and are shown whatever the «Есть в моей аптеке» filter says.
         val items = offers.values.map { offer -> offer.dto(week[offer.product.id], offer.product.id in mine, offer.product.id in hits) }
-            .filter { !onlyMine || it.inMyPharmacy }
-            .sortedWith(
-                if (sort == SORT_BONUS) compareByDescending<EarnProductDto> { it.bonusKzt }.thenByDescending { it.soldWeek }.thenBy { it.name }
-                else compareByDescending<EarnProductDto> { it.soldWeek }.thenByDescending { it.bonusKzt }.thenBy { it.name },
-            )
+            .filter { !onlyMine || it.inMyPharmacy || it.monthProduct }
+            .sortedWith(compareBy<EarnProductDto> { offers[it.productId]?.monthPosition ?: Int.MAX_VALUE }.then(bySort))
         return EarnProductsDto(items, me.pharmacyName, "sales", AVAILABILITY_DAYS, now)
     }
 
     @Transactional(readOnly = true)
     fun product(pharmacistId: String, productId: String): EarnProductDetailDto {
         val me = activeAccount(pharmacistId)
-        val offers = offers()
+        val offers = listed()
         val offer = offers[productId] ?: throw AppException(ErrorCode.NOT_FOUND, "Товар без активной акции", HttpStatus.NOT_FOUND)
         val listed = products(me.id, SORT_SALES, onlyMine = false).items.firstOrNull { it.productId == productId }
             ?: offer.dto(null, false, false)
@@ -155,8 +156,11 @@ class EarnService(
 
     // ── offers ──────────────────────────────────────────────────────────────
 
-    /** A promo product with the active rules that recommend it. */
-    private class Offer(val product: ProductEntity, val promo: PromoEntity?, val rules: List<RuleEntity>) {
+    /**
+     * A product of the list: a promo product with the active rules that recommend it (none when the promo has no
+     * substitution pairs, its bonus is still paid for any sale), and/or a «Товар месяца» at [monthPosition].
+     */
+    private class Offer(val product: ProductEntity, val promo: PromoEntity?, val rules: List<RuleEntity>, val monthPosition: Int? = null) {
         fun dto(soldWeek: BigDecimal?, inMyPharmacy: Boolean, hit: Boolean) = EarnProductDto(
             productId = product.id,
             name = product.name,
@@ -165,31 +169,52 @@ class EarnService(
             volume = product.volume,
             priceKzt = product.price,
             imageUrl = promo?.overrideImage?.takeIf { it.isNotBlank() } ?: promo?.productImage?.takeIf { it.isNotBlank() },
-            bonusKzt = rules.maxOf { it.bonus },
+            bonusKzt = rules.maxOfOrNull { it.bonus } ?: promo?.pharmacistBonus?.toInt() ?: 0,
             kinds = rules.map { it.type.name }.distinct().sorted(),
             campaignTitle = promo?.title,
             campaignEndsOn = promo?.dateEnd,
             soldWeek = soldWeek?.setScale(0, java.math.RoundingMode.HALF_UP)?.toInt()?.coerceAtLeast(0) ?: 0,
             inMyPharmacy = inMyPharmacy,
             hit = hit,
+            monthProduct = monthPosition != null,
         )
+
+        fun asMonthProduct(position: Int) = Offer(product, promo, rules, position)
     }
 
-    /** Active rules of active campaigns in their dates (the same as the till's suggestions), by recommended product. */
+    /**
+     * The bonus products: products of active campaigns in their dates with a bonus, recommended by active rules (the
+     * same as the till's suggestions) or not (the bonus is for any sale since 28.11.2026), by catalogue product.
+     */
     private fun offers(): Map<String, Offer> {
         val today = LocalDate.now(clock.withZone(ALMATY))
-        val active = rules.findAllByStatusRawOrderByUpdatedAtDesc(RuleStatus.active.name).filter { it.bonus > 0 }
-        val campaigns = promos.findAllById(active.mapNotNull { it.promoId }.toSet())
-            .filter {
-                it.status == PromoStatus.active &&
-                    (it.dateStart == null || !today.isBefore(it.dateStart)) &&
-                    (it.dateEnd == null || !today.isAfter(it.dateEnd))
-            }.associateBy { it.id }
-        val eligible = active.filter { it.promoId == null || it.promoId in campaigns }
-        val catalogue = products.findAllById(eligible.map { it.recommend }.toSet()).associateBy { it.id }
-        return eligible.filter { it.recommend in catalogue }.groupBy { it.recommend }.mapValues { (productId, productRules) ->
+        val campaigns = promos.findAllByStatusRawOrderByUpdatedAtDesc(PromoStatus.active.name)
+            .filter { (it.dateStart == null || !today.isBefore(it.dateStart)) && (it.dateEnd == null || !today.isAfter(it.dateEnd)) }
+            .associateBy { it.id }
+        val eligible = rules.findAllByStatusRawOrderByUpdatedAtDesc(RuleStatus.active.name)
+            .filter { it.bonus > 0 && (it.promoId == null || it.promoId in campaigns) }
+        val withoutRules = campaigns.values.filter { it.pharmacistBonus > 0 && !it.medusaProductId.isNullOrBlank() }
+        val catalogue = products.findAllById(eligible.map { it.recommend }.toSet() + withoutRules.mapNotNull { it.medusaProductId })
+            .associateBy { it.id }
+        val byRules = eligible.filter { it.recommend in catalogue }.groupBy { it.recommend }.mapValues { (productId, productRules) ->
             Offer(catalogue.getValue(productId), productRules.firstNotNullOfOrNull { rule -> rule.promoId?.let(campaigns::get) }, productRules)
         }
+        val byPromo = withoutRules.filter { it.medusaProductId in catalogue && it.medusaProductId !in byRules }
+            .groupBy { it.medusaProductId!! }
+            .mapValues { (productId, productPromos) -> Offer(catalogue.getValue(productId), productPromos.maxBy { it.pharmacistBonus }, emptyList()) }
+        return byRules + byPromo
+    }
+
+    /** The bonus products plus this month's «Товары месяца» (Almaty month), which may have no bonus at all. */
+    private fun listed(): Map<String, Offer> {
+        val offers = offers()
+        val month = YearMonth.now(clock.withZone(ALMATY)).toString()
+        val monthIds = cached("month|$month", MONTH_TTL) { data.monthProducts(month) }
+        if (monthIds.isEmpty()) return offers
+        val missing = products.findAllById(monthIds.filter { it !in offers }.toSet()).associateBy { it.id }
+        val position = monthIds.withIndex().associate { it.value to it.index }
+        return offers.mapValues { (id, offer) -> position[id]?.let(offer::asMonthProduct) ?: offer } +
+            missing.mapValues { (id, product) -> Offer(product, null, emptyList(), position.getValue(id)) }
     }
 
     /** Receipt lines name a product by catalogue id, barcode or Standard-N id: all three point back to the product. */
@@ -276,6 +301,7 @@ class EarnService(
         private val NETWORK_TTL: Duration = Duration.ofMinutes(10)
         private val PHARMACY_TTL: Duration = Duration.ofMinutes(30)
         private val LEADERS_TTL: Duration = Duration.ofMinutes(5)
+        private val MONTH_TTL: Duration = Duration.ofMinutes(5)
         private const val SOLD_LIMIT = 30
         private const val RECENT_LIMIT = 20
         private const val LEADERS_LIMIT = 20

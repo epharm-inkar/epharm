@@ -10,6 +10,7 @@ import kz.epharm.pharmacists.entity.PharmacistStatus
 import kz.epharm.pharmacists.repository.PharmacistRepository
 import kz.epharm.promo.entity.PromoEntity
 import kz.epharm.promo.entity.PromoStatus
+import kz.epharm.promo.entity.PromoTier
 import kz.epharm.promo.repository.PromoRepository
 import kz.epharm.rules.entity.RuleEntity
 import kz.epharm.rules.entity.RuleStatus
@@ -54,7 +55,7 @@ class EarnServiceTest {
             rule("r4", "p-old", "promo-old", bonus = 500),
             rule("r5", "p-free", "promo-1", bonus = 0),
         )
-        every { promos.findAllById(any()) } returns listOf(
+        every { promos.findAllByStatusRawOrderByUpdatedAtDesc("active") } returns listOf(
             campaign("promo-1"), campaign("promo-2"), campaign("promo-3"),
             campaign("promo-old", end = LocalDate.of(2026, 11, 20)),
         )
@@ -73,6 +74,7 @@ class EarnServiceTest {
             sold(barcode = "4600001", quantity = 12),
             sold(sku = "777", quantity = 4),
         )
+        every { data.monthProducts(any()) } returns emptyList()
         every { data.pharmacySold("pharmacy-1", any(), any()) } returns listOf(sold(barcode = "4600001", quantity = 1), sold(sku = "777", quantity = 1))
     }
 
@@ -95,6 +97,42 @@ class EarnServiceTest {
         assertEquals(listOf("crosssell"), sept.kinds)
         assertEquals(0, sept.soldWeek)
         assertTrue(list.items.first { it.productId == "p-tantum" }.hit)
+    }
+
+    @Test fun `a campaign without substitution pairs is listed with its own bonus, its sales earn it anyway`() {
+        every { promos.findAllByStatusRawOrderByUpdatedAtDesc("active") } returns listOf(
+            campaign("promo-1"), campaign("promo-2"), campaign("promo-3"),
+            campaign("promo-solo").also { it.medusaProductId = "p-solo"; it.tiers = listOf(PromoTier(bonus = 300)) },
+            campaign("promo-zero").also { it.medusaProductId = "p-zero" },
+        )
+        stockMore(product("p-solo", "Без пар"), product("p-zero", "Без бонуса"))
+        val solo = service.products("ph-me", onlyMine = false).items.single { it.productId == "p-solo" }
+        assertEquals(300, solo.bonusKzt)
+        assertEquals(emptyList<String>(), solo.kinds)
+        assertEquals("Кампания promo-solo", solo.campaignTitle)
+        assertFalse(service.products("ph-me", onlyMine = false).items.any { it.productId == "p-zero" }, "a campaign without a bonus is not a bonus product")
+        assertEquals(emptyList<String>(), service.product("ph-me", "p-solo").whenAsked)
+    }
+
+    @Test fun `this month's products come first in the list's order, without a bonus, whatever the filter says`() {
+        every { data.monthProducts("2026-11") } returns listOf("p-month", "p-lorid")
+        stockMore(product("p-month", "Товар месяца"))
+        val list = service.products("ph-me", EarnService.SORT_BONUS)
+        assertEquals(listOf("p-month", "p-lorid", "p-tantum"), list.items.map { it.productId })
+        val month = list.items[0]
+        assertTrue(month.monthProduct)
+        assertEquals(0, month.bonusKzt)
+        assertFalse(month.inMyPharmacy, "shown although not sold in this pharmacy")
+        val both = list.items[1]
+        assertTrue(both.monthProduct, "a bonus product that is also a product of the month keeps both")
+        assertEquals(40, both.bonusKzt)
+        assertFalse(list.items[2].monthProduct)
+        assertEquals("Товар месяца", service.product("ph-me", "p-month").product.name)
+    }
+
+    @Test fun `last month's products are not this month's`() {
+        every { data.monthProducts("2026-10") } returns listOf("p-month")
+        assertFalse(service.products("ph-me", onlyMine = false).items.any { it.monthProduct })
     }
 
     @Test fun `an unknown sort is refused`() {
@@ -124,7 +162,7 @@ class EarnServiceTest {
     }
 
     @Test fun `a campaign's own description wins`() {
-        every { promos.findAllById(any()) } returns listOf(
+        every { promos.findAllByStatusRawOrderByUpdatedAtDesc("active") } returns listOf(
             campaign("promo-1").also { it.overrideDescription = "Спрей от боли в горле." }, campaign("promo-2"), campaign("promo-3"),
         )
         assertEquals("Спрей от боли в горле.", service.product("ph-me", "p-tantum").description)
@@ -220,6 +258,18 @@ class EarnServiceTest {
         id = id, recommend = offer, trigger = RuleTrigger("product", "trigger-1"), promoId = promoId, bonus = bonus,
         script = "Скрипт $id", advantages = listOf("Преимущество $id"),
     ).also { it.type = type; it.status = RuleStatus.active }
+
+    /** Adds catalogue products to the ones the test already knows. */
+    private fun stockMore(vararg extra: ProductEntity) {
+        val known = listOf(
+            product("p-tantum", "Тантум Верде спрей", barcode = "4600001"),
+            product("p-lorid", "Лоридамин спрей", ipartId = "777"),
+            product("p-sept", "Септаназал спрей"),
+            product("p-old", "Старая акция"),
+            product("trigger-1", "Гервитин спрей"),
+        ) + extra
+        every { products.findAllById(any()) } answers { val ids = firstArg<Collection<String>>(); known.filter { it.id in ids } }
+    }
 
     private fun campaign(id: String, end: LocalDate? = null) =
         PromoEntity(id = id, title = "Кампания $id", dateEnd = end).also { it.status = PromoStatus.active }

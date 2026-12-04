@@ -15,6 +15,8 @@ export interface EarnProduct {
   soldWeek: number
   inMyPharmacy: boolean
   hit: boolean
+  /** «Товар месяца»: идёт первым, бонус 0, если акция не платит за него отдельно. */
+  monthProduct?: boolean
 }
 
 export interface EarnProducts {
