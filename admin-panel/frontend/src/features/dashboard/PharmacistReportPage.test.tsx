@@ -10,6 +10,8 @@ import { fmtElapsed } from './eventTime'
 
 const hooks = vi.hoisted(() => ({ usePharmacistReport: vi.fn(), usePharmacistEvents: vi.fn() }))
 vi.mock('@/lib/queries/dashboard', () => hooks)
+const files = vi.hoisted(() => ({ downloadReport: vi.fn(), saveReport: vi.fn() }))
+vi.mock('@/features/reports/ledgerReports', () => files)
 
 const row = (id: string, over: Partial<PharmacistReportRowDto> = {}): PharmacistReportRowDto => ({
   id,
@@ -140,6 +142,18 @@ describe('report by pharmacist: rows', () => {
     expect(screen.getByTestId('prep-total')).toHaveTextContent('Итого, фармацевтов: 1')
     await userEvent.type(screen.getByTestId('prep-search'), ' нет такого')
     expect(screen.getByText(/Никого не нашли/)).toBeInTheDocument()
+  })
+
+  it('downloads the report of the chosen days as Excel', async () => {
+    files.downloadReport.mockResolvedValue(new Blob(['x']))
+    show()
+    await userEvent.click(screen.getByRole('button', { name: 'Скачать в Excel' }))
+    expect(files.downloadReport).toHaveBeenCalledWith(
+      '/api/admin/dashboard/pharmacist-report.xlsx',
+      { from: '2026-11-25', to: '2026-12-02' },
+      expect.any(AbortSignal),
+    )
+    expect(files.saveReport).toHaveBeenCalledWith(expect.any(Blob), 'pharmacist-report-2026-11-25-2026-12-02.xlsx')
   })
 
   it('shows 25 rows a page', async () => {

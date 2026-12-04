@@ -11,6 +11,7 @@ import { usePharmacistReport } from '@/lib/queries/dashboard'
 import { useT } from '@/i18n'
 import { formatKzt, formatNum } from '@/mocks/fixtures'
 import { PeriodBar } from './PeriodBar'
+import ReportDownloadButton from '@/features/reports/ReportDownloadButton'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { PharmacistReportTable, WIDE_REPORT } from './PharmacistReportTable'
 import { ruDay, useAnalyticsPeriod } from './analyticsPeriod'
@@ -98,6 +99,13 @@ export default function PharmacistReportPage() {
           <p className="min-w-0 flex-1 basis-[320px] text-[13px] leading-5 text-ink-700" data-testid="prep-how">
             {t(wide ? 'prep.how' : 'prep.howList')}
           </p>
+          <ReportDownloadButton
+            allowed
+            path="/api/admin/dashboard/pharmacist-report.xlsx"
+            params={{ from: period.from, to: period.to }}
+            filename={`pharmacist-report-${period.from}-${period.to}.xlsx`}
+            label={t('prep.excel')}
+          />
           <div className="w-full sm:w-[280px]">
             <Input
               value={search}
