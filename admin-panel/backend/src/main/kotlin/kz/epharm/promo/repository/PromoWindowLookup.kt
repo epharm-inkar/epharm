@@ -3,7 +3,8 @@ package kz.epharm.promo.repository
 import kz.epharm.promo.entity.PromoStatus
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
-import kz.epharm.shared.cache.inReadWriteTransaction
+import kz.epharm.shared.cache.flushPending
+import kz.epharm.shared.cache.tableVersion
 import java.time.LocalDate
 
 /** What decides whether a campaign's rules may show on a till today: status, dates and the pilot channel. */
@@ -27,10 +28,13 @@ data class PromoWindow(
  * campaign behind the active rules (2.4M queries in ten days). The windows of all campaigns (a few hundred
  * rows) are now shared by read-only callers and rebuilt as soon as a campaign changes: the version query
  * (row count and the latest `updated_at`, kept current by PromoEntity's @PreUpdate) runs on every call, and a
- * snapshot lives at most a minute so a raw SQL edit shows up too. Read/write transactions read the table directly.
+ * snapshot lives at most a minute so a raw SQL edit shows up too. A transaction that has already written reads the table directly.
  */
 @Component
-class PromoWindowLookup(private val jdbc: JdbcTemplate) {
+class PromoWindowLookup(
+    private val jdbc: JdbcTemplate,
+    private val entityManager: jakarta.persistence.EntityManager,
+) {
     private class Snapshot(val version: String, val builtAt: Long, val byId: Map<String, PromoWindow>)
 
     @Volatile
@@ -39,12 +43,14 @@ class PromoWindowLookup(private val jdbc: JdbcTemplate) {
     /** Windows of the given campaigns; unknown ids are simply absent. */
     fun windows(ids: Collection<String>): Map<String, PromoWindow> {
         if (ids.isEmpty()) return emptyMap()
-        val all = if (inReadWriteTransaction()) load() else cached()
+        val all = cached()
         return ids.mapNotNull { all[it] }.associateBy(PromoWindow::id)
     }
 
     private fun cached(): Map<String, PromoWindow> {
-        val version = jdbc.queryForObject(VERSION_SQL, String::class.java).orEmpty()
+        entityManager.flushPending()
+        val (version, clean) = jdbc.tableVersion("promos")
+        if (!clean) return load()
         val now = System.nanoTime()
         snapshot?.takeIf { it.version == version && now - it.builtAt < MAX_AGE_NANOS }?.let { return it.byId }
         return load().also { snapshot = Snapshot(version, now, it) }
@@ -59,7 +65,6 @@ class PromoWindowLookup(private val jdbc: JdbcTemplate) {
         }.associateBy(PromoWindow::id)
 
     private companion object {
-        const val VERSION_SQL = "SELECT count(*) || ':' || COALESCE(max(updated_at)::text, '') FROM promos"
         const val MAX_AGE_NANOS = 60_000_000_000L
     }
 }

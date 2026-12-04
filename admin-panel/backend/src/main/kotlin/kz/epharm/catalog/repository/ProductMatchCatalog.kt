@@ -1,7 +1,8 @@
 package kz.epharm.catalog.repository
 
 import kz.epharm.catalog.entity.ProductEntity
-import kz.epharm.shared.cache.inReadWriteTransaction
+import kz.epharm.shared.cache.flushPending
+import kz.epharm.shared.cache.tableVersion
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 
@@ -13,13 +14,14 @@ import org.springframework.stereotype.Component
  * and the latest `updated_at`, kept current by ProductEntity's lifecycle hooks) and at least once a minute.
  *
  * The entities of the copy are shared between requests and must be treated as read-only; nothing on the matching
- * path writes to them (the repository already loads them with the read-only hint). A read/write transaction reads
- * the table through the repository, as before, so its own uncommitted products are seen and never shared.
+ * path writes to them (the repository already loads them with the read-only hint). A transaction that has already
+ * written reads the table through the repository, as before, so its own uncommitted products are seen and never shared.
  */
 @Component
 class ProductMatchCatalog(
     private val products: ProductRepository,
     private val jdbc: JdbcTemplate,
+    private val entityManager: jakarta.persistence.EntityManager,
 ) {
     private class Snapshot(val version: String, val builtAt: Long, val byName: List<ProductEntity>)
 
@@ -58,17 +60,17 @@ class ProductMatchCatalog(
 
     fun allByName(): List<ProductEntity> = current() ?: products.findAllByOrderByNameAsc()
 
-    /** Null: read the table directly (a read/write transaction). */
+    /** Null: read the table directly (this transaction has already written and may hold uncommitted products). */
     private fun current(): List<ProductEntity>? {
-        if (inReadWriteTransaction()) return null
-        val version = jdbc.queryForObject(VERSION_SQL, String::class.java).orEmpty()
+        entityManager.flushPending()
+        val (version, clean) = jdbc.tableVersion("products")
+        if (!clean) return null
         val now = System.nanoTime()
         snapshot?.takeIf { it.version == version && now - it.builtAt < MAX_AGE_NANOS }?.let { return it.byName }
         return products.findAllByOrderByNameAsc().also { snapshot = Snapshot(version, now, it) }
     }
 
     private companion object {
-        const val VERSION_SQL = "SELECT count(*) || ':' || COALESCE(max(updated_at)::text, '') FROM products"
         const val MAX_AGE_NANOS = 60_000_000_000L
     }
 }
