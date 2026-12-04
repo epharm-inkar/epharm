@@ -396,4 +396,15 @@ if bash "$clone/tools/release/fast-release-remote.sh" prebuild v0.2.35 "$c6" "$t
 fi
 grep -q 'FAST_FAIL: v0.2.35 runs now' "$t/again.log" || fail "no reason for the refused build: $(cat "$t/again.log")"
 
+# The prebuilds of tags already released (their files stay two weeks) protect nothing; one newer than the running
+# release, waiting for its switch, keeps its images.
+printf 'TAG=v0.2.36\n' > "$t/host/fast/prebuild-waiting.env"
+for component in backend frontend; do
+  printf 'id=sha256:waiting\nrevision=w\nversion=v0.2.36\n' > "$t/docker/epharm_${component}_v0.2.36"
+done
+FAST_IMAGE_KEEP=1 bash "$clone/tools/release/fast-release-remote.sh" prebuild v0.2.35 "$c6" "$t/again.tar.gz" \
+  "$(sha256sum "$t/again.tar.gz" | cut -d' ' -f1)" > "$t/again.log" 2>&1 || true
+kept="$(cd "$t/docker" && ls epharm_backend_v* | sed 's/^epharm_backend_//' | sort -V | tr '\n' ' ')"
+[ "$kept" = "v0.2.35 v0.2.36 " ] || fail "with one tag to keep, release images kept: $kept"
+
 echo "fast-release contract OK"

@@ -194,11 +194,17 @@ tidy() {
   tidy_packages
 }
 
-# Release tags vX.Y.Z of epharm/backend and epharm/frontend beyond the newest IMAGE_KEEP go, never the running one or
-# one a ready prebuild waits to release. A rollback needs no tag: its package holds both images.
+# Release tags vX.Y.Z of epharm/backend and epharm/frontend beyond the newest IMAGE_KEEP go, never the running ones or
+# a prebuild's tag newer than the running backend (it waits for its release; the files of released prebuilds stay two
+# weeks and protect nothing). A rollback needs no tag: its package holds both images.
 tidy_images() {
-  local component tag keep
-  keep=" $(pin BACKEND_RELEASE_ID) $(pin FRONTEND_RELEASE_ID) $(cat "$OPS"/prebuild-*.env 2>/dev/null | sed -n 's/^TAG=//p' | tr '\n' ' ' || true) "
+  local component tag keep running
+  running="$(pin BACKEND_RELEASE_ID || true)"
+  keep=" $running $(pin FRONTEND_RELEASE_ID || true) "
+  for tag in $(cat "$OPS"/prebuild-*.env 2>/dev/null | sed -n 's/^TAG=//p' || true); do
+    [[ "$tag" != "$running" && "$(printf '%s\n%s\n' "$running" "$tag" | sort -V | tail -n 1)" == "$tag" ]] \
+      && keep+="$tag "
+  done
   for component in backend frontend; do
     { docker image ls --format '{{.Tag}}' "epharm/$component" 2>/dev/null || true; } \
       | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V -r | tail -n "+$((IMAGE_KEEP + 1))" \
