@@ -30,6 +30,12 @@ BUILDS="${EPHARM_BUILD_ROOT:-/home/adm-quasar}"
 # Owner of the staged Compose file and tools; tests set the caller (or nothing: keep the owner).
 OWNER="${EPHARM_STAGE_OWNER-root:root}"
 PACKAGE_MAX_AGE_MINUTES="${FAST_PACKAGE_MAX_AGE_MINUTES:-60}"
+# What a build leaves behind (INK-357, 04.12.2026: 58 release tags of about 620 MB, 31 GB of build cache and a rollback
+# package of 600 MB a release brought the 236 GB disk to 85 %): the newest release tags, the build cache and the
+# newest rollback packages that stay.
+IMAGE_KEEP="${FAST_IMAGE_KEEP:-5}"
+BUILD_CACHE_KEEP="${FAST_BUILD_CACHE_KEEP:-8GB}"
+PACKAGE_KEEP="${FAST_PACKAGE_KEEP:-3}"
 LOCK_WAIT_SECONDS="${FAST_LOCK_WAIT_SECONDS:-1800}"
 self="$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")"
 saved_compose=""
@@ -176,12 +182,47 @@ follow() {  # <log> <pid> <from-line>
   if alive "$pid"; then tail --pid="$pid" -n "+$from" -f "$log"; else tail -n "+$from" "$log"; fi
 }
 
-# Source folders of builds older than two days go, logs and job copies after two weeks.
+# Source folders of builds older than two days go, logs and job copies after two weeks; then release images, the build
+# cache and rollback packages (tidy_images, tidy_packages). Runs under the build lock, so no build or release is going.
 tidy() {
   find "$BUILDS" -mindepth 1 -maxdepth 1 -type d -name 'epharm-fast-build-*' -mmin +2880 \
     -exec rm -rf --one-file-system {} + 2>/dev/null || true
   find "$OPS" -maxdepth 2 -type f \( -name 'prebuild-*' -o -name 'live-*.log' -o -name '*.sh' \) -mmin +20160 \
     -delete 2>/dev/null || true
+  tidy_images
+  docker builder prune -f --keep-storage "$BUILD_CACHE_KEEP" > /dev/null 2>&1 || true
+  tidy_packages
+}
+
+# Release tags vX.Y.Z of epharm/backend and epharm/frontend beyond the newest IMAGE_KEEP go, never the running ones or
+# a prebuild's tag newer than the running backend (it waits for its release; the files of released prebuilds stay two
+# weeks and protect nothing). A rollback needs no tag: its package holds both images.
+tidy_images() {
+  local component tag keep running
+  running="$(pin BACKEND_RELEASE_ID || true)"
+  keep=" $running $(pin FRONTEND_RELEASE_ID || true) "
+  for tag in $(cat "$OPS"/prebuild-*.env 2>/dev/null | sed -n 's/^TAG=//p' || true); do
+    [[ "$tag" != "$running" && "$(printf '%s\n%s\n' "$running" "$tag" | sort -V | tail -n 1)" == "$tag" ]] \
+      && keep+="$tag "
+  done
+  for component in backend frontend; do
+    { docker image ls --format '{{.Tag}}' "epharm/$component" 2>/dev/null || true; } \
+      | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V -r | tail -n "+$((IMAGE_KEEP + 1))" \
+      | while read -r tag; do
+        [[ "$keep" == *" $tag "* ]] || docker image rm "epharm/$component:$tag" > /dev/null 2>&1 || true
+      done
+  done
+}
+
+# Rollback packages older than a day go, except the newest PACKAGE_KEEP (by the time in their names).
+tidy_packages() {
+  local newest name
+  newest="$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name 'pre-backend-only-*' -printf '%f\n' 2>/dev/null \
+    | sort -r | head -n "$PACKAGE_KEEP" || true)"
+  { find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -name 'pre-backend-only-*' -mmin +1440 -printf '%f\n' 2>/dev/null \
+    || true; } | while read -r name; do
+      grep -qxF -- "$name" <<<"$newest" || rm -rf --one-file-system -- "${BACKUPS:?}/$name" || true
+    done
 }
 
 hold_build_lock() {  # <what waits>
