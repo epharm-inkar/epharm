@@ -37,6 +37,18 @@ db="$TEST_ROOT/docker"
 image_file() { local name="${1%%:*}"; printf '%s/%s_%s' "$db" "${name//\//_}" "${1##*:}"; }
 case "${1:-}" in
   image)
+    if [ "${2:-}" = ls ]; then  # docker image ls --format '{{.Tag}}' <repository>
+      prefix="$(image_file "$5:")"
+      for file in "$prefix"*; do [ -f "$file" ] && printf '%s\n' "${file#"$prefix"}"; done
+      exit 0
+    fi
+    if [ "${2:-}" = rm ]; then
+      file="$(image_file "$3")"
+      [ -f "$file" ] || exit 1
+      rm -f "$file"
+      echo "rmi $3" >> "$TEST_ROOT/calls"
+      exit 0
+    fi
     [ "${2:-}" = inspect ] && [ "${3:-}" = --format ] || exit 1
     file="$(image_file "$5")"
     [ -f "$file" ] || exit 1
@@ -48,6 +60,7 @@ case "${1:-}" in
     esac
     ;;
   inspect) echo "${TEST_HEALTH:-healthy}" ;;
+  builder) echo "$*" >> "$TEST_ROOT/calls" ;;
   compose)
     service="${*: -1}"
     case "$service" in backend | frontend) ;; *) exit 1 ;; esac
@@ -248,12 +261,34 @@ expect "RELEASE_LIVE v0.2.30 (main's server and admin code is live)"
 
 # 2. A backend change: the prebuild right after the merge builds both images and the package; the release reuses
 #    both, runs the transaction once (no dry run) and checks the health and the page given.
+#    Before it builds, the prebuild tidies the host (INK-357, 04.12.2026: 58 release images and their build cache filled
+#    the disk): the five newest release tags and the running one stay, the build cache keeps 8 GB, and rollback
+#    packages older than a day go except the newest three.
+for n in 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+  for component in backend frontend; do
+    printf 'id=sha256:old%s\nrevision=old\nversion=v0.2.%s\n' "$n" "$n" > "$t/docker/epharm_${component}_v0.2.$n"
+  done
+done
+printf 'id=sha256:old\n' > "$t/docker/epharm_backend_latest"
+for day in 01 02 03 04 05; do
+  mkdir -p "$t/host/epharm-backend-only-backups/pre-backend-only-202611${day}T000000Z-old$day"
+  touch -d '3 days ago' "$t/host/epharm-backend-only-backups/pre-backend-only-202611${day}T000000Z-old$day"
+done
+mkdir -p "$t/host/epharm-backend-only-backups/pre-backend-only-20261106T000000Z-fresh"
 printf 'fun one() = 2\n' > "$clone/admin-panel/backend/Main.kt"
 c2="$(commit "backend change")"
 run --prebuild
 [ "$rc" = 0 ] || fail "prebuild: exit $rc"
 expect "PREBUILD_STARTED ${c2:0:12} v0.2.31"
 wait_prebuild "$c2"
+kept="$(cd "$t/docker" && ls epharm_backend_v* | sed 's/^epharm_backend_//' | sort -V | tr '\n' ' ')"
+[ "$kept" = "v0.2.26 v0.2.27 v0.2.28 v0.2.29 v0.2.30 v0.2.31 " ] || fail "release images kept: $kept"
+[ "$(cd "$t/docker" && ls epharm_frontend_v* | wc -l)" = 6 ] || fail "frontend images kept: $(ls "$t/docker")"
+[ -f "$t/docker/epharm_backend_latest" ] || fail "an image that is not a release tag went"
+[ "$(calls 'builder prune -f --keep-storage 8GB')" = 1 ] || fail "the build cache was not trimmed: $(grep builder "$t/calls")"
+packages="$(cd "$t/host/epharm-backend-only-backups" && ls -d pre-backend-only-202611* | tr '\n' ' ')"
+[ "$packages" = "pre-backend-only-20261104T000000Z-old04 pre-backend-only-20261105T000000Z-old05 pre-backend-only-20261106T000000Z-fresh " ] \
+  || fail "rollback packages kept: $packages"
 grep -q "PREBUILD_READY ${c2:0:12} v0.2.31" "$t/host/fast/prebuild-${c2:0:12}.log" || fail "prebuild not ready: $(cat "$t/host/fast/prebuild-${c2:0:12}.log")"
 [ "$(calls "build backend v0.2.31 $c2")" = 1 ] && [ "$(calls "build frontend v0.2.31 $c2")" = 1 ] || fail "both images were not built"
 [ "$(calls package)" = 1 ] || fail "the prebuild made no rollback package"
