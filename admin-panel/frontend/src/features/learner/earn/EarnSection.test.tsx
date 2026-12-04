@@ -144,11 +144,11 @@ describe('«Бонусы» tab', () => {
     if (SHOW_RATING) expect(screen.getByText('3-е место за неделю')).toBeInTheDocument()
     const card = screen.getByTestId('earn-product-p-tantum')
     expect(within(card).getByText('+200 ₸')).toBeInTheDocument()
-    expect(within(card).getByText('42 уп. за неделю')).toBeInTheDocument()
+    expect(within(card).getByText('Сеть продала за неделю: 42 уп.')).toBeInTheDocument()
     expect(within(card).getByText('Хит')).toBeInTheDocument()
   })
 
-  it('shows the products of the month first, without a bonus unless a promo pays one', async () => {
+  it('opens on the products of the month, the bonus list is the other tab', async () => {
     const month = {
       ...products.items[1],
       productId: 'p-month',
@@ -160,6 +160,7 @@ describe('«Бонусы» tab', () => {
     }
     const both = { ...products.items[0], productId: 'p-both', name: 'Омега 3', monthProduct: true }
     const { calls } = server()
+    const user = userEvent.setup()
     const fetchJson = vi.fn(async (path: string) => {
       calls.push(path)
       if (path.startsWith('/api/mobile/me/earn/products?'))
@@ -169,15 +170,27 @@ describe('«Бонусы» tab', () => {
       throw new Error(`unexpected ${path}`)
     }) as unknown as <T>(path: string) => Promise<T>
     render(<EarnSection fetchJson={fetchJson} />)
-    const section = await screen.findByRole('region', { name: 'Товары месяца' })
-    const monthCard = within(section).getByTestId('earn-product-p-month')
+    const monthTab = await screen.findByRole('tab', { name: /Товары месяца/ })
+    expect(monthTab).toHaveAttribute('aria-selected', 'true')
+    const monthCard = await screen.findByTestId('earn-product-p-month')
     expect(within(monthCard).getByText('Товар месяца')).toBeInTheDocument()
     expect(within(monthCard).queryByText(/^\+/)).not.toBeInTheDocument()
-    const bothCard = within(section).getByTestId('earn-product-p-both')
-    expect(within(bothCard).getByText('+200 ₸')).toBeInTheDocument()
-    expect(within(bothCard).getByText('Товар месяца')).toBeInTheDocument()
-    expect(within(section).queryByTestId('earn-product-p-tantum')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('earn-product-p-both')).getByText('+200 ₸')).toBeInTheDocument()
+    expect(screen.queryByTestId('earn-product-p-tantum')).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: /Есть в моей аптеке/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /С бонусом/ }))
     expect(screen.getByTestId('earn-product-p-tantum')).toBeInTheDocument()
+    expect(screen.getByTestId('earn-product-p-both')).toBeInTheDocument()
+    expect(screen.queryByTestId('earn-product-p-month')).not.toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: /Есть в моей аптеке/ })).toBeChecked()
+  })
+
+  it('has no tabs when the month has no products', async () => {
+    const { fetchJson } = server()
+    render(<EarnSection fetchJson={fetchJson} />)
+    await screen.findByTestId('earn-product-p-tantum')
+    expect(screen.queryByRole('tab', { name: /Товары месяца/ })).not.toBeInTheDocument()
   })
 
   it('switches the filter off and sorts by the bonus', async () => {

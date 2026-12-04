@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -14,7 +14,7 @@
     <EnableDefaultPageItems>false</EnableDefaultPageItems>
     <!-- Версия установленной сборки — с ней авто-апдейтер сравнивает релиз из админки.
          Бампать при каждом релизе (или задавать через -p:Version=x.y.z при publish). -->
-    <Version>1.0.105</Version>
+    <Version>1.0.106</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,6 +25,7 @@
     <Page Include="TaskKioskWindow.xaml" />
     <Page Include="Assets\Fluent\Icons.xaml" />
     <Page Include="Assets\Brand\EpharmLogo.xaml" />
+    <Resource Include="Assets\NewYear\garland.png" />
     <Resource Include="..\assets\fonts\Manrope\Manrope-Variable.ttf" Link="Assets\Brand\Manrope-Variable.ttf" />
   </ItemGroup>
 

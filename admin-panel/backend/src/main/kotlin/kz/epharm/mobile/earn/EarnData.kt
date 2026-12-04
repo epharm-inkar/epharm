@@ -58,14 +58,18 @@ interface EarnData {
     /** Pharmacists (or pharmacies) by the bonus of all their sales since [since], the best first. */
     fun leaders(since: Instant, byPharmacy: Boolean): List<LeaderRow>
 
-    /** «Товары месяца» of [month] (`YYYY-MM`): catalogue product ids in the order of the list. */
-    fun monthProducts(month: String): List<String>
+    /** A «Товар месяца»: catalogue product and its own picture, if the list gives one. */
+    data class MonthProduct(val productId: String, val imageUrl: String?)
+
+    /** «Товары месяца» of [month] (`YYYY-MM`) in the order of the list. */
+    fun monthProducts(month: String): List<MonthProduct>
 }
 
 @Component
 class JdbcEarnData(private val jdbc: JdbcTemplate) : EarnData {
-    override fun monthProducts(month: String): List<String> = jdbc.queryForList(
-        "select product_id from month_products where month = ? order by position, product_id", String::class.java, month,
+    override fun monthProducts(month: String): List<EarnData.MonthProduct> = jdbc.query(
+        "select product_id, image_url from month_products where month = ? order by position, product_id",
+        { rs, _ -> EarnData.MonthProduct(rs.getString(1), rs.getString(2)?.takeIf { it.isNotBlank() }) }, month,
     )
 
     private val soldMapper = RowMapper { rs, _ ->
