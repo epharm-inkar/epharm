@@ -5,6 +5,12 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The report by pharmacist is one table with Sasha's columns, full headings and an «Итого» row; the filter buttons and
+  cards are gone, pharmacists with nothing in the chosen days are left out. Sorting by a column heading goes down, up
+  and off on the third click in the report, «Фармацевты» and the till fleet.
+
 ### Fixed
 
 - The report by pharmacist reads sums by day (`pharmacist_sales_daily`, V133) computed in the background, one day per run;

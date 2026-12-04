@@ -11,6 +11,7 @@ import { useTillCommands } from '@/lib/queries/tillCommands'
 import { useUiStore } from '@/app/store'
 import { canManageTills } from '@/app/accessPolicy'
 import { describeError } from '@/lib/describeError'
+import { ariaSort, cycleSort, type ColumnSort } from '@/lib/tableSort'
 import type {
   PosmCoverageGapDto,
   ScreenFleetDto,
@@ -65,16 +66,16 @@ export function FleetPanel() {
   )
   const [filter, setFilter] = useState<FleetFilter>('all')
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<FleetSort>('pharmacy')
-  const [descending, setDescending] = useState(false)
+  // `null`: by pharmacy, the table's own order; a heading cycles «А-Я», «Я-А», off (lib/tableSort).
+  const [sort, setSort] = useState<ColumnSort<FleetSort> | null>(null)
   const [limit, setLimit] = useState(PAGE_SIZE)
   const data = fleet.data
 
   const rows = useMemo(() => {
     if (!data) return []
     const visible = data.registers.filter((row) => matchesFilter(row, filter) && matchesSearch(row, query))
-    return sortRows(visible, sort, descending)
-  }, [data, filter, query, sort, descending])
+    return sortRows(visible, sort?.by ?? 'pharmacy', sort?.dir === 'desc')
+  }, [data, filter, query, sort])
 
   const gaps = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -103,13 +104,7 @@ export function FleetPanel() {
     setFilter((current) => (current === next ? 'all' : next))
     setLimit(PAGE_SIZE)
   }
-  const chooseSort = (next: FleetSort) => {
-    if (next === sort) setDescending((value) => !value)
-    else {
-      setSort(next)
-      setDescending(false)
-    }
-  }
+  const chooseSort = (next: FleetSort) => setSort((current) => cycleSort(current, next, 'asc'))
   const shownRows = rows.slice(0, limit)
   const total = filter === 'gaps' ? data.pharmaciesWithoutRegisters.length : data.registers.length
   const shown = filter === 'gaps' ? gaps.length : rows.length
@@ -171,7 +166,6 @@ export function FleetPanel() {
             rows={shownRows}
             data={data}
             sort={sort}
-            descending={descending}
             onSort={chooseSort}
             commands={commands}
           />
@@ -248,24 +242,22 @@ function FleetTable({
   rows,
   data,
   sort,
-  descending,
   onSort,
   commands,
 }: {
   rows: ScreenFleetRegisterDto[]
   data: ScreenFleetDto
-  sort: FleetSort
-  descending: boolean
+  sort: ColumnSort<FleetSort> | null
   onSort: (sort: FleetSort) => void
   commands: Map<string, TillCommandDto> | null
 }) {
   const t = useT()
   const header = (id: FleetSort | null, label: string, hint?: string) =>
     id ? (
-      <th className="px-2.5 py-2 align-middle" aria-sort={sort === id ? (descending ? 'descending' : 'ascending') : 'none'}>
+      <th className="px-2.5 py-2 align-middle" aria-sort={ariaSort(sort, id)}>
         <button type="button" title={hint} className="inline-flex items-center gap-1 uppercase hover:text-ink-900" onClick={() => onSort(id)}>
           {label}
-          <span aria-hidden="true" className="text-ink-300">{sort === id ? (descending ? '▼' : '▲') : '↕'}</span>
+          <span aria-hidden="true" className="text-ink-300">{sort?.by === id ? (sort.dir === 'desc' ? '▼' : '▲') : '↕'}</span>
         </button>
       </th>
     ) : (

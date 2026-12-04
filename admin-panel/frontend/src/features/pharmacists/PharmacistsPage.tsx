@@ -55,6 +55,7 @@ import { canManagePharmacistCredentials } from '@/app/accessPolicy'
 import CredentialExportDialog from './CredentialExportDialog'
 import { CoverageView } from './CoverageView'
 import { compactKzt, sortRoster, sumOrNull, type RosterSort } from './rosterSort'
+import { ariaSort, cycleSort, type ColumnSort } from '@/lib/tableSort'
 import { maskedIin, maskedPhone } from './personal-data'
 
 // «Pending» is gone (Grigoriy, 25.11.2026): people are linked automatically now. «Активные» means worked
@@ -93,7 +94,7 @@ export default function PharmacistsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const view = searchParams.get('view') === 'coverage' ? 'coverage' : 'list'
   const [shownRows, setShownRows] = useState(PAGE_ROWS)
-  const [sort, setSort] = useState<RosterSort>('name')
+  const [sort, setSort] = useState<ColumnSort<Exclude<RosterSort, 'name'>> | null>(null)
   const [now] = useState(() => Date.now())
   const [q, setQ] = useState('')
   const [activating, setActivating] = useState<PharmacistDto | null>(null)
@@ -192,7 +193,7 @@ export default function PharmacistsPage() {
     })
   }, [formatFilter, pharmacists, preferenceByPharmacist, q, tab, now])
 
-  const sorted = useMemo(() => sortRoster(filtered, sort), [filtered, sort])
+  const sorted = useMemo(() => sortRoster(filtered, sort?.by ?? 'name', sort?.dir), [filtered, sort])
 
   const tabs: TabItem<PhTab>[] = (['all', 'active', 'blocked'] as PhTab[]).map((v) => ({
     value: v,
@@ -514,21 +515,21 @@ export default function PharmacistsPage() {
                         <th
                           key={key}
                           scope="col"
-                          aria-sort={sort === key ? 'descending' : undefined}
+                          aria-sort={ariaSort(sort, key)}
                           className={`whitespace-nowrap px-3 py-2.5 ${align}`}
                         >
                           <button
                             type="button"
                             title={t('phc.sortBy', { c: label })}
                             onClick={() => {
-                              setSort((current) => (current === key ? 'name' : key))
+                              setSort((current) => cycleSort(current, key))
                               setShownRows(PAGE_ROWS)
                             }}
-                            className={`inline-flex items-center gap-1 uppercase tracking-[0.06em] hover:text-ink-900 ${sort === key ? 'text-ink-900' : ''}`}
+                            className={`inline-flex items-center gap-1 uppercase tracking-[0.06em] hover:text-ink-900 ${sort?.by === key ? 'text-ink-900' : ''}`}
                           >
                             {label}
-                            <span aria-hidden="true" className={sort === key ? '' : 'opacity-30'}>
-                              ↓
+                            <span aria-hidden="true" className={sort?.by === key ? '' : 'opacity-30'}>
+                              {sort?.by === key && sort.dir === 'asc' ? '↑' : '↓'}
                             </span>
                           </button>
                         </th>

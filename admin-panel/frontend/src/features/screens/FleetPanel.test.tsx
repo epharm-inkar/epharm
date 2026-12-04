@@ -183,6 +183,25 @@ describe('FleetPanel', () => {
     expect(screen.getByTestId('fleet-count')).toHaveTextContent('Показано 3 из 3')
   })
 
+  it('заголовок сортирует А-Я, затем Я-А, третье нажатие возвращает порядок по аптеке', async () => {
+    const user = userEvent.setup()
+    render(<FleetPanel />)
+    const table = screen.getByTestId('fleet-table')
+    const order = () => within(table).getAllByTestId(/^fleet-row-/).map((r) => r.getAttribute('data-testid'))
+    const start = order()
+    const sales = within(table).getByRole('columnheader', { name: /Чеки кассы/ })
+    const button = within(sales).getByRole('button')
+    await user.click(button)
+    expect(sales).toHaveAttribute('aria-sort', 'ascending')
+    const first = order()
+    await user.click(button)
+    expect(sales).toHaveAttribute('aria-sort', 'descending')
+    expect(order()).toEqual([...first].reverse())
+    await user.click(button)
+    expect(sales).toHaveAttribute('aria-sort', 'none')
+    expect(order()).toEqual(start)
+  })
+
   it('поиск находит кассу по адресу', async () => {
     const user = userEvent.setup()
     render(<FleetPanel />)

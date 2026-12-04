@@ -1,9 +1,11 @@
 import type { PharmacistDto } from '@/lib/api-types'
+import type { SortDir } from '@/lib/tableSort'
 
 /**
  * Sorting of the pharmacist roster (INK-156, 25.11.2026: «продажи и заработок каждого в админке»).
  * «name» keeps the server order (by name); the money and activity orders put the largest first and the
- * unknown (no access to the figures, never active) last, so a click answers «кто больше всех продал».
+ * unknown (no access to the figures, never active) last, so a click answers «кто больше всех продал». The second click
+ * turns the known figures around (unknown still last), the third goes back to «name» (lib/tableSort).
  */
 export type RosterSort = 'name' | 'sales' | 'earned' | 'activity'
 
@@ -13,16 +15,17 @@ const key: Record<Exclude<RosterSort, 'name'>, (p: PharmacistDto) => number | nu
   activity: (p) => (p.lastActiveAt ? new Date(p.lastActiveAt).getTime() : null),
 }
 
-export function sortRoster(rows: readonly PharmacistDto[], sort: RosterSort): PharmacistDto[] {
+export function sortRoster(rows: readonly PharmacistDto[], sort: RosterSort, dir: SortDir = 'desc'): PharmacistDto[] {
   if (sort === 'name') return [...rows]
   const value = key[sort]
+  const direction = dir === 'desc' ? 1 : -1
   return [...rows].sort((left, right) => {
     const a = value(left)
     const b = value(right)
     if (a == null && b == null) return left.name.localeCompare(right.name, 'ru')
     if (a == null) return 1
     if (b == null) return -1
-    return b - a || left.name.localeCompare(right.name, 'ru')
+    return direction * (b - a) || left.name.localeCompare(right.name, 'ru')
   })
 }
 
