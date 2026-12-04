@@ -81,7 +81,7 @@ class DashboardController(
     ): PharmacistEventsDto = reportGate.run { pharmacistEventsQuery.page(pharmacistId, from, to, kind, page, size) }
 
     /** The same report as Excel (Sasha, 04.12.2026): who can open the report can take it with him. */
-    @GetMapping("/pharmacist-report.xlsx", produces = [ReportWorkbook.MIME])
+    @GetMapping("/pharmacist-report.xlsx", produces = ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"])
     fun pharmacistReportXlsx(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
