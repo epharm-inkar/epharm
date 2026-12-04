@@ -59,6 +59,8 @@ class RecommendationService(
      * off (POSM_CROSSSELL_ENABLED); a direct construction (tests) keeps the previous behaviour.
      */
     @Value("\${app.posm.crosssell-enabled:false}") private val crossSellEnabled: Boolean = true,
+    /** Shared copy of the products table (04.12.2026). Null in unit tests. */
+    private val productCatalog: kz.epharm.catalog.repository.ProductMatchCatalog? = null,
 ) {
 
     private val log = LoggerFactory.getLogger(RecommendationService::class.java)
@@ -259,10 +261,10 @@ class RecommendationService(
         val ipartIds = candidates.flatMap {
             listOfNotNull(it.triggerIpartId?.trim(), it.recommendIpartId?.trim())
         }.filter(String::isNotEmpty).toSet()
-        val byId = productRepository.findAllById(ids).associateBy(ProductEntity::id)
+        val byId = (productCatalog?.byIds(ids) ?: productRepository.findAllById(ids)).associateBy(ProductEntity::id)
         val byBarcode = productsByBarcode(barcodes)
         val byIpart = uniqueProducts(
-            if (ipartIds.isEmpty()) emptyList() else productRepository.findAllByIpartIdIn(ipartIds),
+            if (ipartIds.isEmpty()) emptyList() else productCatalog?.byIpartIds(ipartIds) ?: productRepository.findAllByIpartIdIn(ipartIds),
         ) { it.ipartId?.trim() }
 
         return candidates.mapNotNull { candidate ->
@@ -329,7 +331,7 @@ class RecommendationService(
     private fun productsByBarcode(raw: Collection<String>): Map<String, ProductEntity?> {
         val barcodes = raw.map(String::trim).filter(String::isNotEmpty).toSet()
         if (barcodes.isEmpty()) return emptyMap()
-        return productRepository.findAllByBarcodeIn(barcodes)
+        return (productCatalog?.byBarcodes(barcodes) ?: productRepository.findAllByBarcodeIn(barcodes))
             .flatMap { product -> product.scanBarcodes().filter { it in barcodes }.map { it to product } }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, products) -> products.distinctBy(ProductEntity::id).singleOrNull() }
