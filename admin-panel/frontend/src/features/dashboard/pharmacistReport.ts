@@ -1,7 +1,9 @@
-// The report by pharmacist: filtering, sorting and adding up happen in the browser, the server sends every row.
+// The report by pharmacist: searching, sorting and adding up happen in the browser, the server sends every row.
 
 import type { PharmacistReportRowDto } from '@/lib/api-types'
+import { cycleSort, type ColumnSort } from '@/lib/tableSort'
 
+/** Sasha's columns, in his order (03.12.2026). */
 export const REPORT_COLUMNS = [
   'activeDays',
   'packs',
@@ -12,46 +14,44 @@ export const REPORT_COLUMNS = [
   'accepted',
 ] as const
 export type ReportColumn = (typeof REPORT_COLUMNS)[number]
-export type ReportSort = { by: ReportColumn | 'name'; desc: boolean }
-
-export const REPORT_FILTERS = ['all', 'shown', 'accepted'] as const
-export type ReportFilter = (typeof REPORT_FILTERS)[number]
-
-export const DEFAULT_SORT: ReportSort = { by: 'accepted', desc: true }
+export type ReportSortKey = ReportColumn | 'name'
+/** `null`: no column chosen, the report stands by turnover, the largest first. */
+export type ReportSort = ColumnSort<ReportSortKey> | null
 
 const byName = (a: PharmacistReportRowDto, b: PharmacistReportRowDto) =>
   a.name.localeCompare(b.name, 'ru', { numeric: true }) || a.id.localeCompare(b.id)
 
-/** Equal rows stand by tips, then by turnover, then by name, so the order never jumps between refreshes. */
+/** Equal rows stand by turnover, then by name, so the order never jumps between refreshes. */
 export function sortReport(rows: PharmacistReportRowDto[], sort: ReportSort): PharmacistReportRowDto[] {
-  const direction = sort.desc ? -1 : 1
+  const by = sort?.by ?? 'amount'
+  const direction = sort?.dir === 'asc' ? 1 : -1
   return [...rows].sort((a, b) => {
-    if (sort.by === 'name') return direction * byName(a, b)
-    return (
-      direction * (a[sort.by] - b[sort.by]) || b.shown - a.shown || b.amount - a.amount || byName(a, b)
-    )
+    if (by === 'name') return direction * byName(a, b)
+    return direction * (a[by] - b[by]) || b.amount - a.amount || byName(a, b)
   })
 }
 
-export function filterReport(rows: PharmacistReportRowDto[], filter: ReportFilter, search: string) {
+/** Only pharmacists with a receipt or a tip in the chosen days: the rest would be a row of zeros. */
+export const hasWork = (row: PharmacistReportRowDto) => row.receipts > 0 || row.shown > 0
+
+export function searchReport(rows: PharmacistReportRowDto[], search: string) {
   const needle = search.trim().toLowerCase()
-  return rows.filter(
-    (row) =>
-      (filter === 'all' || row[filter] > 0) &&
-      (!needle || `${row.name} ${row.pharmacyName} ${row.city}`.toLowerCase().includes(needle)),
-  )
+  if (!needle) return rows
+  return rows.filter((row) => `${row.name} ${row.pharmacyName} ${row.city}`.toLowerCase().includes(needle))
 }
 
-/** A click on the sorted column turns it around; another column starts with its largest figures, names from «А». */
-export function nextSort(sort: ReportSort, by: ReportSort['by']): ReportSort {
-  return sort.by === by ? { by, desc: !sort.desc } : { by, desc: by !== 'name' }
-}
+/** Figures start from the largest, names from «А»; the third click on a column switches sorting off. */
+export const nextSort = (sort: ReportSort, by: ReportSortKey): ReportSort =>
+  cycleSort(sort, by, by === 'name' ? 'asc' : 'desc')
 
-export function reportTotals(rows: PharmacistReportRowDto[]) {
+export type ReportTotals = Record<ReportColumn, number> & { people: number }
+
+/** The «Итого» row: sums of the rows in the list; active days are not added up, it is the number of people. */
+export function reportTotals(rows: PharmacistReportRowDto[]): ReportTotals {
   const sum = (key: ReportColumn) => rows.reduce((s, row) => s + row[key], 0)
   return {
-    people: rows.filter((row) => row.receipts > 0 || row.shown > 0).length,
-    promoPeople: rows.filter((row) => row.promoPacks > 0).length,
+    people: rows.length,
+    activeDays: 0,
     packs: sum('packs'),
     amount: sum('amount'),
     promoPacks: sum('promoPacks'),

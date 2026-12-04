@@ -722,7 +722,7 @@ describe('PharmacistsPage — список и actions', () => {
     }
   })
 
-  it('сортирует по продажам и заработку за 30 дней, повторный клик возвращает порядок по имени', async () => {
+  it('сортирует по продажам и заработку: убывание, возрастание, третий клик возвращает порядок по имени', async () => {
     setPharmacists([
       mkPharmacist({ id: 'a', name: 'Абаева', sales30d: 1_000, earned30d: 900 }),
       mkPharmacist({ id: 'b', name: 'Борисова', sales30d: 90_000, earned30d: 0 }),
@@ -741,6 +741,9 @@ describe('PharmacistsPage — список и actions', () => {
     )
     await user.click(screen.getByRole('button', { name: /Заработок, 30 дн\./ }))
     expect(order()).toEqual(['pharmacist-row-a', 'pharmacist-row-v', 'pharmacist-row-b'])
+    await user.click(screen.getByRole('button', { name: /Заработок, 30 дн\./ }))
+    expect(order()).toEqual(['pharmacist-row-b', 'pharmacist-row-v', 'pharmacist-row-a'])
+    expect(screen.getByRole('columnheader', { name: /Заработок, 30 дн\./ })).toHaveAttribute('aria-sort', 'ascending')
     await user.click(screen.getByRole('button', { name: /Заработок, 30 дн\./ }))
     expect(order()).toEqual(['pharmacist-row-a', 'pharmacist-row-b', 'pharmacist-row-v'])
   })

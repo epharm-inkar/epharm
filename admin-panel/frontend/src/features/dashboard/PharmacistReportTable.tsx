@@ -1,5 +1,5 @@
-// The rows of «Отчёт по фармацевтам»: a table on a wide screen, one block per pharmacist below it (eight columns of
-// figures do not fit a phone). A row opens in place into its tips and receipts.
+// The rows of «Отчёт по фармацевтам»: Sasha's table on a wide screen with an «Итого» row on top, one block per pharmacist
+// below it (eight columns of figures do not fit a phone). A row opens in place into its tips and receipts.
 
 import { Fragment } from 'react'
 import { IconChevDown, IconChevRight } from '@/ui/icons'
@@ -10,10 +10,21 @@ import { formatKzt, formatNum } from '@/mocks/fixtures'
 import type { PharmacistReportRowDto } from '@/lib/api-types'
 import type { PeriodParams } from '@/lib/queries/dashboard'
 import { PharmacistEvents } from './PharmacistEvents'
-import { REPORT_COLUMNS, nextSort, qtyRu, type ReportColumn, type ReportSort } from './pharmacistReport'
+import { ariaSort } from '@/lib/tableSort'
+import {
+  REPORT_COLUMNS,
+  nextSort,
+  qtyRu,
+  type ReportColumn,
+  type ReportSort,
+  type ReportSortKey,
+  type ReportTotals,
+} from './pharmacistReport'
 
 interface Props {
   rows: PharmacistReportRowDto[]
+  /** Sums of the whole list, not only of this page. */
+  totals: ReportTotals
   /** The number of the first row of the page. */
   from: number
   sort: ReportSort
@@ -24,7 +35,7 @@ interface Props {
 }
 
 const MONEY: readonly ReportColumn[] = ['amount', 'promoAmount']
-const cellText = (row: PharmacistReportRowDto, column: ReportColumn) =>
+const cellText = (row: Record<ReportColumn, number>, column: ReportColumn) =>
   MONEY.includes(column) ? formatKzt(Math.round(row[column])) : qtyRu(row[column])
 
 /** Many pharmacy names already hold their city: it is not written twice. */
@@ -33,32 +44,36 @@ const placeOf = (row: PharmacistReportRowDto) =>
     ? [row.pharmacyName, row.city].filter(Boolean).join(', ')
     : row.pharmacyName
 
+/** From this width the report is a table with headings; below it a block per pharmacist and a sort list. */
+export const WIDE_REPORT = '(min-width: 1280px)'
+
 export function PharmacistReportTable(props: Props) {
   // One of the two is mounted, so an opened row asks the server once.
-  const wide = useMediaQuery('(min-width: 1280px)')
+  const wide = useMediaQuery(WIDE_REPORT)
   return wide ? <WideTable {...props} /> : <NarrowList {...props} />
 }
 
-function WideTable({ rows, from, sort, onSort, period, openId, onOpen }: Props) {
+function WideTable({ rows, totals, from, sort, onSort, period, openId, onOpen }: Props) {
   const t = useT()
-  const header = (by: ReportSort['by'], right: boolean) => (
+  const header = (by: ReportSortKey, right: boolean) => (
     <th
       key={by}
       scope="col"
-      aria-sort={sort.by === by ? (sort.desc ? 'descending' : 'ascending') : 'none'}
-      className={`py-2 align-bottom ${right ? 'pl-3 text-right' : 'w-[30%] pr-3'}`}
+      aria-sort={ariaSort(sort, by)}
+      className={`py-2 align-bottom ${right ? 'pl-3 text-right' : 'w-[26%] pr-3'}`}
     >
       <button
         type="button"
         onClick={() => onSort(nextSort(sort, by))}
+        title={t('prep.sortHint')}
         data-testid={`prep-sort-${by}`}
-        className={`font-bold leading-4 hover:text-ink-900 ${right ? 'max-w-[112px] text-right' : 'text-left'} ${
-          sort.by === by ? 'text-ink-900' : ''
+        className={`font-bold leading-4 hover:text-ink-900 ${right ? 'max-w-[120px] text-right' : 'text-left'} ${
+          sort?.by === by ? 'text-ink-900' : ''
         }`}
       >
         {/* Before the words: the heading ends exactly where the figures under it end. */}
-        {sort.by === by && (
-          <IconChevDown size={12} className={`mr-0.5 inline ${sort.desc ? '' : 'rotate-180'}`} />
+        {sort?.by === by && (
+          <IconChevDown size={12} className={`mr-0.5 inline ${sort.dir === 'desc' ? '' : 'rotate-180'}`} />
         )}
         {t(`prep.col.${by}`)}
         {by === 'accepted' && (
@@ -80,6 +95,16 @@ function WideTable({ rows, from, sort, onSort, period, openId, onOpen }: Props) 
         </tr>
       </thead>
       <tbody className="divide-y divide-ink-100">
+        <tr className="bg-paper-hover font-extrabold text-ink-900" data-testid="prep-total">
+          <td />
+          <td className="py-2.5 pr-3">{t('prep.total', { n: formatNum(totals.people) })}</td>
+          {REPORT_COLUMNS.map((column) => (
+            <td key={column} className="num whitespace-nowrap py-2.5 pl-3 text-right">
+              {column === 'activeDays' ? '' : cellText(totals, column)}
+            </td>
+          ))}
+          <td />
+        </tr>
         {rows.map((row, i) => {
           const open = openId === row.id
           return (
@@ -139,22 +164,37 @@ function WideTable({ rows, from, sort, onSort, period, openId, onOpen }: Props) 
   )
 }
 
-function NarrowList({ rows, from, sort, onSort, period, openId, onOpen }: Props) {
+const DEFAULT_ORDER = 'default'
+
+function NarrowList({ rows, totals, from, sort, onSort, period, openId, onOpen }: Props) {
   const t = useT()
   return (
     <>
       <label className="mb-2 flex flex-col gap-1 text-[12px] font-semibold text-ink-500 sm:max-w-[280px]">
         {t('prep.sortBy')}
         <Select
-          value={sort.by}
+          value={sort?.by ?? DEFAULT_ORDER}
           ariaLabel={t('prep.sortBy')}
           onChange={(value) => {
-            const by = value as ReportSort['by']
-            onSort({ by, desc: by !== 'name' })
+            if (value === DEFAULT_ORDER) return onSort(null)
+            const by = value as ReportSortKey
+            onSort({ by, dir: by === 'name' ? 'asc' : 'desc' })
           }}
-          options={(['name', ...REPORT_COLUMNS] as const).map((by) => ({ value: by, label: t(`prep.col.${by}`) }))}
+          options={[
+            { value: DEFAULT_ORDER, label: t('prep.sortDefault') },
+            ...(['name', ...REPORT_COLUMNS] as const).map((by) => ({ value: by, label: t(`prep.col.${by}`) })),
+          ]}
         />
       </label>
+      <dl
+        className="hairline mb-1 grid grid-cols-2 gap-x-4 gap-y-2 rounded-md border bg-paper-hover p-3 text-[13px] sm:grid-cols-4"
+        data-testid="prep-total"
+      >
+        <Figure label={t('prep.total', { n: formatNum(totals.people) })} value={formatKzt(Math.round(totals.amount))} note={t('prep.pcs', { n: qtyRu(totals.packs) })} />
+        <Figure label={t('prep.cardPromo')} value={formatKzt(Math.round(totals.promoAmount))} note={t('prep.pcs', { n: qtyRu(totals.promoPacks) })} />
+        <Figure label={t('prep.cardShownTotal')} value={formatNum(totals.shown)} />
+        <Figure label={t('prep.cardAcceptedTotal')} value={formatNum(totals.accepted)} />
+      </dl>
       <ul className="divide-y divide-ink-100" data-testid="prep-list">
         {rows.map((row, i) => {
           const open = openId === row.id

@@ -1,27 +1,20 @@
-// «Отчёт по фармацевтам» (Sasha, 03.12.2026): active days, sales, promo sales, tips shown and accepted of every
-// pharmacist for the chosen days; a row opens into each tip and each receipt. The substitutions block stays on
-// «Аналитика»; both pages keep one period in the address.
+// «Отчёт по фармацевтам» (Sasha, 03.12.2026): one table, a row per pharmacist with his eight columns for the chosen
+// days; a row opens into each tip and each receipt. 04.12.2026 Grigoriy found the first version unclear: the filter
+// buttons and the cards above the table are gone, the headings say what is counted, «Итого» stands on top.
+// The substitutions block stays on «Аналитика»; both pages keep one period in the address.
 
 import { useState } from 'react'
-import { Button, Empty, IconButton, Input, Metric, PageHeader } from '@/ui'
-import { IconBox, IconCheck, IconChevLeft, IconChevRight, IconPharmacist, IconReceipt } from '@/ui/icons'
+import { Button, Empty, IconButton, Input, PageHeader } from '@/ui'
+import { IconChevLeft, IconChevRight, IconPharmacist } from '@/ui/icons'
 import { describeError } from '@/lib/describeError'
 import { usePharmacistReport } from '@/lib/queries/dashboard'
 import { useT } from '@/i18n'
 import { formatKzt, formatNum } from '@/mocks/fixtures'
 import { PeriodBar } from './PeriodBar'
-import { PharmacistReportTable } from './PharmacistReportTable'
+import { useMediaQuery } from '@/lib/useMediaQuery'
+import { PharmacistReportTable, WIDE_REPORT } from './PharmacistReportTable'
 import { ruDay, useAnalyticsPeriod } from './analyticsPeriod'
-import { percentRu } from './pharmacistUsage'
-import {
-  DEFAULT_SORT,
-  REPORT_FILTERS,
-  filterReport,
-  reportTotals,
-  sortReport,
-  type ReportFilter,
-  type ReportSort,
-} from './pharmacistReport'
+import { hasWork, reportTotals, searchReport, sortReport, type ReportSort } from './pharmacistReport'
 
 const PAGE_SIZE = 25
 
@@ -29,11 +22,11 @@ export default function PharmacistReportPage() {
   const t = useT()
   const { period, today, setPeriod } = useAnalyticsPeriod()
   const query = usePharmacistReport(period)
-  const [sort, setSort] = useState<ReportSort>(DEFAULT_SORT)
-  const [filter, setFilter] = useState<ReportFilter>('all')
+  const [sort, setSort] = useState<ReportSort>(null)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [openId, setOpenId] = useState<string | null>(null)
+  const wide = useMediaQuery(WIDE_REPORT)
   const data = query.data
 
   const head = (
@@ -65,9 +58,9 @@ export default function PharmacistReportPage() {
     )
   }
 
-  const rows = sortReport(filterReport(data.rows, filter, search), sort)
-  const sum = reportTotals(data.rows)
-  const acceptedShare = sum.shown > 0 ? Math.round((sum.accepted / sum.shown) * 1000) / 10 : 0
+  const working = data.rows.filter(hasWork)
+  const rows = sortReport(searchReport(working, search), sort)
+  const totals = reportTotals(rows)
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const current = Math.min(page, pages - 1)
   const visible = rows.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE)
@@ -75,41 +68,6 @@ export default function PharmacistReportPage() {
     setPage(next)
     setOpenId(null)
   }
-
-  const figures = [
-    {
-      label: t('prep.mPeople'),
-      value: formatNum(sum.people),
-      sub: t('prep.mPeopleSub', { n: formatNum(sum.promoPeople) }),
-      accent: 'ink' as const,
-      icon: <IconPharmacist size={16} />,
-      help: t('prep.hPeople'),
-    },
-    {
-      label: t('prep.mSold'),
-      value: formatKzt(sum.amount),
-      sub: t('prep.pcs', { n: formatNum(Math.round(sum.packs)) }),
-      accent: 'green' as const,
-      icon: <IconReceipt size={16} />,
-      help: t('prep.hSold'),
-    },
-    {
-      label: t('prep.mPromo'),
-      value: formatKzt(sum.promoAmount),
-      sub: t('prep.pcs', { n: formatNum(Math.round(sum.promoPacks)) }),
-      accent: 'amber' as const,
-      icon: <IconBox size={16} />,
-      help: t('prep.hPromo'),
-    },
-    {
-      label: t('prep.mAccepted'),
-      value: formatNum(sum.accepted),
-      sub: t('prep.mAcceptedSub', { n: formatNum(sum.shown), v: percentRu(acceptedShare) }),
-      accent: 'green' as const,
-      icon: <IconCheck size={16} />,
-      help: t('prep.hAccepted'),
-    },
-  ]
 
   return (
     <div className="flex flex-col gap-5" data-testid="prep">
@@ -134,51 +92,13 @@ export default function PharmacistReportPage() {
           {t('prep.missing', { n: formatNum(data.missingDays) })}
         </p>
       )}
-      <dl className="card divide-y divide-ink-100 px-4 py-1 sm:hidden" data-testid="prep-kpis-phone">
-        {figures.map((figure) => (
-          <div key={figure.label} className="flex items-baseline justify-between gap-3 py-2">
-            <dt className="text-[12px] font-semibold text-ink-500">{figure.label}</dt>
-            <dd className="text-right">
-              <span className="num block whitespace-nowrap text-[16px] font-bold text-ink-900">{figure.value}</span>
-              <span className="text-[12px] text-ink-500">{figure.sub}</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className="hidden grid-cols-2 gap-3 sm:grid xl:grid-cols-4 xl:gap-4" data-testid="prep-kpis">
-        {figures.map((figure) => (
-          <Metric key={figure.label} {...figure} />
-        ))}
-      </div>
 
       <section className="card min-w-0 p-4 sm:p-5" aria-label={t('prep.title')}>
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <div
-            className="scrollbar-thin -mx-1 flex w-full gap-1.5 overflow-x-auto px-1 sm:mx-0 sm:w-auto sm:px-0"
-            role="group"
-            aria-label={t('prep.filterAria')}
-          >
-            {REPORT_FILTERS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={filter === id}
-                data-testid={`prep-filter-${id}`}
-                onClick={() => {
-                  setFilter(id)
-                  goTo(0)
-                }}
-                className={`h-9 shrink-0 whitespace-nowrap rounded-md border px-3 text-[13px] font-bold transition-colors ${
-                  filter === id
-                    ? 'border-ink-900 bg-ink-900 text-white'
-                    : 'hairline bg-paper-card text-ink-700 hover:bg-paper-hover'
-                }`}
-              >
-                {t(`prep.filter.${id}`)}
-              </button>
-            ))}
-          </div>
-          <div className="w-full sm:ml-auto sm:w-[280px]">
+        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="min-w-0 flex-1 basis-[320px] text-[13px] leading-5 text-ink-700" data-testid="prep-how">
+            {t(wide ? 'prep.how' : 'prep.howList')}
+          </p>
+          <div className="w-full sm:w-[280px]">
             <Input
               value={search}
               onChange={(e) => {
@@ -197,6 +117,7 @@ export default function PharmacistReportPage() {
           <div className={query.isFetching ? 'opacity-70' : ''}>
             <PharmacistReportTable
               rows={visible}
+              totals={totals}
               from={current * PAGE_SIZE + 1}
               sort={sort}
               onSort={(next) => {
@@ -212,7 +133,7 @@ export default function PharmacistReportPage() {
               aria-label={t('subst.pages')}
             >
               <span className="text-[12px] text-ink-500" data-testid="prep-count">
-                {t('prep.count', { n: formatNum(rows.length) })}
+                {t('prep.count', { n: formatNum(rows.length), z: formatNum(data.rows.length - working.length) })}
               </span>
               {pages > 1 && (
                 <span className="flex items-center gap-2">
