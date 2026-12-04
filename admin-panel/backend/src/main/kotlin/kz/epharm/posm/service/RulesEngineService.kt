@@ -81,6 +81,8 @@ class RulesEngineService(
     private val accCatalogTaxonomy: AccCatalogTaxonomy,
     /** Smart replacements (24.11.2026): no replacement for a product on a network promotion or that earns no less. */
     private val replacementGuard: kz.epharm.posm.guard.ReplacementGuard? = null,
+    /** Shared campaign windows (04.12.2026): no full PromoEntity load on every scan. Null in unit tests. */
+    private val promoWindows: kz.epharm.promo.repository.PromoWindowLookup? = null,
 ) {
     private val log = LoggerFactory.getLogger(RulesEngineService::class.java)
 
@@ -96,6 +98,10 @@ class RulesEngineService(
         val today = LocalDate.now(CAMPAIGN_ZONE)
         val activePromoIds =
             if (promoIds.isEmpty()) emptySet()
+            else if (promoWindows != null) promoWindows.windows(promoIds).values
+                .filter { it.runsOn(today, pilotTill) }
+                .map { it.id }
+                .toSet()
             else promoRepository.findAllById(promoIds)
                 .filter {
                     it.status == PromoStatus.active &&

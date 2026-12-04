@@ -5,6 +5,9 @@ import java.sql.Timestamp
 import kz.epharm.dashboard.dto.PromoDayDto
 import kz.epharm.dashboard.dto.PromoSalesDto
 import kz.epharm.mobile.earn.BonusNameKey
+import kz.epharm.shared.cache.TtlCache
+import kz.epharm.shared.cache.inReadWriteTransaction
+import java.time.Duration
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Component
@@ -20,8 +23,17 @@ import org.springframework.stereotype.Component
  */
 @Component
 class PromoSalesQuery(private val jdbc: NamedParameterJdbcTemplate) {
+    /**
+     * 04.12.2026: the scan unpacks every receipt line of the period (15 s on average, up to 172 s for a long period).
+     * The Analytics page asks for the same period again on every open and refresh; five minutes of staleness is fine
+     * for a sales report, so one scan per period serves everyone meanwhile.
+     */
+    private val cache = TtlCache<AnalyticsPeriod, PromoSalesDto>(Duration.ofMinutes(5))
 
-    fun between(period: AnalyticsPeriod): PromoSalesDto {
+    fun between(period: AnalyticsPeriod): PromoSalesDto =
+        if (inReadWriteTransaction()) load(period) else cache.get(period) { load(period) }
+
+    private fun load(period: AnalyticsPeriod): PromoSalesDto {
         // Inside the read-only transaction of the summary: an abandoned summary must not keep a connection either.
         jdbc.jdbcTemplate.execute(StatementLimit.PAGE)
         val params = MapSqlParameterSource()

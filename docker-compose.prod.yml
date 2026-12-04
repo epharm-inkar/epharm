@@ -392,6 +392,9 @@ services:
     container_name: epharm-postgres-exporter
     restart: always
     profiles: [monitoring]
+    # Per-table statistics cost 0.36 s of database time on every 15 s scrape (04.12.2026: the heaviest query on
+    # the server, 5.5 h in ten days) and no dashboard or alert reads them.
+    command: ["--no-collector.stat_user_tables", "--no-collector.statio_user_tables"]
     depends_on:
       postgres:
         condition: service_healthy
