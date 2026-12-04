@@ -148,6 +148,38 @@ describe('«Бонусы» tab', () => {
     expect(within(card).getByText('Хит')).toBeInTheDocument()
   })
 
+  it('shows the products of the month first, without a bonus unless a promo pays one', async () => {
+    const month = {
+      ...products.items[1],
+      productId: 'p-month',
+      name: 'Геделор сироп',
+      bonusKzt: 0,
+      kinds: [],
+      monthProduct: true,
+      inMyPharmacy: false,
+    }
+    const both = { ...products.items[0], productId: 'p-both', name: 'Омега 3', monthProduct: true }
+    const { calls } = server()
+    const fetchJson = vi.fn(async (path: string) => {
+      calls.push(path)
+      if (path.startsWith('/api/mobile/me/earn/products?'))
+        return { ...products, items: [month, both, ...products.items] }
+      if (path.startsWith('/api/mobile/me/earn/summary')) return summary(0)
+      if (path.startsWith('/api/mobile/me/earn/leaderboard')) return board
+      throw new Error(`unexpected ${path}`)
+    }) as unknown as <T>(path: string) => Promise<T>
+    render(<EarnSection fetchJson={fetchJson} />)
+    const section = await screen.findByRole('region', { name: 'Товары месяца' })
+    const monthCard = within(section).getByTestId('earn-product-p-month')
+    expect(within(monthCard).getByText('Товар месяца')).toBeInTheDocument()
+    expect(within(monthCard).queryByText(/^\+/)).not.toBeInTheDocument()
+    const bothCard = within(section).getByTestId('earn-product-p-both')
+    expect(within(bothCard).getByText('+200 ₸')).toBeInTheDocument()
+    expect(within(bothCard).getByText('Товар месяца')).toBeInTheDocument()
+    expect(within(section).queryByTestId('earn-product-p-tantum')).not.toBeInTheDocument()
+    expect(screen.getByTestId('earn-product-p-tantum')).toBeInTheDocument()
+  })
+
   it('switches the filter off and sorts by the bonus', async () => {
     const { fetchJson, calls } = server()
     const user = userEvent.setup()

@@ -12,6 +12,7 @@ import {
   Receipt,
   ShoppingBag,
   Sparkles,
+  Star,
   Store,
   Target,
   TrendingUp,
@@ -233,7 +234,9 @@ function ProductsTab({ fetchJson }: { fetchJson: EarnFetch }) {
     fetchJson,
     `/api/mobile/me/earn/products?sort=${sort}&mine=${mine}`,
   )
-  const items = list.data?.items ?? []
+  const all = list.data?.items ?? []
+  const month = all.filter((item) => item.monthProduct)
+  const items = all.filter((item) => !item.monthProduct)
   const maxSold = Math.max(1, ...(list.data?.items ?? []).map((item) => item.soldWeek))
   return (
     <div className="rounded-2xl bg-white p-4 shadow-card sm:p-5">
@@ -295,8 +298,29 @@ function ProductsTab({ fetchJson }: { fetchJson: EarnFetch }) {
         <Loading text={t('Загружаем товары…')} />
       ) : list.error ? (
         <Failure onRetry={list.retry} />
-      ) : items.length ? (
+      ) : all.length ? (
         <>
+          {month.length ? (
+            <section
+              className="mt-4 rounded-2xl bg-surface-warning/60 p-3 ring-1 ring-accent-amber/40"
+              aria-label={t('Товары месяца')}
+            >
+              <h3 className="flex items-center gap-1.5 text-sm font-black text-ink-900">
+                <Star size={15} className="fill-accent-amber text-accent-amber" />
+                {t('Товары месяца')}
+              </h3>
+              <p className="mt-0.5 text-[11px] leading-4 text-ink-600">
+                {t('Предлагайте покупателям в первую очередь')}
+              </p>
+              <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {month.map((item) => (
+                  <li key={item.productId}>
+                    <ProductCard item={item} maxSold={maxSold} onOpen={() => setOpen(item)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {items.slice(0, shown).map((item) => (
               <li key={item.productId}>
@@ -372,9 +396,11 @@ function ProductCard({
           <div className="line-clamp-2 text-sm font-extrabold leading-5 text-ink-900">
             {item.name}
           </div>
-          <span className="shrink-0 rounded-lg bg-recommendation-green px-2 py-1 text-xs font-black text-white">
-            +{money(item.bonusKzt)}
-          </span>
+          {item.bonusKzt > 0 ? (
+            <span className="shrink-0 rounded-lg bg-recommendation-green px-2 py-1 text-xs font-black text-white">
+              +{money(item.bonusKzt)}
+            </span>
+          ) : null}
         </div>
         <div className="mt-0.5 truncate text-[11px] text-ink-500">
           {[item.brand, item.volume].filter(Boolean).join(' · ')}
@@ -393,7 +419,12 @@ function ProductCard({
           </span>
         </div>
         <div className="mt-2 flex items-center justify-between">
-          <span className="flex gap-1">
+          <span className="flex flex-wrap gap-1">
+            {item.monthProduct ? (
+              <span className="chip inline-flex items-center gap-0.5 bg-accent-amber/20 text-[10px] text-surface-warning-strong">
+                <Star size={10} className="fill-current" /> {t('Товар месяца')}
+              </span>
+            ) : null}
             {item.kinds.map((kind) => (
               <span key={kind} className="chip chip-green text-[10px]">
                 {kind === 'crosssell' ? t('Допродажа') : t('Замена')}
@@ -450,9 +481,16 @@ function ProductSheet({
               {[product.brand, product.mnn, product.volume].filter(Boolean).join(' · ')}
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <span className="rounded-lg bg-recommendation-green px-2 py-1 text-xs font-black text-white">
-                {t('Бонус +{sum} за упаковку', { sum: money(product.bonusKzt) })}
-              </span>
+              {product.monthProduct ? (
+                <span className="inline-flex items-center gap-1 rounded-lg bg-accent-amber/20 px-2 py-1 text-xs font-black text-surface-warning-strong">
+                  <Star size={12} className="fill-current" /> {t('Товар месяца')}
+                </span>
+              ) : null}
+              {product.bonusKzt > 0 ? (
+                <span className="rounded-lg bg-recommendation-green px-2 py-1 text-xs font-black text-white">
+                  {t('Бонус +{sum} за упаковку', { sum: money(product.bonusKzt) })}
+                </span>
+              ) : null}
               {d?.rxOtc ? (
                 <span className="chip text-[10px]">
                   {d.rxOtc === 'rx' ? t('По рецепту') : t('Без рецепта')}
