@@ -42,6 +42,7 @@
     <Compile Include="..\App\Services\EpharmHelpContent.cs" Link="Services\EpharmHelpContent.cs" />
     <Compile Include="..\App\Services\TillDiagnostics.cs" Link="Services\TillDiagnostics.cs" />
     <Compile Include="..\Models\Posm\Playlist.cs" Link="Models\Playlist.cs" />
+    <Compile Include="..\Models\Posm\NewYearSeason.cs" Link="Models\NewYearSeason.cs" />
     <Compile Include="..\Models\Posm\Cdp.cs" Link="Models\Cdp.cs" />
     <Compile Include="..\Models\Posm\RecommendationPopupModel.cs" Link="Models\RecommendationPopupModel.cs" />
     <Compile Include="..\Models\ReceiptItem.cs" Link="Models\ReceiptItem.cs" />

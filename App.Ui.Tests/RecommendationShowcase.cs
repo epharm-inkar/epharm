@@ -134,4 +134,25 @@ internal static partial class Program
         };
         return application.Run();
     }
+
+    /// <summary>
+    /// The New Year popup for the owner to look at on his own screen: the five-and-five scenario, no auto-close,
+    /// a picture saved to the proof folder; the app ends when the window is closed with its cross.
+    /// </summary>
+    private static int RunNewYearLive(Application application)
+    {
+        application.Startup += async (_, _) =>
+        {
+            _screen = System.Windows.Forms.Screen.PrimaryScreen ?? throw new InvalidOperationException("No primary display.");
+            var window = new RecommendationWindow(ShowcaseScenarios[2].Offers(), 0, _screen, "Нұрсая Әбдіқалық");
+            window.ApplyNewYearTheme();
+            window.Closed += (_, _) => application.Shutdown(0);
+            RecommendationWindows.Add(window);
+            window.Show();
+            await Idle();
+            SaveOwnWindow(window, "new-year-live");
+            Console.WriteLine(Path.Combine(Output, "new-year-live.png"));
+        };
+        return application.Run();
+    }
 }
