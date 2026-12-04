@@ -115,13 +115,14 @@ class EarnServiceTest {
     }
 
     @Test fun `this month's products come first in the list's order, without a bonus, whatever the filter says`() {
-        every { data.monthProducts("2026-11") } returns listOf("p-month", "p-lorid")
+        every { data.monthProducts("2026-11") } returns listOf(EarnData.MonthProduct("p-month", "https://epharm.inkar.kz/earn-photos/m.webp"), EarnData.MonthProduct("p-lorid", null))
         stockMore(product("p-month", "Товар месяца"))
         val list = service.products("ph-me", EarnService.SORT_BONUS)
         assertEquals(listOf("p-month", "p-lorid", "p-tantum"), list.items.map { it.productId })
         val month = list.items[0]
         assertTrue(month.monthProduct)
         assertEquals(0, month.bonusKzt)
+        assertEquals("https://epharm.inkar.kz/earn-photos/m.webp", month.imageUrl, "the list's own picture when there is no promo picture")
         assertFalse(month.inMyPharmacy, "shown although not sold in this pharmacy")
         val both = list.items[1]
         assertTrue(both.monthProduct, "a bonus product that is also a product of the month keeps both")
@@ -131,7 +132,7 @@ class EarnServiceTest {
     }
 
     @Test fun `last month's products are not this month's`() {
-        every { data.monthProducts("2026-10") } returns listOf("p-month")
+        every { data.monthProducts("2026-10") } returns listOf(EarnData.MonthProduct("p-month", null))
         assertFalse(service.products("ph-me", onlyMine = false).items.any { it.monthProduct })
     }
 
