@@ -735,7 +735,8 @@ sale attribution or wallet eligibility. Redis/local presence expiry applies norm
   считаются; промо по `PromoProductsSql` (одно правило с блоком промо «Аналитики»)
   Продажи берутся из `pharmacist_sales_daily` (V133), а не из чеков: `PharmacistSalesDailyJob` считает по одному дню за
   запуск (сегодня раз в 10 минут, вчера раз в час, 35 дней раз в сутки, все дни при смене списка промо); `missingDays` =
-  дни, которые ещё не посчитаны. Запросы аналитики ограничены `StatementLimit` (15 с, задача 30 с)
+  дни, которые ещё не посчитаны. Запросы аналитики ограничены `StatementLimit` (15 с, задача 30 с); отчёт и его
+  разворот идут через `ReportGate`: не больше 3 одновременно, остальные ждут до 20 с, потом 503
 - `/api/admin/dashboard/pharmacist-report/events?pharmacistId&kind=all|shown|accepted|sales|promo&page&size&from&to` —
   каждый показ и каждый чек за строкой отчёта, с теми же правилами и счётчиками
 - `/api/admin/dashboard/recommendations` — конверсия показ→продажа + время до продажи (V032)

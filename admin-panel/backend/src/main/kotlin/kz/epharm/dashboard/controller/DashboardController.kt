@@ -11,6 +11,7 @@ import kz.epharm.dashboard.service.PharmacistEventKind
 import kz.epharm.dashboard.service.PharmacistEventsQuery
 import kz.epharm.dashboard.service.PharmacistReportQuery
 import kz.epharm.dashboard.service.RecommendationAnalyticsService
+import kz.epharm.dashboard.service.ReportGate
 import kz.epharm.dashboard.service.SubstitutionSellersQuery
 import kz.epharm.dashboard.service.TillPresenceQuery
 import org.springframework.web.bind.annotation.GetMapping
@@ -29,6 +30,7 @@ class DashboardController(
     private val substitutionSellersQuery: SubstitutionSellersQuery,
     private val pharmacistReportQuery: PharmacistReportQuery,
     private val pharmacistEventsQuery: PharmacistEventsQuery,
+    private val reportGate: ReportGate,
 ) {
 
     /** `from`/`to`: Almaty days, both included (YYYY-MM-DD); without them the last `app.analytics.window-days`. */
@@ -57,7 +59,7 @@ class DashboardController(
     fun pharmacistReport(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
-    ): PharmacistReportDto = pharmacistReportQuery.between(from, to)
+    ): PharmacistReportDto = reportGate.run { pharmacistReportQuery.between(from, to) }
 
     /** Each tip and each receipt behind one row of the report, the newest first. */
     @GetMapping("/pharmacist-report/events")
@@ -68,7 +70,7 @@ class DashboardController(
         @RequestParam(required = false, defaultValue = "20") size: Int,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
-    ): PharmacistEventsDto = pharmacistEventsQuery.page(pharmacistId, from, to, kind, page, size)
+    ): PharmacistEventsDto = reportGate.run { pharmacistEventsQuery.page(pharmacistId, from, to, kind, page, size) }
 
     /**
      * Аналитика «Показано рекомендаций» (Задача 1 + 1.2): конверсия показ→продажа, время до

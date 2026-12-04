@@ -8,7 +8,7 @@ All notable production changes to Epharm are recorded here. The format follows
 ### Fixed
 
 - The report by pharmacist reads sums by day (`pharmacist_sales_daily`, V133) computed in the background, one day per run;
-  analytics statements are limited to 15 seconds. 03.12.2026: v0.2.73 was rolled back, the report held the connection pool.
+  analytics statements are limited to 15 seconds, and the report takes at most 3 of the 10 database connections. 03.12.2026: v0.2.73 was rolled back, the report held the connection pool.
 - Bonuses since December and the Analytics promo block: a promo product sold under an internal Standard-N barcode
   (8811…) is found by its exact name (03.12.2026: a third of the bonuses was not shown, for example Лифта and Тайлолфен).
 
