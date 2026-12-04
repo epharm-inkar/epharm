@@ -10,10 +10,18 @@ import kz.epharm.dashboard.service.DashboardService
 import kz.epharm.dashboard.service.PharmacistEventKind
 import kz.epharm.dashboard.service.PharmacistEventsQuery
 import kz.epharm.dashboard.service.PharmacistReportQuery
+import kz.epharm.dashboard.service.PharmacistReportWorkbook
 import kz.epharm.dashboard.service.RecommendationAnalyticsService
 import kz.epharm.dashboard.service.ReportGate
 import kz.epharm.dashboard.service.SubstitutionSellersQuery
 import kz.epharm.dashboard.service.TillPresenceQuery
+import kz.epharm.auth.security.AdminPrincipal
+import kz.epharm.reporting.xlsx.ReportWorkbook
+import org.slf4j.LoggerFactory
+import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -72,6 +80,24 @@ class DashboardController(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
     ): PharmacistEventsDto = reportGate.run { pharmacistEventsQuery.page(pharmacistId, from, to, kind, page, size) }
 
+    /** The same report as Excel (Sasha, 04.12.2026): who can open the report can take it with him. */
+    @GetMapping("/pharmacist-report.xlsx", produces = [ReportWorkbook.MIME])
+    fun pharmacistReportXlsx(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
+        @AuthenticationPrincipal actor: AdminPrincipal,
+    ): ResponseEntity<ByteArray> {
+        val report = reportGate.run { pharmacistReportQuery.between(from, to) }
+        val bytes = PharmacistReportWorkbook.render(report)
+        // Metadata only, as every export: no names or figures.
+        log.info("report_export actor={} report=pharmacist_report rows={} bytes={} from={} to={}",
+            actor.userId, report.rows.size, bytes.size, report.from, report.to)
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(ReportWorkbook.MIME))
+            .header(HttpHeaders.CACHE_CONTROL, "no-store")
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"${PharmacistReportWorkbook.filename(report)}\"")
+            .header("X-Content-Type-Options", "nosniff").body(bytes)
+    }
+
     /**
      * Аналитика «Показано рекомендаций» (Задача 1 + 1.2): конверсия показ→продажа, время до
      * продажи и постраничный журнал показов/продаж. `limit` оставлен как совместимый alias
@@ -85,4 +111,6 @@ class DashboardController(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
     ): RecommendationAnalyticsDto = recommendationAnalyticsService.analytics(page, limit ?: size, from, to)
+
+    private val log = LoggerFactory.getLogger(javaClass)
 }

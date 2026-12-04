@@ -5,6 +5,11 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- «Скачать в Excel» on the report by pharmacist: the rows and columns of the page for the chosen days, «Итого»
+  below the list and a sheet that says how each figure is counted.
+
 ### Changed
 
 - The report by pharmacist is one table with Sasha's columns, full headings and an «Итого» row; the filter buttons and
