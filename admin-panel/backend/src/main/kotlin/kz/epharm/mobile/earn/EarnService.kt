@@ -160,7 +160,10 @@ class EarnService(
      * A product of the list: a promo product with the active rules that recommend it (none when the promo has no
      * substitution pairs, its bonus is still paid for any sale), and/or a «Товар месяца» at [monthPosition].
      */
-    private class Offer(val product: ProductEntity, val promo: PromoEntity?, val rules: List<RuleEntity>, val monthPosition: Int? = null) {
+    private class Offer(
+        val product: ProductEntity, val promo: PromoEntity?, val rules: List<RuleEntity>,
+        val monthPosition: Int? = null, val monthImage: String? = null,
+    ) {
         fun dto(soldWeek: BigDecimal?, inMyPharmacy: Boolean, hit: Boolean) = EarnProductDto(
             productId = product.id,
             name = product.name,
@@ -168,7 +171,7 @@ class EarnService(
             mnn = product.mnn,
             volume = product.volume,
             priceKzt = product.price,
-            imageUrl = promo?.overrideImage?.takeIf { it.isNotBlank() } ?: promo?.productImage?.takeIf { it.isNotBlank() },
+            imageUrl = promo?.overrideImage?.takeIf { it.isNotBlank() } ?: promo?.productImage?.takeIf { it.isNotBlank() } ?: monthImage,
             bonusKzt = rules.maxOfOrNull { it.bonus } ?: promo?.pharmacistBonus?.toInt() ?: 0,
             kinds = rules.map { it.type.name }.distinct().sorted(),
             campaignTitle = promo?.title,
@@ -179,7 +182,7 @@ class EarnService(
             monthProduct = monthPosition != null,
         )
 
-        fun asMonthProduct(position: Int) = Offer(product, promo, rules, position)
+        fun asMonthProduct(position: Int, image: String?) = Offer(product, promo, rules, position, image)
     }
 
     /**
@@ -208,13 +211,14 @@ class EarnService(
     /** The bonus products plus this month's «Товары месяца» (Almaty month), which may have no bonus at all. */
     private fun listed(): Map<String, Offer> {
         val offers = offers()
-        val month = YearMonth.now(clock.withZone(ALMATY)).toString()
-        val monthIds = cached("month|$month", MONTH_TTL) { data.monthProducts(month) }
-        if (monthIds.isEmpty()) return offers
-        val missing = products.findAllById(monthIds.filter { it !in offers }.toSet()).associateBy { it.id }
-        val position = monthIds.withIndex().associate { it.value to it.index }
-        return offers.mapValues { (id, offer) -> position[id]?.let(offer::asMonthProduct) ?: offer } +
-            missing.mapValues { (id, product) -> Offer(product, null, emptyList(), position.getValue(id)) }
+        val monthKey = YearMonth.now(clock.withZone(ALMATY)).toString()
+        val month = cached("month|$monthKey", MONTH_TTL) { data.monthProducts(monthKey) }
+        if (month.isEmpty()) return offers
+        val missing = products.findAllById(month.map { it.productId }.filter { it !in offers }.toSet()).associateBy { it.id }
+        val position = month.withIndex().associate { it.value.productId to it.index }
+        val image = month.associate { it.productId to it.imageUrl }
+        return offers.mapValues { (id, offer) -> position[id]?.let { offer.asMonthProduct(it, image[id]) } ?: offer } +
+            missing.mapValues { (id, product) -> Offer(product, null, emptyList(), position.getValue(id), image[id]) }
     }
 
     /** Receipt lines name a product by catalogue id, barcode or Standard-N id: all three point back to the product. */

@@ -224,10 +224,13 @@ function statusText(t: Translate, s: EarnSummary) {
 
 // ── товары с бонусом ────────────────────────────────────────────────────────
 
+type ProductsView = 'bonus' | 'month'
+
 function ProductsTab({ fetchJson }: { fetchJson: EarnFetch }) {
   const t = useLearnerT()
   const [mine, setMine] = useState(true)
   const [sort, setSort] = useState<EarnSort>('sales')
+  const [view, setView] = useState<ProductsView | null>(null)
   const [open, setOpen] = useState<EarnProduct | null>(null)
   const [shown, setShown] = useState(PAGE)
   const list = useLoad<EarnProducts>(
@@ -236,95 +239,110 @@ function ProductsTab({ fetchJson }: { fetchJson: EarnFetch }) {
   )
   const all = list.data?.items ?? []
   const month = all.filter((item) => item.monthProduct)
-  const items = all.filter((item) => !item.monthProduct)
-  const maxSold = Math.max(1, ...(list.data?.items ?? []).map((item) => item.soldWeek))
+  const bonus = all.filter((item) => item.bonusKzt > 0)
+  // Ivan's products of the month open first while there are any (owner, 04.12.2026: two tabs to choose from).
+  const current: ProductsView = view ?? (month.length ? 'month' : 'bonus')
+  const items = current === 'month' ? month : bonus
+  const choose = (next: ProductsView) => {
+    setView(next)
+    setShown(PAGE)
+  }
   return (
     <div className="rounded-2xl bg-white p-4 shadow-card sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex cursor-pointer items-start gap-3">
-          <input
-            type="checkbox"
-            role="switch"
-            className="peer sr-only"
-            checked={mine}
-            onChange={(event) => {
-              setMine(event.target.checked)
-              setShown(PAGE)
-            }}
-          />
-          <span
-            aria-hidden
-            className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition ${mine ? 'bg-brand-green-600' : 'bg-ink-200'} peer-focus-visible:ring-2 peer-focus-visible:ring-ink-400`}
-          >
-            <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${mine ? 'left-[22px]' : 'left-0.5'}`}
-            />
-          </span>
-          <span>
-            <span className="flex items-center gap-1.5 text-sm font-extrabold text-ink-900">
-              <Store size={15} /> {t('Есть в моей аптеке')}
-            </span>
-            <span className="mt-0.5 block text-[11px] leading-4 text-ink-500">
-              {t('По продажам вашей аптеки за {days} дней', {
-                days: list.data?.availabilityDays ?? 30,
-              })}
-            </span>
-          </span>
-        </label>
-        <div className="flex gap-1 rounded-xl bg-paper-hover p-1" aria-label={t('Сортировка')}>
+      {month.length ? (
+        <div className="mb-4 flex gap-1 rounded-xl bg-paper-hover p-1" role="tablist" aria-label={t('Списки товаров')}>
           {(
             [
-              ['sales', t('Чаще продают'), TrendingUp],
-              ['bonus', t('Больше бонус'), Coins],
+              ['month', t('Товары месяца'), month.length, Star],
+              ['bonus', t('С бонусом'), bonus.length, Coins],
             ] as const
-          ).map(([id, label, Icon]) => (
+          ).map(([id, label, count, Icon]) => (
             <button
               key={id}
               type="button"
-              aria-pressed={sort === id}
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition ${sort === id ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}
-              onClick={() => {
-                setSort(id)
-                setShown(PAGE)
-              }}
+              role="tab"
+              aria-selected={current === id}
+              className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-extrabold transition sm:text-sm ${current === id ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}
+              onClick={() => choose(id)}
             >
-              <Icon size={14} /> {label}
+              <Icon size={15} className={id === 'month' ? 'fill-accent-amber text-accent-amber' : ''} />
+              <span className="truncate">{label}</span>
+              <span className="rounded-full bg-ink-100 px-1.5 text-[10px] font-black text-ink-600">{count}</span>
             </button>
           ))}
         </div>
-      </div>
+      ) : null}
+
+      {current === 'month' ? (
+        <p className="text-xs leading-5 text-ink-600">
+          {t('Товары, которые сеть продвигает в этом месяце. Предлагайте их покупателям в первую очередь.')}
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              role="switch"
+              className="peer sr-only"
+              checked={mine}
+              onChange={(event) => {
+                setMine(event.target.checked)
+                setShown(PAGE)
+              }}
+            />
+            <span
+              aria-hidden
+              className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition ${mine ? 'bg-brand-green-600' : 'bg-ink-200'} peer-focus-visible:ring-2 peer-focus-visible:ring-ink-400`}
+            >
+              <span
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${mine ? 'left-[22px]' : 'left-0.5'}`}
+              />
+            </span>
+            <span>
+              <span className="flex items-center gap-1.5 text-sm font-extrabold text-ink-900">
+                <Store size={15} /> {t('Есть в моей аптеке')}
+              </span>
+              <span className="mt-0.5 block text-[11px] leading-4 text-ink-500">
+                {t('По продажам вашей аптеки за {days} дней', {
+                  days: list.data?.availabilityDays ?? 30,
+                })}
+              </span>
+            </span>
+          </label>
+          <div className="flex gap-1 rounded-xl bg-paper-hover p-1" aria-label={t('Сортировка')}>
+            {(
+              [
+                ['sales', t('Чаще продают'), TrendingUp],
+                ['bonus', t('Больше бонус'), Coins],
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={sort === id}
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition ${sort === id ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}
+                onClick={() => {
+                  setSort(id)
+                  setShown(PAGE)
+                }}
+              >
+                <Icon size={14} /> {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {list.loading ? (
         <Loading text={t('Загружаем товары…')} />
       ) : list.error ? (
         <Failure onRetry={list.retry} />
-      ) : all.length ? (
+      ) : items.length ? (
         <>
-          {month.length ? (
-            <section
-              className="mt-4 rounded-2xl bg-surface-warning/60 p-3 ring-1 ring-accent-amber/40"
-              aria-label={t('Товары месяца')}
-            >
-              <h3 className="flex items-center gap-1.5 text-sm font-black text-ink-900">
-                <Star size={15} className="fill-accent-amber text-accent-amber" />
-                {t('Товары месяца')}
-              </h3>
-              <p className="mt-0.5 text-[11px] leading-4 text-ink-600">
-                {t('Предлагайте покупателям в первую очередь')}
-              </p>
-              <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {month.map((item) => (
-                  <li key={item.productId}>
-                    <ProductCard item={item} maxSold={maxSold} onOpen={() => setOpen(item)} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
           <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {items.slice(0, shown).map((item) => (
               <li key={item.productId}>
-                <ProductCard item={item} maxSold={maxSold} onOpen={() => setOpen(item)} />
+                <ProductCard item={item} onOpen={() => setOpen(item)} />
               </li>
             ))}
           </ul>
@@ -366,15 +384,7 @@ function ProductsTab({ fetchJson }: { fetchJson: EarnFetch }) {
   )
 }
 
-function ProductCard({
-  item,
-  maxSold,
-  onOpen,
-}: {
-  item: EarnProduct
-  maxSold: number
-  onOpen: () => void
-}) {
+function ProductCard({ item, onOpen }: { item: EarnProduct; onOpen: () => void }) {
   const t = useLearnerT()
   return (
     <button
@@ -405,18 +415,9 @@ function ProductCard({
         <div className="mt-0.5 truncate text-[11px] text-ink-500">
           {[item.brand, item.volume].filter(Boolean).join(' · ')}
         </div>
-        <div className="mt-2 flex items-center gap-2">
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink-100">
-            <div
-              className="h-full rounded-full bg-brand-green-500"
-              style={{
-                width: `${Math.max(item.soldWeek ? 6 : 0, Math.round((item.soldWeek / maxSold) * 100))}%`,
-              }}
-            />
-          </div>
-          <span className="shrink-0 text-[11px] font-bold text-ink-500">
-            {t('{count} уп. за неделю', { count: item.soldWeek })}
-          </span>
+        <div className="mt-2 flex items-center gap-1 text-[11px] font-bold text-ink-500">
+          <TrendingUp size={13} className="shrink-0" />
+          {t('Сеть продала за неделю: {count} уп.', { count: item.soldWeek.toLocaleString('ru-RU') })}
         </div>
         <div className="mt-2 flex items-center justify-between">
           <span className="flex flex-wrap gap-1">
