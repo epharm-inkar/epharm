@@ -35,6 +35,12 @@ pharmacy stock and hides such offers.
   `docker run -d --name epharm-fb25-test -p 127.0.0.1:13050:3050 -e ISC_PASSWORD=<password> -e FIREBIRD_DATABASE=stock.fdb jacobalberty/firebird:2.5-ss`,
   a `WAREBASE` with 40 000 lots, plan `W INDEX (WAREBASE_IDX3)`.
 
+
+Reports. The server records every offer it sends; the till confirms only those it showed (`POST
+/recommendations/{id}/shown`). Offers from an answer with the stock check carry `stock_checked` and count as shown only
+once confirmed or sold: reports read the view `recommendation_shows` (V136), never the table, and attribution skips an
+unconfirmed stock-checked offer. A one-off SQL count of shows must read `recommendation_shows` too.
+
 ## Receipts that never reached the server: 1.0.104 (02.12.2026)
 
 On 01.12.2026 the network printed 33 175 receipts in Standard-N and 3 839 (11.6%) never reached ePharm. Three causes:

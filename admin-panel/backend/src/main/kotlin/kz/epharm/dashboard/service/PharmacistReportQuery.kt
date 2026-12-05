@@ -165,7 +165,7 @@ class PharmacistReportQuery(
         val TIPS = """
             SELECT COALESCE(NULLIF(e.pharmacist_id, ''), s.pharmacist_id, '') AS pharmacist_id, e.pharmacy_id,
                    COUNT(*) AS shown, COUNT(*) FILTER (WHERE e.sold_at IS NOT NULL) AS accepted
-            FROM recommendation_events e
+            FROM recommendation_shows e
             LEFT JOIN pos_sales s ON s.id = e.sale_id
             WHERE e.shown_at >= :since AND e.shown_at < :until
             GROUP BY 1, 2
@@ -178,7 +178,7 @@ class PharmacistReportQuery(
                 WHERE pharmacist_id <> '' AND day BETWEEN CAST(:firstDay AS date) AND CAST(:lastDay AS date)
                 UNION
                 SELECT r.pharmacist_id, (r.shown_at AT TIME ZONE 'Asia/Almaty')::date
-                FROM recommendation_events r
+                FROM recommendation_shows r
                 WHERE r.pharmacist_id <> '' AND r.shown_at >= :since AND r.shown_at < :until
                 UNION
                 SELECT t.pharmacist_id, (t.created_at AT TIME ZONE 'Asia/Almaty')::date

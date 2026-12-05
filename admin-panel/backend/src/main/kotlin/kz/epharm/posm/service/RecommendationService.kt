@@ -141,7 +141,7 @@ class RecommendationService(
         val localOutOfStock = ranked.filter { isConfirmedOutOfStock(it.recommend, merchContext.balances, balanceBarcodes) }
         val selectedLocal = ranked.filterNot { it in localOutOfStock }
         val localDtos = selectedLocal.map { m ->
-            val event = upsertShownEvent(req, m)
+            val event = upsertShownEvent(req, m, stockFilter)
             val card = m.rule.card
             val (goalText, goalBonus) = buildGoal(card, req.pharmacistId, m.rule.id, periodStart)
             RecommendationDto(
@@ -203,7 +203,7 @@ class RecommendationService(
                     .thenBy { it.candidate.id })
                 .distinctBy { it.recommend.id }
                 .take(remaining.coerceAtLeast(0))
-                .map { externalRecommendationDto(req, it, merchContext.balances, balanceBarcodes) }
+                .map { externalRecommendationDto(req, it, merchContext.balances, balanceBarcodes, stockFilter) }
                 .toList()
         }
         val conflicts = matchResult.conflicts.map {
@@ -354,13 +354,14 @@ class RecommendationService(
         external: ExternalRecommendation,
         balances: List<MerchProductBalance>,
         balanceBarcodes: Map<String, ProductEntity?>,
+        stockChecked: Boolean = false,
     ): RecommendationDto {
         val candidate = external.candidate
         val ruleId = "merch:${candidate.id}"
         val triggerIdentity = external.triggerProduct?.id
             ?: candidate.triggerBarcode?.trim()?.let { "ean:$it" }
             ?: candidate.triggerIpartId?.trim()?.let { "ipart:$it" }
-        val event = upsertExternalShownEvent(req, ruleId, triggerIdentity, external)
+        val event = upsertExternalShownEvent(req, ruleId, triggerIdentity, external, stockChecked)
         return RecommendationDto(
             eventId = event.id,
             ruleId = ruleId,
@@ -550,7 +551,7 @@ class RecommendationService(
      * показано в этом чеке и решение ещё не принято — переиспользуем существующее событие
      * (касса дёргает /recommend на каждый товар, не плодим дубли).
      */
-    private fun upsertShownEvent(req: RecommendRequest, m: RuleMatch): RecommendationEventEntity {
+    private fun upsertShownEvent(req: RecommendRequest, m: RuleMatch, stockChecked: Boolean = false): RecommendationEventEntity {
         val existing = eventRepository.findFirstBySessionIdAndRuleIdAndTriggerSkuOrderByShownAtDesc(
             req.sessionId, m.rule.id, m.triggerSku,
         )
@@ -568,6 +569,7 @@ class RecommendationService(
             recommendName = m.recommend.name,
             expectedAmount = m.recommend.price.toLong(),
             bonus = m.rule.bonus.toLong(),
+            stockChecked = stockChecked,
         ).also {
             it.kind = if (m.rule.type.name == "crosssell") RecommendationKind.crosssell else RecommendationKind.substitution
         }
@@ -579,6 +581,7 @@ class RecommendationService(
         ruleId: String,
         triggerIdentity: String?,
         external: ExternalRecommendation,
+        stockChecked: Boolean = false,
     ): RecommendationEventEntity {
         val safeTrigger = triggerIdentity?.take(64)
         val existing = eventRepository.findFirstBySessionIdAndRuleIdAndTriggerSkuOrderByShownAtDesc(
@@ -600,6 +603,7 @@ class RecommendationService(
             recommendName = external.recommend.name,
             expectedAmount = external.recommend.price.toLong(),
             bonus = external.candidate.bonus.toLong(),
+            stockChecked = stockChecked,
         ).also {
             it.kind = if (external.candidate.kind == "crosssell") {
                 RecommendationKind.crosssell

@@ -142,7 +142,7 @@ class PharmacistEventsQuery(
             SELECT * FROM (
                 SELECT TRUE AS is_tip, e.id, COALESCE(e.displayed_at, e.shown_at) AS at,
                        e.sold_at IS NOT NULL AS accepted, FALSE AS refund, FALSE AS promo
-                FROM recommendation_events e
+                FROM recommendation_shows e
                 LEFT JOIN pos_sales s ON s.id = e.sale_id
                 WHERE e.shown_at >= :since AND e.shown_at < :until
                   AND (e.pharmacist_id = :id OR (e.pharmacist_id = '' AND s.pharmacist_id = :id))
@@ -161,7 +161,7 @@ class PharmacistEventsQuery(
             SELECT e.id, COALESCE(e.displayed_at, e.shown_at) AS at, e.expected_amount, e.sold_at IS NOT NULL AS accepted,
                    e.seconds_to_sale, COALESCE(NULLIF(e.recommend_name, ''), r.name, e.recommend_sku) AS title,
                    COALESCE(NULLIF(e.trigger_name, ''), t.name) AS trigger_name, COALESCE(p.name, '') AS pharmacy_name
-            FROM recommendation_events e
+            FROM recommendation_shows e
             LEFT JOIN products r ON r.id = e.recommend_sku
             LEFT JOIN products t ON t.id = e.trigger_sku
             LEFT JOIN pharmacies p ON p.id = e.pharmacy_id
@@ -181,7 +181,7 @@ class PharmacistEventsQuery(
             FROM pos_sales s
             LEFT JOIN (
                 SELECT e.sale_id, jsonb_agg(DISTINCT COALESCE(NULLIF(e.recommend_name, ''), e.recommend_sku)) AS tips
-                FROM recommendation_events e
+                FROM recommendation_shows e
                 WHERE e.sold_at IS NOT NULL AND e.sale_id IN (:ids)
                 GROUP BY 1
             ) closed ON closed.sale_id = s.id

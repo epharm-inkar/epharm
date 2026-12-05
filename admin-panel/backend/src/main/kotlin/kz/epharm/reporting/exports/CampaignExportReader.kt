@@ -21,7 +21,7 @@ class CampaignExportReader(private val campaigns: CampaignReportService, private
         val report = campaigns.report(id, from, to)
         val start = from.atStartOfDay(ZoneId.of(report.timezone)).toInstant()
         val rows = jdbc.query("""SELECT DISTINCT nullif(e.pharmacy_id,'') AS pharmacy_id,h.name,h.city,h.addr
-            FROM recommendation_events e JOIN rules r ON r.id=e.rule_id AND r.promo_id=:id
+            FROM recommendation_shows e JOIN rules r ON r.id=e.rule_id AND r.promo_id=:id
             LEFT JOIN pharmacies h ON h.id=e.pharmacy_id
             WHERE e.kind IN ('substitution','crosssell') AND ((e.shown_at>=:since AND e.shown_at<:until)
                 OR (e.displayed_at>=:since AND e.displayed_at<:until))

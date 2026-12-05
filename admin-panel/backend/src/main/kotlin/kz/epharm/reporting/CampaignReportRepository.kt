@@ -38,7 +38,7 @@ class CampaignReportRepository(private val jdbc: NamedParameterJdbcTemplate) {
         WITH scoped AS (
             SELECT e.*, s.id AS verified_sale_id,
                    (s.id IS NOT NULL AND s.printed_at < :until) AS valid_sale
-            FROM recommendation_events e
+            FROM recommendation_shows e
             JOIN rules r ON r.id=e.rule_id AND r.promo_id=:id
             LEFT JOIN pos_sales s ON s.id=e.sale_id
                 AND s.pharmacy_id=e.pharmacy_id AND s.session_id=e.session_id

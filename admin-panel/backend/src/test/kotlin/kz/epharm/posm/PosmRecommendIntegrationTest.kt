@@ -85,6 +85,8 @@ class PosmRecommendIntegrationTest {
     @Autowired private lateinit var pendingBonusRepository: PendingBonusRepository
     @Autowired private lateinit var eventRepository: RecommendationEventRepository
     @Autowired private lateinit var jdbc: JdbcTemplate
+    @Autowired private lateinit var recommendationService: kz.epharm.posm.service.RecommendationService
+    @Autowired private lateinit var entityManager: jakarta.persistence.EntityManager
 
     // EAN-13 штрих-коды демо-товаров (по ним матчится корзина кассы).
     private val barBio = "4603423004936"
@@ -226,6 +228,38 @@ class PosmRecommendIntegrationTest {
         assertEquals(listOf("WARE-STOCK-A", "WARE-STOCK-B"), offer.recommendWareIds)
         // A product without an ACC barcode gets no ids: the till then checks it by barcode.
         assertTrue(result.recommendations.single { it.recommendSku == "p_zen2" }.recommendWareIds.isEmpty())
+    }
+
+    @Test
+    fun `an offer from a stock-checked answer counts as shown only once the till showed it`() {
+        productRepository.save(product("p_stock", "Товар с остатком", 2000, "4871111111116"))
+        ruleRepository.save(rule("r_stock", RuleType.substitution, trigger("p_olda"), "p_stock", 300))
+        val cart = listOf(CartItemDto(sku = "p_olda", barcode = barOlda, name = "Старый бренд А"))
+        // The test runs in one transaction: flush JPA writes before reading the view with plain SQL.
+        fun shows(): Long {
+            entityManager.flush()
+            return jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_shows", Long::class.java)!!
+        }
+
+        val body = mockMvc.perform(
+            post("/api/posm/recommend").header("X-Posm-Key", POSM_KEY).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req("s-stock", cart).copy(stockFilter = true))),
+        ).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8)
+        val checked = objectMapper.readValue(body, RecommendResponse::class.java)
+        assertTrue(checked.stockFilter)
+        assertTrue(checked.recommendations.size >= 2)
+        assertTrue(checked.recommendations.all { eventRepository.findById(it.eventId).get().stockChecked })
+        // The till hides what its pharmacy does not have: nothing is a show until it confirms one.
+        assertEquals(0L, shows())
+        val shown = checked.recommendations.first { it.recommendSku == "p_stock" }
+        // The till's confirmation (POST /recommendations/{id}/shown calls exactly this).
+        recommendationService.markDisplayed(shown.eventId, java.time.Instant.parse("2026-12-05T12:00:00Z"))
+        assertEquals(1L, shows())
+
+        // An answer without the stock check counts as before.
+        val plain = recommend("s-plain", cart)
+        assertTrue(plain.recommendations.none { eventRepository.findById(it.eventId).get().stockChecked })
+        assertEquals(1L + plain.recommendations.size, shows())
     }
 
     @Test
