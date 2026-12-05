@@ -112,6 +112,7 @@ public partial class MainWindow
         state.AppendLine($"Windows: {Environment.OSVersion.VersionString}, 64 бит: {Environment.Is64BitOperatingSystem}, компьютер: {Environment.MachineName}");
         state.AppendLine($"Аптека: {_posmConfig?.PharmacyId}, касса: {_posmConfig?.ResolveDeviceId()}");
         state.AppendLine($"Стандарт-Н (кто продаёт): {StaffSourceStatus}");
+        state.AppendLine($"Остатки Стандарт-Н: {StockStatus}");
         state.AppendLine($"Пользователь Стандарт-Н на кассе: {(_currentPharmacistId ?? "").Trim()}");
         state.AppendLine($"Технические работы: {(_noticeState?.Maintenance?.ToString() ?? "неизвестно")}");
         state.AppendLine($"Свободно на диске C: {FreeDiskMb("C:\\")} МБ, память процесса: {Environment.WorkingSet / (1024 * 1024)} МБ");
@@ -136,6 +137,8 @@ public partial class MainWindow
             new("receipts-listing.txt", Text: TillDiagnostics.Listing(receipts)),
             new("observed-groups.json", SourcePath: receipts == null ? null : System.IO.Path.Combine(receipts, "observed-groups", "groups.json"), MaxBytes: 512 * 1024),
             new("standardn-identity-diagnostics.txt", SourcePath: @"C:\Epharm\standardn-identity-diagnostics.txt", MaxBytes: 256 * 1024),
+            new("standardn-stock-schema.txt", Text: _stockDb?.StockSchemaText() ?? "остатки не используются"),
+            new("standardn-stock.csv", Text: _stockDb?.StockResearchCsv() ?? "остатки не используются"),
         };
     }
 

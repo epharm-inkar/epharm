@@ -46,6 +46,11 @@ data class RecommendRequest(
     val cart: List<CartItemDto> = emptyList(),
     @field:jakarta.validation.constraints.Pattern(regexp = "[a-f0-9]{64}")
     val sourceNamespace: String? = null,
+    /**
+     * The till reads its own Standard-N stock and hides offers that are not in stock (1.0.107, owner 05.12.2026).
+     * The server then sends more candidates per basket product, so the till still has five to show.
+     */
+    val stockFilter: Boolean = false,
 )
 
 /** Строка таблицы «Сравнение» в карточке. Зеркалит C# ComparisonRow. */
@@ -89,6 +94,8 @@ data class RecommendationDto(
     val balance: ProductBalanceDto? = null,
     /** Exact aliases of this same catalogue product; legacy clients retain recommendBarcode. */
     val recommendBarcodes: List<String> = emptyList(),
+    /** Standard-N WARE_IDs of the recommended product («Каталог АСС»); the till sums its stock lots by them. */
+    val recommendWareIds: List<String> = emptyList(),
 )
 
 /**
@@ -125,6 +132,8 @@ data class RecommendResponse(
     val recommendations: List<RecommendationDto>,
     val conflicts: List<ConflictDto> = emptyList(),
     val rewardEvidenceProtocol: Int? = null,
+    /** The till may hide offers out of its own stock (request asked for it and the server switch is on). */
+    val stockFilter: Boolean = false,
 )
 
 /** Результат рекомендации: фармацевт принял замену/cross-sell или пропустил. */

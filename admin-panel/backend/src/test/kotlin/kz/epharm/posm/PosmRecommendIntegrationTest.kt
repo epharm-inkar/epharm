@@ -216,6 +216,19 @@ class PosmRecommendIntegrationTest {
     }
 
     @Test
+    fun `the till gets the Standard-N ids of the offered product for its stock check`() {
+        productRepository.save(product("p_stock", "Товар с остатком", 2000, "4871111111116"))
+        ruleRepository.save(rule("r_stock", RuleType.substitution, trigger("p_olda"), "p_stock", 300))
+        publishAccSnapshot(AccRow("ware-stock-a", "4871111111116"), AccRow("WARE-STOCK-B", "4871111111116"))
+
+        val result = recommend("s-ware", listOf(CartItemDto(sku = "p_olda", barcode = barOlda, name = "Старый бренд А")))
+        val offer = result.recommendations.single { it.recommendSku == "p_stock" }
+        assertEquals(listOf("WARE-STOCK-A", "WARE-STOCK-B"), offer.recommendWareIds)
+        // A product without an ACC barcode gets no ids: the till then checks it by barcode.
+        assertTrue(result.recommendations.single { it.recommendSku == "p_zen2" }.recommendWareIds.isEmpty())
+    }
+
+    @Test
     fun `ambiguous ACC EAN fails closed and distinct concrete triggers get distinct events`() {
         val ambiguous = "4871234567807"
         val first = "4871234567814"

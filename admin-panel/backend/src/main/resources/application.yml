@@ -213,6 +213,8 @@ app:
     staff-auth-enabled: ${POSM_STAFF_AUTH_ENABLED:false}
     # Cross-sells at the till (owner 25.11.2026: replacements only for now).
     crosssell-enabled: ${POSM_CROSSSELL_ENABLED:false}
+    # The till hides offers out of its own Standard-N stock (POSM 1.0.107, owner 05.12.2026).
+    till-stock-filter: ${POSM_TILL_STOCK_FILTER:true}
     staff-registration-sms-required: ${POSM_STAFF_REGISTRATION_SMS_REQUIRED:true}
     # Ключ устройства кассы (Module 2). POSM-клиент шлёт его в заголовке X-Posm-Key.
     # Переходный fleet-key; production POSM endpoints используют индивидуальные tokens.

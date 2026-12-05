@@ -77,6 +77,8 @@
     <Compile Include="..\App\Services\StandardNQuantityUnits.cs" Link="Services\StandardNQuantityUnits.cs" />
     <Compile Include="..\App\Services\StandardNFinalLineLinker.cs" Link="Services\StandardNFinalLineLinker.cs" />
     <Compile Include="..\App\Services\StandardNDbLookup.cs" Link="Services\StandardNDbLookup.cs" />
+    <Compile Include="..\App\Services\StandardNDbLookup.Stock.cs" Link="Services\StandardNDbLookup.Stock.cs" />
+    <Compile Include="..\App\Services\PharmacyStock.cs" Link="Services\PharmacyStock.cs" />
     <Compile Include="..\App\Services\StandardNUserNameCache.cs" Link="Services\StandardNUserNameCache.cs" />
     <Compile Include="..\App\Services\StandardNSellerSource.cs" Link="Services\StandardNSellerSource.cs" />
     <Compile Include="..\App\Services\StandardNDbLookup.Receipts.cs" Link="Services\StandardNDbLookup.Receipts.cs" />

@@ -61,6 +61,10 @@ class RecommendationService(
     @Value("\${app.posm.crosssell-enabled:false}") private val crossSellEnabled: Boolean = true,
     /** Shared copy of the products table (04.12.2026). Null in unit tests. */
     private val productCatalog: kz.epharm.catalog.repository.ProductMatchCatalog? = null,
+    /** Standard-N ids of recommended products for the till's stock check (05.12.2026). Null in unit tests. */
+    private val wareIds: RecommendWareIds? = null,
+    /** Server switch for the till's stock check (POSM_TILL_STOCK_FILTER); off sends the old five per product. */
+    @Value("\${app.posm.till-stock-filter:true}") private val tillStockFilter: Boolean = true,
 ) {
 
     private val log = LoggerFactory.getLogger(RecommendationService::class.java)
@@ -76,13 +80,17 @@ class RecommendationService(
          * offers are never cut by earlier products; each product keeps up to five offers per kind, in the rules
          * engine's order. Older tills take the first five per kind and so also show the scanned product first.
          */
-        internal fun rankForTill(matches: List<RuleMatch>, scannedBarcode: String?): List<RuleMatch> {
+        /** A till that hides offers out of stock gets twice as many candidates per basket product. */
+        private const val STOCK_FILTER_FACTOR = 2
+
+        internal fun rankForTill(matches: List<RuleMatch>, scannedBarcode: String?, stockFilter: Boolean = false): List<RuleMatch> {
             val scanned = scannedBarcode?.trim()?.takeIf(String::isNotEmpty)
             val ordered = matches.sortedBy { if (scanned != null && it.triggerBarcode?.trim() == scanned) 0 else 1 }
+            val factor = if (stockFilter) STOCK_FILTER_FACTOR else 1
             fun ofKind(type: kz.epharm.rules.entity.RuleType) = ordered.filter { it.rule.type == type }
                 .groupBy { it.triggerBarcode ?: it.triggerIpartId ?: it.triggerSku ?: it.triggerName.orEmpty() }
-                .values.flatMap { it.take(MAX_RECOMMENDATIONS_PER_KIND) }
-                .take(MAX_RECOMMENDATIONS_PER_KIND_IN_RESPONSE)
+                .values.flatMap { it.take(MAX_RECOMMENDATIONS_PER_KIND * factor) }
+                .take(MAX_RECOMMENDATIONS_PER_KIND_IN_RESPONSE * factor)
             return ofKind(kz.epharm.rules.entity.RuleType.substitution) + ofKind(kz.epharm.rules.entity.RuleType.crosssell)
         }
         // Matches the CRM integration's documented PHARMAPAY_BALANCE_MAX_AGE_SECONDS contract.
@@ -102,7 +110,9 @@ class RecommendationService(
         val eligible = matchResult.matches.filter {
             it.recommend.id !in decidedSkus && (crossSellEnabled || it.rule.type != kz.epharm.rules.entity.RuleType.crosssell)
         }
-        val ranked = rankForTill(eligible, req.scannedBarcode)
+        val stockFilter = req.stockFilter && tillStockFilter
+        val ranked = rankForTill(eligible, req.scannedBarcode, stockFilter)
+        val wareIdsByProduct = wareIds?.forProducts(ranked.map { it.recommend }).orEmpty()
 
         // The optional call carries only pharmacy/product context. Pharmacist identity and the
         // receipt session remain inside ePharm. A timeout or malformed response yields an empty
@@ -151,6 +161,7 @@ class RecommendationService(
                 recommendPrice = snapshotMoney(event.expectedAmount),
                 recommendBarcode = m.recommend.barcode?.ifBlank { null },
                 recommendBarcodes = m.recommend.scanBarcodes().take(BarcodeNormalizer.MAX_CODES),
+                recommendWareIds = wareIdsByProduct[m.recommend.id].orEmpty(),
                 partnerLabel = card?.partnerLabel?.ifBlank { null },
                 bonus = snapshotMoney(event.bonus),
                 script = m.rule.script,
@@ -228,6 +239,7 @@ class RecommendationService(
             sessionId = req.sessionId,
             recommendations = ordered,
             conflicts = conflicts,
+            stockFilter = stockFilter,
         )
     }
 
@@ -367,6 +379,7 @@ class RecommendationService(
             recommendPrice = snapshotMoney(event.expectedAmount),
             recommendBarcode = external.recommend.barcode?.ifBlank { null },
             recommendBarcodes = external.recommend.scanBarcodes().take(BarcodeNormalizer.MAX_CODES),
+            recommendWareIds = wareIds?.forProducts(listOf(external.recommend))?.get(external.recommend.id).orEmpty(),
             partnerLabel = candidate.partnerLabel?.ifBlank { null } ?: "МЕРЧЕНДАЙЗИНГ",
             bonus = snapshotMoney(event.bonus),
             script = candidate.script,
