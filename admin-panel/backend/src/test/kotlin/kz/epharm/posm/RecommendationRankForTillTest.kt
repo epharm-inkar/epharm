@@ -44,6 +44,14 @@ class RecommendationRankForTillTest {
     }
 
     @Test
+    fun `a till that filters by its stock gets ten per product and thirty per kind`() {
+        val products = (1..4).flatMap { p -> (1..12).map { match("p$p-$it", RuleType.substitution, "460000000001$p") } }
+        val ranked = RecommendationService.rankForTill(products, null, stockFilter = true)
+        assertEquals(30, ranked.size)
+        assertEquals(listOf(10, 10, 10), ranked.groupBy { it.triggerBarcode }.values.map { it.size })
+    }
+
+    @Test
     fun `without a scanned barcode the engine order stays`() {
         val ranked = RecommendationService.rankForTill(listOf(match("x", RuleType.substitution, "1"), match("y", RuleType.substitution, "2")), "  ")
         assertEquals(listOf("x", "y"), ranked.map { it.rule.id })

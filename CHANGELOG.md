@@ -7,6 +7,10 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Added
 
+- POSM 1.0.107: the till reads its own Standard-N stock once a minute and hides offers for products this pharmacy does
+  not have; the rest show «Остаток: аптека N». The server sends the Standard-N ids of each offered product and up to
+  ten candidates per basket product to such tills; `POSM_TILL_STOCK_FILTER=false` turns it off.
+
 - «Скачать в Excel» on the report by pharmacist: the rows and columns of the page for the chosen days, «Итого»
   below the list and a sheet that says how each figure is counted.
 

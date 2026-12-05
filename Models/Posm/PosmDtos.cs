@@ -37,6 +37,8 @@ namespace CustomerDisplay.Models.Posm
         /// <summary>Optional exact source of a fresh native cart; absent context never uses a cached database guess.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? SourceNamespace { get; set; }
+        /// <summary>The till read its own Standard-N stock and will hide offers out of stock (1.0.107).</summary>
+        public bool StockFilter { get; set; }
     }
 
     /// <summary>Строка таблицы «Сравнение» (триггер-товар vs рекомендованный).</summary>
@@ -86,6 +88,8 @@ namespace CustomerDisplay.Models.Posm
         public string? RecommendBarcode { get; set; }      // EAN-13 рекомендованного (лог + позиция чека)
         /// <summary>Exact catalogue aliases of this product; null/absent retains the legacy primary barcode.</summary>
         public List<string>? RecommendBarcodes { get; set; }
+        /// <summary>Standard-N WARE_IDs of the recommended product; the till sums its stock lots by them.</summary>
+        public List<string>? RecommendWareIds { get; set; }
         public string? RecommendVendor { get; set; }       // «Jadran Galenski»
         public string? RecommendVolume { get; set; }       // «150 мл»
         public string? RecommendStock { get; set; }        // «в наличии 14 уп.»
@@ -133,6 +137,9 @@ namespace CustomerDisplay.Models.Posm
         /// Может прийти null от старого backend — обрабатывать как пустой список.
         /// </summary>
         public List<Conflict> Conflicts { get; set; } = new();
+
+        /// <summary>The server lets the till hide offers out of its stock (switch app.posm.till-stock-filter).</summary>
+        public bool StockFilter { get; set; }
     }
 
     /// <summary>Результат рекомендации: accepted (принял) | rejected (пропустил).</summary>

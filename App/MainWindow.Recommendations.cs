@@ -357,6 +357,7 @@ namespace CustomerDisplay
                 {
                     var req = _session.BuildRequest(_posmConfig, ReceiptItems, scannedItem);
                     req.SourceNamespace = RecommendSourceNamespace(req);
+                    req.StockFilter = CanFilterByStock;
                     if (req.Cart.Count == 0)
                     {
                         ResetRecommendationUiState(closeWindows: true);
@@ -388,7 +389,9 @@ namespace CustomerDisplay
                     });
                     return;
                 }
-                var recommendations = resp.Recommendations ?? new List<Recommendation>();
+                var recommendations = await KeepInStockAsync(resp,
+                    resp.Recommendations ?? new List<Recommendation>(), token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
                 await Dispatcher.InvokeAsync(() =>
                 {
                     if (token.IsCancellationRequested) return;

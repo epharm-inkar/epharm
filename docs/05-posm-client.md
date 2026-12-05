@@ -2,6 +2,39 @@
 
 Path: `App/` and `Models/`.
 
+## Offers only for products in stock: 1.0.107 (05.12.2026)
+
+Owner, 05.12.2026: a tip for a product the pharmacy does not have, or never sells, is useless. The till now reads its own
+pharmacy stock and hides such offers.
+
+- **Where the stock comes from.** The till's own Standard-N base, the same connection that reads receipts and the
+  seller: table `WAREBASE`, one lot (partiya) per row, `QUANT` is the quantity left. Only lots with a non-zero `QUANT`
+  are read (index on `QUANT`, a few thousand of about 40 000 rows), without the fixed-assets and household stores
+  (agents 1277 and 1278, as the cashier view `VW_WAREBASE_KASSA`). The read runs once a minute in the background and
+  before an offer when the copy is older than 150 s (`PharmacyStockCache`). Nothing is sent to the server.
+- **Stock of a product** is the sum of all its lots by Standard-N `WARE_ID`, minus lots included: after a repricing
+  Standard-N leaves minus lots next to plus lots, and the till sells their sum (Депрес, 04.11.2026: +7 and -5 = 2).
+  `REALQUANT` equals `QUANT` up to rounding noise; `BLOCK_QUANT` is not used in the network (checked on the central
+  base, 05.12.2026).
+- **Which product.** The server sends `recommendWareIds` with each offer: the `WARE_ID`s of the product's barcodes in the
+  active «Каталог АСС» snapshot (`RecommendWareIds`, cached 10 minutes; all 135 products of the active rules have them on
+  05.12.2026). Without ids the till looks for the manufacturer barcode in `BCODE_IZG` (several barcodes joined by «_»);
+  a barcode no lot carries stays «not checked» and the offer is shown.
+- **What the pharmacist sees.** Offers out of stock are not shown; the others say «Остаток: аптека N · 05.12 14:32»
+  instead of «Остаток не подтверждён». When the base cannot be read, offers show as before and the journal says so once
+  in 10 minutes.
+- **Five per product still.** A till that can read its stock sends `stockFilter: true`; the server then gives up to ten
+  candidates per basket product and kind (thirty per kind), the till hides those out of stock and shows the first five.
+- **Switch.** `POSM_TILL_STOCK_FILTER=false` on the server (compose env) turns it off for every till without a new
+  build: the answer then carries `stockFilter: false`, five candidates per product, and the till shows all of them.
+- **Diagnostics.** «Диагностика» in «Все кассы» adds `standardn-stock-schema.txt` (columns and indexes of `WAREBASE` and
+  `PARTS` in this release) and `standardn-stock.csv` (every non-zero lot with price, supplier document and dates), for
+  research only. `state.txt` has the line «Остатки Стандарт-Н».
+- **Tests.** `PharmacyStockTests` (sums, minus lots, noise, barcodes, filter, copy age, failures) and
+  `PharmacyStockFirebirdTests` against a real Firebird 2.5 when `EPHARM_TEST_FIREBIRD=host:port:path:password` is set:
+  `docker run -d --name epharm-fb25-test -p 127.0.0.1:13050:3050 -e ISC_PASSWORD=<password> -e FIREBIRD_DATABASE=stock.fdb jacobalberty/firebird:2.5-ss`,
+  a `WAREBASE` with 40 000 lots, plan `W INDEX (WAREBASE_IDX3)`.
+
 ## Receipts that never reached the server: 1.0.104 (02.12.2026)
 
 On 01.12.2026 the network printed 33 175 receipts in Standard-N and 3 839 (11.6%) never reached ePharm. Three causes:

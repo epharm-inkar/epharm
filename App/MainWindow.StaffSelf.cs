@@ -61,6 +61,7 @@ public partial class MainWindow
         if (_taskKioskTray != null) { _taskKioskTray.Visible = false; _taskKioskTray.Dispose(); _taskKioskTray = null; }
         InitEpharmNotice();
         InitRemoteCommands();
+        InitPharmacyStock();
     }
 
     private void DisposeStaffSelfTray()
