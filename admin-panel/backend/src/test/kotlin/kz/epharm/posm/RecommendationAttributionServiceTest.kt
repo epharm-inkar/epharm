@@ -58,6 +58,16 @@ class RecommendationAttributionServiceTest {
         verify(exactly = 1) { events.save(own) }
     }
 
+    @Test fun `an offer the till hid for lack of stock is not credited with the sale`() {
+        val hidden = event("hidden").apply { stockChecked = true }
+        val shown = event("shown", sku = "sku2").apply { stockChecked = true; displayedAt = at.plusSeconds(1) }
+        candidates(hidden, shown)
+        service.attributeSale(sale(), setOf("sku", "sku2"))
+        assertNull(hidden.saleId)
+        assertEquals("sale", shown.saleId)
+        verify(exactly = 0) { events.save(hidden) }
+    }
+
     @Test fun `blank pharmacy cannot correlate anonymous records`() {
         val row = event(pharmacy = "")
         candidates(row)

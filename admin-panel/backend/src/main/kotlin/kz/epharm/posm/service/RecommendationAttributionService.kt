@@ -55,6 +55,8 @@ class RecommendationAttributionService(
             .filter { it.pharmacyId == sale.pharmacyId &&
                 (it.pharmacistId.isBlank() || sale.pharmacistId.isBlank() || it.pharmacistId == sale.pharmacistId) }
             .filter { it.recommendSku.isNotBlank() }
+            // An offer the till hid for lack of stock was never seen: a later sale of that product is not its sale.
+            .filter { !it.stockChecked || it.displayedAt != null }
         if (eligible.isEmpty()) return
 
         // A product is one product however many records it has: a tip for one record is sold by the other.

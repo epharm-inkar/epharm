@@ -84,7 +84,18 @@ class RecommendationEventEntity(
     /** Время от показа до продажи в секундах: soldAt − COALESCE(displayedAt, shownAt). */
     @Column(name = "seconds_to_sale")
     var secondsToSale: Int? = null,
+
+    /**
+     * The offer went to a till that shows only products its pharmacy has (V136, 05.12.2026). Such an offer counts as
+     * shown only once the till confirmed it ([displayedAt]) or it was sold: an offer the till hid is not a show.
+     */
+    @Column(name = "stock_checked", nullable = false)
+    var stockChecked: Boolean = false,
 ) {
+    /** The same rule as the view recommendation_shows that every report reads. */
+    val countsAsShow: Boolean
+        get() = !stockChecked || displayedAt != null || soldAt != null
+
     var kind: RecommendationKind
         get() = RecommendationKind.valueOf(kindRaw)
         set(value) { kindRaw = value.name }

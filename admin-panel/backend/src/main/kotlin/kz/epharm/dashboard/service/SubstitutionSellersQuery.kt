@@ -79,7 +79,7 @@ class SubstitutionSellersQuery(
                        e.pharmacy_id, e.session_id, e.recommend_sku,
                        BOOL_OR(e.sold_at IS NOT NULL) AS done,
                        MAX(CASE WHEN e.sold_at IS NOT NULL THEN e.expected_amount ELSE 0 END) AS amount
-                FROM recommendation_events e
+                FROM recommendation_shows e
                 LEFT JOIN pos_sales s ON s.id = e.sale_id
                 WHERE e.kind = 'substitution' AND e.shown_at >= :since AND e.shown_at < :until
                 GROUP BY 1, 2, 3, 4

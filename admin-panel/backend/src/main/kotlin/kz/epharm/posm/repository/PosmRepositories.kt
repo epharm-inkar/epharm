@@ -193,7 +193,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
             ),
             show_candidates AS (
                 SELECT *
-                FROM recommendation_events
+                FROM recommendation_shows
                 WHERE shown_at >= :since AND shown_at < :until
                 ORDER BY COALESCE(displayed_at, shown_at) DESC, id DESC
                 LIMIT (:rowOffset + :pageSize)
@@ -206,7 +206,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
                        re.recommend_name,
                        p.barcode AS recommend_barcode,
                        COALESCE(p.barcodes, '[]'::jsonb) AS recommend_barcodes
-                FROM recommendation_events re
+                FROM recommendation_shows re
                 JOIN receipt_candidates receipt ON receipt.id = re.sale_id
                     AND receipt.pharmacy_id = re.pharmacy_id
                     AND (receipt.pharmacist_id = '' OR re.pharmacist_id = ''
@@ -340,7 +340,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
         nativeQuery = true,
         value = """
             SELECT
-                (SELECT COUNT(*) FROM recommendation_events WHERE shown_at >= :since AND shown_at < :until) +
+                (SELECT COUNT(*) FROM recommendation_shows WHERE shown_at >= :since AND shown_at < :until) +
                 (SELECT COALESCE(SUM(GREATEST(jsonb_array_length(items), 1)), 0)
                  FROM pos_sales WHERE printed_at >= :since AND printed_at < :until)
         """,
@@ -377,7 +377,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
             SELECT rule_id AS "ruleId",
                    COUNT(*) AS "impressions",
                    COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "accepts"
-            FROM recommendation_events
+            FROM recommendation_shows
             WHERE shown_at >= :since
             GROUP BY rule_id
         """,
@@ -397,7 +397,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
                    COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "accepts",
                    COALESCE(SUM(expected_amount) FILTER (WHERE $ACCEPTED_SQL), 0) AS "revenue",
                    COUNT(DISTINCT pharmacy_id) AS "pharmacies"
-            FROM recommendation_events
+            FROM recommendation_shows
             WHERE shown_at >= :since
             GROUP BY rule_id
         """,
@@ -413,7 +413,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
                    COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "accepts",
                    COALESCE(SUM(expected_amount) FILTER (WHERE $ACCEPTED_SQL), 0) AS "revenue",
                    COUNT(DISTINCT pharmacy_id) AS "pharmacies"
-            FROM recommendation_events
+            FROM recommendation_shows
             WHERE rule_id = :ruleId AND shown_at >= :since
             GROUP BY rule_id
         """,
@@ -428,7 +428,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
                    MIN(recommend_name) AS "name",
                    COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "accepts",
                    COALESCE(SUM(expected_amount) FILTER (WHERE $ACCEPTED_SQL), 0) AS "revenue"
-            FROM recommendation_events
+            FROM recommendation_shows
             WHERE shown_at >= :since
             GROUP BY recommend_sku
         """,
@@ -442,7 +442,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
             SELECT pharmacy_id AS "pharmacyId",
                    COUNT(*) AS "impressions",
                    COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "accepts"
-            FROM recommendation_events
+            FROM recommendation_shows
             WHERE shown_at >= :since
             GROUP BY pharmacy_id
         """,
@@ -464,7 +464,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
                    COUNT(DISTINCT pharmacy_id) AS "pharmacies",
                    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY seconds_to_sale)
                        FILTER (WHERE sold_at IS NOT NULL AND seconds_to_sale >= 0) AS "medianSeconds"
-            FROM recommendation_events
+            FROM recommendation_shows
             WHERE shown_at >= :since AND shown_at < :until
         """,
     )
@@ -480,7 +480,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
                    COUNT(*) FILTER (WHERE sold_at IS NOT NULL AND seconds_to_sale BETWEEN 0 AND 120) AS "soldUnder2m",
                    COALESCE(SUM(expected_amount) FILTER (WHERE $ACCEPTED_SQL), 0) AS "revenue",
                    COUNT(DISTINCT pharmacy_id) AS "pharmacies"
-            FROM recommendation_events
+            FROM recommendation_shows
             WHERE shown_at >= :since AND shown_at < :until
             GROUP BY 1
             ORDER BY 1
@@ -494,7 +494,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
             SELECT rule_id AS "ruleId",
                    COUNT(*) AS "impressions",
                    COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "accepts"
-            FROM recommendation_events
+            FROM recommendation_shows
             WHERE shown_at >= :since AND shown_at < :until
             GROUP BY rule_id
         """,
@@ -508,7 +508,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
                    MIN(recommend_name) AS "name",
                    COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "accepts",
                    COALESCE(SUM(expected_amount) FILTER (WHERE $ACCEPTED_SQL), 0) AS "revenue"
-            FROM recommendation_events
+            FROM recommendation_shows
             WHERE shown_at >= :since AND shown_at < :until
             GROUP BY recommend_sku
         """,
@@ -521,7 +521,7 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
             SELECT pharmacy_id AS "pharmacyId",
                    COUNT(*) AS "impressions",
                    COUNT(*) FILTER (WHERE $ACCEPTED_SQL) AS "accepts"
-            FROM recommendation_events
+            FROM recommendation_shows
             WHERE shown_at >= :since AND shown_at < :until
             GROUP BY pharmacy_id
         """,

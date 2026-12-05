@@ -5,6 +5,12 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Offers a stock-checking till hid never count as shown: an offer from such an answer (`stock_checked`, V136) counts
+  only once the till confirmed it or it was sold. Every report reads the view `recommendation_shows`; a hidden offer
+  never gets the sale. Offers since v0.2.80 (05.12.2026 16:52) are marked by the migration.
+
 ### Added
 
 - POSM 1.0.107: the till reads its own Standard-N stock once a minute and hides offers for products this pharmacy does

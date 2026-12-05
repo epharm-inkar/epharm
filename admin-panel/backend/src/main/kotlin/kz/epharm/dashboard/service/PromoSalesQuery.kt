@@ -105,7 +105,7 @@ class PromoSalesQuery(private val jdbc: NamedParameterJdbcTemplate) {
         const val TIP_RECEIPTS = """
             SELECT TO_CHAR((sold_at AT TIME ZONE 'Asia/Almaty')::date, 'YYYY-MM-DD') AS day,
                    COUNT(DISTINCT sale_id) AS receipts
-            FROM recommendation_events
+            FROM recommendation_shows
             WHERE sold_at >= :since AND sold_at < :until AND sale_id IS NOT NULL
             GROUP BY GROUPING SETS ((TO_CHAR((sold_at AT TIME ZONE 'Asia/Almaty')::date, 'YYYY-MM-DD')), ())
         """

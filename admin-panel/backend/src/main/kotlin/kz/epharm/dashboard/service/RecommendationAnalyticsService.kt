@@ -67,6 +67,7 @@ class RecommendationAnalyticsService(
         val since = period.since
         val until = period.until
         val shows = eventRepository.findByShownAtGreaterThanEqualAndShownAtLessThanOrderByShownAtDesc(since, until)
+            .filter { it.countsAsShow }
 
         // ── KPI из показов (атрибуция показ→продажа) ─────────────────────────────
         val shown = shows.size
