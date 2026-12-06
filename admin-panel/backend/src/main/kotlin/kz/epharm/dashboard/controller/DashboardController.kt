@@ -3,6 +3,7 @@ package kz.epharm.dashboard.controller
 import kz.epharm.dashboard.dto.DashboardSummaryDto
 import kz.epharm.dashboard.dto.PharmacistEventsDto
 import kz.epharm.dashboard.dto.PharmacistReportDto
+import kz.epharm.dashboard.dto.PromoProductsReportDto
 import kz.epharm.dashboard.dto.RecommendationAnalyticsDto
 import kz.epharm.dashboard.dto.SubstitutionSellersDto
 import kz.epharm.dashboard.dto.TillPresenceDto
@@ -11,6 +12,7 @@ import kz.epharm.dashboard.service.PharmacistEventKind
 import kz.epharm.dashboard.service.PharmacistEventsQuery
 import kz.epharm.dashboard.service.PharmacistReportQuery
 import kz.epharm.dashboard.service.PharmacistReportWorkbook
+import kz.epharm.dashboard.service.PromoProductsReportQuery
 import kz.epharm.dashboard.service.RecommendationAnalyticsService
 import kz.epharm.dashboard.service.ReportGate
 import kz.epharm.dashboard.service.SubstitutionSellersQuery
@@ -38,6 +40,7 @@ class DashboardController(
     private val substitutionSellersQuery: SubstitutionSellersQuery,
     private val pharmacistReportQuery: PharmacistReportQuery,
     private val pharmacistEventsQuery: PharmacistEventsQuery,
+    private val promoProductsReportQuery: PromoProductsReportQuery,
     private val reportGate: ReportGate,
 ) {
 
@@ -68,6 +71,13 @@ class DashboardController(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
     ): PharmacistReportDto = reportGate.run { pharmacistReportQuery.between(from, to) }
+
+    /** The report by promo product (Sasha, 05.12.2026): sales, the trend and each substitution and cross-sell of it. */
+    @GetMapping("/promo-products")
+    fun promoProducts(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
+    ): PromoProductsReportDto = reportGate.run { promoProductsReportQuery.between(from, to) }
 
     /** Each tip and each receipt behind one row of the report, the newest first. */
     @GetMapping("/pharmacist-report/events")

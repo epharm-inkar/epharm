@@ -797,6 +797,55 @@ export interface PromoDayDto {
 }
 
 /** The report by pharmacist for the period (GET /api/admin/dashboard/pharmacist-report). */
+/** «Отчёт по промо-товарам» (Sasha, 05.12.2026): one row per active promo for the period. */
+export interface PromoProductsReportDto {
+  from: string
+  to: string
+  /** The same number of days right before the period: the trend. */
+  prevFrom: string
+  prevTo: string
+  /** Days whose sales are still being computed. */
+  missingDays: number
+  /** The same for the days before the period: the trend is hidden while it is above zero. */
+  prevMissingDays: number
+  rows: PromoProductRowDto[]
+}
+
+export interface PromoProductRowDto {
+  /** The promo id: the row links to its card. */
+  id: string
+  title: string
+  /** The product when it reads differently from the title, else empty. */
+  productName: string
+  brand: string
+  image: string | null
+  /** Bonus to the pharmacist per pack. */
+  bonus: number
+  receipts: number
+  packs: number
+  amount: number
+  pharmacies: number
+  prevPacks: number
+  prevAmount: number
+  /** Tips of its substitutions and cross-sells shown on the tills. */
+  shown: number
+  /** Of them, the product was in the same receipt. */
+  done: number
+  doneAmount: number
+  offers: PromoOfferStatDto[]
+}
+
+export interface PromoOfferStatDto {
+  ruleId: string
+  kind: 'substitution' | 'crosssell'
+  /** The product or the group the till reacts to. */
+  trigger: string
+  status: 'active' | 'paused' | 'draft' | 'archived'
+  shown: number
+  done: number
+  amount: number
+}
+
 export interface PharmacistReportDto {
   from: string
   to: string

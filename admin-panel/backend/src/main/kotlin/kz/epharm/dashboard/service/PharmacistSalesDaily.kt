@@ -6,6 +6,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
+import kz.epharm.mobile.earn.BonusNameKey
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -22,18 +23,24 @@ object StatementLimit {
     const val JOB = "SET LOCAL statement_timeout = '30s'"
 }
 
-/** The sums of one day for the report by pharmacist: computed from the receipts of that day, replaced as a whole. */
+/**
+ * The sums of one day for the report by pharmacist and for the report by promo product ([PromoProductsReportQuery]):
+ * computed from the receipts of that day, both replaced as a whole in one transaction.
+ */
 @Component
 class PharmacistSalesDaily(
     private val jdbc: NamedParameterJdbcTemplate,
     private val clock: Clock = Clock.systemUTC(),
 ) {
-    /** The promo products of the admin panel now: another list means other promo sums, so every day is computed anew. */
+    /**
+     * The promo products of the admin panel now: another list means other promo sums, so every day is computed anew.
+     * The promo of each code is in the key too: a code moved to another promo moves its sales.
+     */
     @Transactional(readOnly = true)
     fun promoKey(): String {
         jdbc.jdbcTemplate.execute(StatementLimit.PAGE)
         return jdbc.jdbcTemplate.queryForObject(
-            "WITH ${PromoProductsSql.CTE} SELECT COALESCE(md5(string_agg(bc, '|' ORDER BY bc)), '') FROM promo",
+            "WITH ${PromoProductsSql.CTE} SELECT COALESCE(md5(string_agg(bc || '=' || promo_id, '|' ORDER BY bc)), '') FROM promo",
             String::class.java,
         ) ?: ""
     }
@@ -43,16 +50,20 @@ class PharmacistSalesDaily(
     fun nextDay(promoKey: String, skip: Set<LocalDate>): LocalDate? {
         val now = clock.instant()
         val today = now.atZone(AnalyticsPeriod.ALMATY).toLocalDate()
-        val done = jdbc.query("SELECT day, promo_key, computed_at FROM pharmacist_sales_days") { rs, _ ->
-            rs.getObject("day", LocalDate::class.java) to
-                Computed(rs.getString("promo_key"), rs.getTimestamp("computed_at").toInstant())
+        val done = jdbc.query("SELECT day, promo_key, computed_at, promo_products FROM pharmacist_sales_days") { rs, _ ->
+            rs.getObject("day", LocalDate::class.java) to Computed(
+                rs.getString("promo_key"),
+                rs.getTimestamp("computed_at").toInstant(),
+                rs.getBoolean("promo_products"),
+            )
         }.toMap()
         // Newest first: the days people look at are ready first.
         return (0 until AnalyticsPeriod.MAX_DAYS).asSequence().map { today.minusDays(it) }
             .filter { it !in skip }
             .firstOrNull { day ->
                 val state = done[day]
-                state == null || state.promoKey != promoKey || isOld(day, today, state.at, now)
+                state == null || state.promoKey != promoKey || !state.promoProducts ||
+                    isOld(day, today, state.at, now)
             }
     }
 
@@ -79,16 +90,20 @@ class PharmacistSalesDaily(
             .addValue("now", Timestamp.from(clock.instant()))
         jdbc.update("DELETE FROM pharmacist_sales_daily WHERE day = CAST(:day AS date)", params)
         jdbc.update(INSERT, params)
+        jdbc.update("DELETE FROM promo_sales_daily WHERE day = CAST(:day AS date)", params)
+        jdbc.update(INSERT_PROMO, params)
         jdbc.update(
             """
-            INSERT INTO pharmacist_sales_days (day, promo_key, computed_at) VALUES (CAST(:day AS date), :promoKey, :now)
-            ON CONFLICT (day) DO UPDATE SET promo_key = EXCLUDED.promo_key, computed_at = EXCLUDED.computed_at
+            INSERT INTO pharmacist_sales_days (day, promo_key, computed_at, promo_products)
+            VALUES (CAST(:day AS date), :promoKey, :now, TRUE)
+            ON CONFLICT (day) DO UPDATE SET promo_key = EXCLUDED.promo_key, computed_at = EXCLUDED.computed_at,
+                                            promo_products = TRUE
             """.trimIndent(),
             params,
         )
     }
 
-    private data class Computed(val promoKey: String, val at: Instant)
+    private data class Computed(val promoKey: String, val at: Instant, val promoProducts: Boolean)
 
     private companion object {
         const val LATE_DAYS = 35L
@@ -121,6 +136,30 @@ class PharmacistSalesDaily(
             LEFT JOIN promo_products pp ON pp.barcode = l.barcode AND pp.name = l.name
             GROUP BY l.pharmacist_id, l.pharmacy_id
             HAVING COUNT(*) FILTER (WHERE l.line = 1) > 0
+        """.trimIndent()
+
+        // Every receipt of the day, a seller known or not: the promo report counts what the pharmacies sold. A line is
+        // matched by its barcode first, then by the exact product name, as in the promo block of Analytics.
+        val INSERT_PROMO = """
+            INSERT INTO promo_sales_daily (day, promo_id, pharmacy_id, receipts, packs, amount)
+            WITH ${PromoProductsSql.CTE}, lines AS MATERIALIZED (
+                SELECT s.id, COALESCE(s.pharmacy_id, '') AS pharmacy_id,
+                       COALESCE(it ->> 'barcode', '') AS barcode, COALESCE(it ->> 'name', '') AS name,
+                       COALESCE((it ->> 'qty')::numeric, 0) AS qty, COALESCE((it ->> 'total')::numeric, 0) AS total
+                FROM pos_sales s
+                CROSS JOIN LATERAL jsonb_array_elements(s.items) it
+                WHERE s.printed_at >= :since AND s.printed_at < :until AND ${PromoProductsSql.notRefund("s")}
+            ), products AS (
+                SELECT p.barcode, p.name, COALESCE(by_code.promo_id, by_name.promo_id) AS promo_id
+                FROM (SELECT DISTINCT barcode, name FROM lines) p
+                LEFT JOIN promo by_code ON by_code.bc = p.barcode
+                LEFT JOIN promo by_name ON by_name.bc = 'name:' || ${BonusNameKey.sql("p.name")}
+            )
+            SELECT CAST(:day AS date), pp.promo_id, l.pharmacy_id, COUNT(DISTINCT l.id), SUM(l.qty), SUM(l.total)
+            FROM lines l
+            JOIN products pp ON pp.barcode = l.barcode AND pp.name = l.name
+            WHERE pp.promo_id IS NOT NULL
+            GROUP BY pp.promo_id, l.pharmacy_id
         """.trimIndent()
     }
 }

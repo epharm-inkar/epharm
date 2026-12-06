@@ -1017,6 +1017,119 @@ class DashboardIntegrationTest {
             .andExpect(status().isUnauthorized)
     }
 
+    /**
+     * 05.12.2026, Sasha: the report by promo product. Every active promo is a row, also one that sold nothing; a paused
+     * promo is not. Sales come from the sums by day (every seller, no refunds, matched by barcode or exact name), the
+     * same days before the period give the trend, and a row lists its substitutions and cross-sells with their tips.
+     */
+    @Test
+    fun `promo products report sums sales by promo with the trend and its substitutions and cross-sells`() {
+        eventRepository.deleteAllInBatch()
+        jdbcTemplate.update("DELETE FROM promo_sales_daily")
+        jdbcTemplate.update("DELETE FROM pharmacist_sales_days")
+        jdbcTemplate.update("UPDATE promos SET status = 'paused' WHERE status = 'active'")
+        fun promo(id: String, status: String, title: String, barcode: String) = jdbcTemplate.update(
+            "INSERT INTO promos (id, title, status, brand, barcode, barcodes, tiers, product_name, product_image) " +
+                "VALUES (?, ?, ?, 'Jadran', ?, CAST(? AS jsonb), CAST('[{\"bonus\": 150}]' AS jsonb), ?, 'https://img/1.png')",
+            id, title, status, barcode, "[\"$barcode\"]", title,
+        )
+        promo("pr_pp_good", "active", "Аквамарис спрей", "5551")
+        promo("pr_pp_none", "active", "Никто не берёт", "5552")
+        promo("pr_pp_paused", "paused", "На паузе", "5553")
+        val today = LocalDate.now(AnalyticsPeriod.ALMATY)
+        val day = today.minusDays(1)
+        val noon = day.atTime(12, 0).atZone(AnalyticsPeriod.ALMATY).toInstant()
+        val daySeconds = 24L * 3600
+        reportSale("pp_s1", "seller_a", """[{"qty": 2.0, "barcode": "5551", "name": "Аквамарис", "total": 3000}, {"qty": 1.0, "barcode": "999", "name": "Другой", "total": 500}]""", 3_500, noon)
+        // The same product under an internal barcode, named as the promo; a receipt without a seller; another pharmacy.
+        reportSale("pp_s2", "seller_b", """[{"qty": 1.0, "barcode": "8888", "name": "АКВАМАРИС-спрей", "total": 1500}]""", 1_500, noon, pharmacy = "ph_lo")
+        reportSale("pp_s3", "", """[{"qty": 0.5, "barcode": "5551", "name": "Аквамарис", "total": 750}]""", 750, noon)
+        reportSale("pp_refund", "seller_a", """[{"qty": 1.0, "barcode": "5551", "name": "Аквамарис", "total": 1500}]""", 1_500, noon, evidence = """{"completion": {"status": "refund"}}""")
+        reportSale("pp_paused", "seller_a", """[{"qty": 3.0, "barcode": "5553", "name": "На паузе", "total": 900}]""", 900, noon)
+        reportSale("pp_before", "seller_a", """[{"qty": 1.0, "barcode": "5551", "name": "Аквамарис", "total": 1500}]""", 1_500, noon.minusSeconds(daySeconds))
+
+        ruleRepository.save(
+            RuleEntity(id = "r_pp_sub", recommend = "p_aquamaris", trigger = RuleTrigger(kind = "product", value = "p_other"))
+                .also { it.type = RuleType.substitution; it.status = RuleStatus.active; it.promoId = "pr_pp_good" },
+        )
+        ruleRepository.save(
+            RuleEntity(id = "r_pp_cross", recommend = "p_aquamaris", trigger = RuleTrigger(kind = "acc_group", value = "g1", label = "Насморк"))
+                .also { it.type = RuleType.crosssell; it.status = RuleStatus.draft; it.promoId = "pr_pp_good" },
+        )
+        ruleRepository.save(
+            RuleEntity(id = "r_pp_old", recommend = "p_aquamaris", trigger = RuleTrigger(kind = "product", value = "p_x"))
+                .also { it.type = RuleType.substitution; it.status = RuleStatus.archived; it.promoId = "pr_pp_good" },
+        )
+        // The report reads the rules with plain SQL: what JPA holds must be in the database first.
+        ruleRepository.flush()
+        jdbcTemplate.update("UPDATE rules SET retired_at = now() WHERE id = 'r_pp_old'")
+        fun tip(id: String, rule: String, session: String, sold: Boolean, at: Instant = noon) = jdbcTemplate.update(
+            "INSERT INTO recommendation_events(id, session_id, pharmacist_id, pharmacy_id, rule_id, kind, recommend_sku, " +
+                "recommend_name, expected_amount, bonus, outcome, shown_at, sold_at) " +
+                "VALUES (?, ?, 'seller_a', 'ph_hi', ?, 'substitution', 'p_aquamaris', 'Аквамарис', 1800, 100, 'shown', ?, ?)",
+            id, session, rule, Timestamp.from(at), if (sold) Timestamp.from(at.plusSeconds(60)) else null,
+        )
+        // Two windows of one offer in one receipt are one tip; a tip before the period is not counted.
+        tip("pp_t1", "r_pp_sub", "pps1", sold = false)
+        tip("pp_t2", "r_pp_sub", "pps1", sold = true)
+        tip("pp_t3", "r_pp_sub", "pps2", sold = false)
+        tip("pp_t4", "r_pp_sub", "pps0", sold = true, at = noon.minusSeconds(daySeconds))
+
+        val key = salesDaily.promoKey()
+        salesDaily.compute(day, key)
+        salesDaily.compute(day.minusDays(1), key)
+        // Computed again, the day is replaced, never added twice.
+        salesDaily.compute(day, key)
+
+        val good = "$.rows[?(@.id == 'pr_pp_good')]"
+        val none = "$.rows[?(@.id == 'pr_pp_none')]"
+        mockMvc.perform(
+            get("/api/admin/dashboard/promo-products").header("Authorization", bearer)
+                .param("from", day.toString()).param("to", day.toString()),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.from").value(day.toString()))
+            .andExpect(jsonPath("$.prevFrom").value(day.minusDays(1).toString()))
+            .andExpect(jsonPath("$.prevTo").value(day.minusDays(1).toString()))
+            .andExpect(jsonPath("$.missingDays").value(0))
+            .andExpect(jsonPath("$.prevMissingDays").value(0))
+            .andExpect(jsonPath("$.rows.length()").value(2))
+            .andExpect(jsonPath("$.rows[0].id").value("pr_pp_good"))
+            .andExpect(jsonPath("$good.title").value("Аквамарис спрей"))
+            .andExpect(jsonPath("$good.productName").value(""))
+            .andExpect(jsonPath("$good.image").value("https://img/1.png"))
+            .andExpect(jsonPath("$good.bonus").value(150))
+            .andExpect(jsonPath("$good.receipts").value(3))
+            .andExpect(jsonPath("$good.packs").value(3.5))
+            .andExpect(jsonPath("$good.amount").value(5_250))
+            .andExpect(jsonPath("$good.pharmacies").value(2))
+            .andExpect(jsonPath("$good.prevPacks").value(1.0))
+            .andExpect(jsonPath("$good.prevAmount").value(1_500))
+            .andExpect(jsonPath("$good.shown").value(2))
+            .andExpect(jsonPath("$good.done").value(1))
+            .andExpect(jsonPath("$good.doneAmount").value(1_800))
+            .andExpect(jsonPath("$good.offers.length()").value(2))
+            .andExpect(jsonPath("$.rows[0].offers[0].kind").value("substitution"))
+            .andExpect(jsonPath("$.rows[0].offers[0].trigger").value("Линекс"))
+            .andExpect(jsonPath("$.rows[0].offers[0].status").value("active"))
+            .andExpect(jsonPath("$.rows[0].offers[0].shown").value(2))
+            .andExpect(jsonPath("$.rows[0].offers[0].done").value(1))
+            .andExpect(jsonPath("$.rows[0].offers[1].kind").value("crosssell"))
+            .andExpect(jsonPath("$.rows[0].offers[1].trigger").value("Насморк"))
+            .andExpect(jsonPath("$.rows[0].offers[1].status").value("draft"))
+            .andExpect(jsonPath("$.rows[0].offers[1].shown").value(0))
+            .andExpect(jsonPath("$none.packs").value(0.0))
+            .andExpect(jsonPath("$none.pharmacies").value(0))
+            .andExpect(jsonPath("$none.offers.length()").value(0))
+
+        // A day not computed yet is said, for the period and for the days before it.
+        mockMvc.perform(
+            get("/api/admin/dashboard/promo-products").header("Authorization", bearer)
+                .param("from", today.toString()).param("to", today.toString()),
+        ).andExpect(jsonPath("$.missingDays").value(1))
+            .andExpect(jsonPath("$.prevMissingDays").value(0))
+        mockMvc.perform(get("/api/admin/dashboard/promo-products")).andExpect(status().isUnauthorized)
+    }
+
     private fun login(): LoginResponse {
         val req = LoginRequest(email = "damir@jadran.com", password = "damir2026")
         val result = mockMvc.perform(

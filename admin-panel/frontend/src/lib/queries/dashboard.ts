@@ -8,6 +8,7 @@ import type {
   PharmacistEventKind,
   PharmacistEventsDto,
   PharmacistReportDto,
+  PromoProductsReportDto,
   RecommendationAnalyticsDto,
   SubstitutionSellersDto,
   TillPresenceDto,
@@ -27,6 +28,8 @@ export const dashboardKeys = {
     [...dashboardKeys.all, 'substitutions', period.from, period.to] as const,
   pharmacistReport: (period: PeriodParams) =>
     [...dashboardKeys.all, 'pharmacist-report', period.from, period.to] as const,
+  promoProducts: (period: PeriodParams) =>
+    [...dashboardKeys.all, 'promo-products', period.from, period.to] as const,
   pharmacistEvents: (id: string, kind: PharmacistEventKind, page: number, period: PeriodParams) =>
     [...dashboardKeys.all, 'pharmacist-events', id, kind, page, period.from, period.to] as const,
   recommendations: (page: number, size: number, period?: PeriodParams) =>
@@ -84,6 +87,21 @@ export function usePharmacistReport(period: PeriodParams) {
     queryFn: () =>
       api
         .get<PharmacistReportDto>('/api/admin/dashboard/pharmacist-report', {
+          params: { from: period.from, to: period.to },
+        })
+        .then((r) => r.data),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  })
+}
+
+/** The report by promo product: sales, the trend, substitutions and cross-sells of each active promo. */
+export function usePromoProductsReport(period: PeriodParams) {
+  return useQuery<PromoProductsReportDto>({
+    queryKey: dashboardKeys.promoProducts(period),
+    queryFn: () =>
+      api
+        .get<PromoProductsReportDto>('/api/admin/dashboard/promo-products', {
           params: { from: period.from, to: period.to },
         })
         .then((r) => r.data),
