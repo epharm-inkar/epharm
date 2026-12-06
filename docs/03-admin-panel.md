@@ -497,6 +497,11 @@ Protected under `AppShell`:
   pharmacist, opened in place into tips and receipts (`PharmacistEvents`); a table from 1280 px, blocks below. Exactly Sasha's
   columns with his words and an «Итого» row; pharmacists with no receipt and no tip in the days are left out (counted under
   the table); no filter buttons or cards (Grigoriy, 04.12.2026)
+- `/dashboard/promo-products` — «Отчёт по промо-товарам» (Sasha, 05.12.2026), third tab of «Аналитика», same `?from=&to=`
+  (`PromoProductsPage`): three bar lists on top («Продаются лучше всего», «Продаются хуже всего» with unsold first,
+  «Замены и допродажи, которые работают»; a click opens that product in the table), then one row per active promo with
+  «Итого», the trend against the same days before (hidden while those days are computed) and tips; a row opens into
+  its substitutions and cross-sells (`PromoOffers`). Logic in `promoProductsReport.ts`
 - Sorting by a column heading in every table: `src/lib/tableSort.ts` (`cycleSort`, `ariaSort`): down, up, off on the
   third click (report by pharmacist, «Фармацевты», till fleet). New tables use the same
 - `/dashboard/reports` — HQ/SYSTEM_ADMIN XLSX reports and explicit producer provenance, linked from Dashboard

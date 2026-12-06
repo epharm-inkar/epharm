@@ -53,7 +53,8 @@ POSM:
 
 ## Current Admin Sections
 
-- Dashboard;
+- Dashboard (tabs: «Аналитика», «Отчёт по фармацевтам», «Отчёт по промо-товарам»; the last two read day sums from
+  `pharmacist_sales_daily` / `promo_sales_daily`, one job computes both);
 - Promo;
 - Rules;
 - Screens/Banners;

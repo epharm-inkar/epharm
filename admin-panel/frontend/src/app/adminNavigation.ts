@@ -62,6 +62,14 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationModule[] = [
         path: '/dashboard/pharmacists',
         available: true,
       },
+      {
+        // Sasha, 05.12.2026: which promo products sell well and which do not, a tab next to the pharmacists.
+        id: 'promo_report',
+        section: 'dashboard',
+        labelKey: 'nav.promo_report',
+        path: '/dashboard/promo-products',
+        available: true,
+      },
     ],
   },
   {
@@ -157,12 +165,15 @@ export function activeNavigationItem(
   if (item.trainingTab) return active === 'lms' && item.trainingTab === trainingTab
   if (item.id === 'campaign_reports') return pathname.startsWith('/dashboard/reports')
   if (item.id === 'pharmacist_report') return pathname.startsWith('/dashboard/pharmacists')
+  if (item.id === 'promo_report') return pathname.startsWith('/dashboard/promo-products')
   return (
     item.section === active &&
     !(item.section === 'merch_tasks' && pathname.startsWith('/merch/staff-access')) &&
     !(
       active === 'dashboard' &&
-      (pathname.startsWith('/dashboard/reports') || pathname.startsWith('/dashboard/pharmacists'))
+      (pathname.startsWith('/dashboard/reports') ||
+        pathname.startsWith('/dashboard/pharmacists') ||
+        pathname.startsWith('/dashboard/promo-products'))
     )
   )
 }

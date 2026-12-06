@@ -58,6 +58,11 @@ describe('unified navigation preserves route identities and separate boundaries'
     ).toEqual(['pharmacist_report'])
     expect(
       items
+        .filter((item) => activeNavigationItem(item, 'dashboard', 'overview', '/dashboard/promo-products'))
+        .map((item) => item.id),
+    ).toEqual(['promo_report'])
+    expect(
+      items
         .filter((item) => activeNavigationItem(item, 'dashboard', 'overview', '/dashboard'))
         .map((item) => item.id),
     ).toEqual(['dashboard'])

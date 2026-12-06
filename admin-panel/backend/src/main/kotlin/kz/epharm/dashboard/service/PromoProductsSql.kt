@@ -3,14 +3,14 @@ package kz.epharm.dashboard.service
 import kz.epharm.mobile.earn.BonusNameKey
 
 /**
- * The promo products of the admin panel as a CTE `promo(bc, bonus)`: one row per barcode and per `name:` key of every
- * ACTIVE promo, the bonus per pack from its first tier. One rule for the promo block of Analytics and for the report by
+ * The promo products of the admin panel as a CTE `promo(bc, promo_id, bonus)`: one row per barcode and per `name:` key of
+ * every ACTIVE promo, the bonus per pack from its first tier; a code of two promos belongs to the one changed last. One rule for the promo block of Analytics and for the report by
  * pharmacist, so the same receipt line is promo in both.
  */
 object PromoProductsSql {
     val CTE = """
         promo AS (
-            SELECT DISTINCT ON (b.bc) b.bc, COALESCE((p.tiers -> 0 ->> 'bonus')::numeric, 0) AS bonus
+            SELECT DISTINCT ON (b.bc) b.bc, p.id AS promo_id, COALESCE((p.tiers -> 0 ->> 'bonus')::numeric, 0) AS bonus
             FROM promos p,
                  LATERAL (
                      SELECT jsonb_array_elements_text(p.barcodes) AS bc UNION SELECT p.barcode
