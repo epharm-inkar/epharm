@@ -13,6 +13,10 @@ spring:
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
 
 app:
+  pharmacists:
+    home-pharmacy:
+      # Tests call run() themselves; the hourly job would move cards under other tests.
+      enabled: false
   analytics:
     # The job writes outside the tests' rolled-back transactions and would wait for their rows.
     pharmacist-sales-initial-delay-ms: 86400000
