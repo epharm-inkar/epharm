@@ -332,6 +332,20 @@ older manual/Excel writers safe. Rehearse the exact recovery artifact before rel
 The isolated HTTP/SQL workload and acceptance criteria are in
 [`tools/loadtests/recommendation-rewards`](../tools/loadtests/recommendation-rewards/README.md).
 
+## The card follows the pharmacy where the person sells (07.12.2026)
+
+`pharmacists.pharmacy_id` used to be set once, at registration (StaffAuthService, StandardNAccountService), and never
+changed. Receipts are credited by the till, so money was right, but someone who moved to another pharmacy saw the old
+address in the till's «Мой кабинет» window (`PosmSelfService` reads `pharmacy_name` from the card) and in the cabinet.
+Owner, 07.12.2026: «Дистрибутив ePharm же привязан к аптеке, а не к человеку… такого быть не должно».
+
+`PharmacistHomePharmacySync` runs every hour at :41 (Asia/Almaty) and moves an active card to pharmacy X when, in the
+last 7 days, X has most of her receipts on 2+ days, her card's pharmacy has none, X is active and the Standard-N
+directory has her IIN in X's profile (a till installed with another pharmacy's kit cannot move anyone). One idempotent
+UPDATE; each move is logged «Pharmacist … moved to the pharmacy where she sells». Switches:
+`PHARMACIST_HOME_PHARMACY_SYNC_ENABLED` (default true), `PHARMACIST_HOME_PHARMACY_WINDOW_DAYS` (7),
+`PHARMACIST_HOME_PHARMACY_MIN_DAYS` (2). Test: `PharmacistHomePharmacySyncIntegrationTest`.
+
 ## Identity claims: IIN and full name typed by a pharmacist (26.11.2026)
 
 The owner's request of 26.11.2026. ePharm names a pharmacist by the Standard-N user and that user's IIN in the central

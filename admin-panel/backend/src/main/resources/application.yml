@@ -102,6 +102,12 @@ app:
     password: ${STANDARDN_PASSWORD:}
     sync-delay-ms: ${STANDARDN_SYNC_DELAY_MS:21600000}
     initial-delay-ms: ${STANDARDN_INITIAL_DELAY_MS:30000}
+  pharmacists:
+    # The card follows the pharmacy where the person sells (owner 07.12.2026). Hourly; off: false.
+    home-pharmacy:
+      enabled: ${PHARMACIST_HOME_PHARMACY_SYNC_ENABLED:true}
+      window-days: ${PHARMACIST_HOME_PHARMACY_WINDOW_DAYS:7}
+      min-days: ${PHARMACIST_HOME_PHARMACY_MIN_DAYS:2}
   finance:
     sales-premium:
       job:
