@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -184,7 +185,7 @@ public sealed partial class StandardNDbLookup
             using var connection = OpenConnection();
             using var transaction = connection.BeginTransaction(new FbTransactionOptions
             { TransactionBehavior = FbTransactionBehavior.Read | FbTransactionBehavior.Concurrency | FbTransactionBehavior.Wait });
-            var session = QueryExactReceiptSession(connection, transaction);
+            var session = QueryExactReceiptSession(connection, transaction, knownCurrent?.SessionId);
             if (session == null) return false;
             var active = ReadReceiptHeaders(connection, transaction, StandardNReceiptProjection.ActiveDocumentsSql,
                 ("@sessionId", session.SessionId));
@@ -238,7 +239,12 @@ public sealed partial class StandardNDbLookup
         }
     }
 
-    private StandardNCashSession? QueryExactReceiptSession(FbConnection connection, FbTransaction transaction)
+    // The session found through its open cart when the cashier was switched inside the running program (see
+    // StandardNReceiptProjection.SessionOwningTheCart); kept so the posting and the print of that receipt find it too.
+    private long _cartSession;
+
+    private StandardNCashSession? QueryExactReceiptSession(FbConnection connection, FbTransaction transaction,
+        long? knownSession = null)
     {
         var machine = StaffSessionResolver.CanonicalComputer(_machineName);
         if (machine.Length == 0) return null;
@@ -257,10 +263,37 @@ public sealed partial class StandardNDbLookup
             rows.Add(StandardNReceiptProjection.Session(reader));
         }
         var processAge = CashierProcessStartedUtc?.Invoke() is { } start ? DateTimeOffset.UtcNow - start : (TimeSpan?)null;
+        var candidates = StandardNReceiptProjection.ExactLocalCandidates(machine, rows, heartbeatTimestamp, processAge);
         var selected = StandardNReceiptProjection.ExactLocalSession(machine, rows, heartbeatTimestamp, processAge);
+        if (selected == null && candidates.Length > 1 && candidates.Length <= StandardNReceiptProjection.MaxCandidateSessions)
+        {
+            reader.Close();
+            selected = StandardNReceiptProjection.SessionOwningTheCart(candidates,
+                ReadOpenCarts(connection, transaction, candidates), knownSession ?? Interlocked.Read(ref _cartSession));
+            if (selected != null && Interlocked.Exchange(ref _cartSession, selected.SessionId) != selected.SessionId)
+                _log($"Стандарт-Н: на кассе {candidates.Length} открытые сессии кассира (смена кассира без выхода из программы), " +
+                    $"чек ведётся по сессии {selected.SessionId} с открытым чеком.");
+        }
         if (selected == null) return null;
         _userNameCache.TryGet(ReceiptConnectionNamespace(connection), selected.UserId, out var name, selected.SessionId);
         return new(selected.SessionId, selected.UserId, name, selected.WorkstationId, selected.WorkstationName, true);
+    }
+
+    private Dictionary<long, int> ReadOpenCarts(FbConnection connection, FbTransaction transaction,
+        IReadOnlyList<StandardNReceiptSessionRow> candidates)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandTimeout = TimeoutSec();
+        command.CommandText = StandardNReceiptProjection.OpenCartsSql(candidates.Count);
+        for (var index = 0; index < candidates.Count; index++)
+            command.Parameters.AddWithValue("@session" + index, candidates[index].SessionId);
+        using var reader = command.ExecuteReader();
+        var carts = new Dictionary<long, int>();
+        while (reader.Read())
+            carts[Convert.ToInt64(reader.GetValue(0), System.Globalization.CultureInfo.InvariantCulture)] =
+                Convert.ToInt32(reader.GetValue(1), System.Globalization.CultureInfo.InvariantCulture);
+        return carts;
     }
 
     private List<StandardNReceiptHeader> ReadReceiptHeaders(FbConnection connection, FbTransaction transaction,

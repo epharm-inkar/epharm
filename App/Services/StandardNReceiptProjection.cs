@@ -44,9 +44,45 @@ internal static class StandardNReceiptProjection
     public static StandardNReceiptSessionRow? ExactLocalSession(string machine, IReadOnlyList<StandardNReceiptSessionRow> rows,
         bool requireHeartbeat = false, TimeSpan? cashierProcessAge = null)
     {
+        var exact = ExactLocalCandidates(machine, rows, requireHeartbeat, cashierProcessAge);
+        return exact.Length == 1 && Usable(exact[0]) ? exact[0] : null;
+    }
+
+    /// <summary>
+    /// Several unclosed cashier sessions of this workstation that all started after the running cashier program: a
+    /// cashier switch inside the program leaves the earlier one open (Туркестан 10, 08.12.2026: four hours without a
+    /// receipt). Never the newest one (a senior's login to confirm something is a session too): only the session that
+    /// owns the open cart (DOCS STATUS=0, DOC_TYPE=3, AUDIT_ID), or, between carts, the session of the receipt this
+    /// program last followed while that session is still open. Anything else stays ambiguous.
+    /// </summary>
+    public static StandardNReceiptSessionRow? SessionOwningTheCart(IReadOnlyList<StandardNReceiptSessionRow> candidates,
+        IReadOnlyDictionary<long, int> openCartsBySession, long? lastFollowedSession)
+    {
+        if (candidates.Count < 2 || candidates.Count > MaxCandidateSessions) return null;
+        var withCart = candidates.Where(row => openCartsBySession.TryGetValue(row.SessionId, out var carts) && carts > 0).ToArray();
+        if (withCart.Length == 1) return Usable(withCart[0]) ? withCart[0] : null;
+        if (withCart.Length > 1) return null;
+        var followed = candidates.Where(row => lastFollowedSession is > 0 && row.SessionId == lastFollowedSession).ToArray();
+        return followed.Length == 1 && Usable(followed[0]) ? followed[0] : null;
+    }
+
+    public const int MaxCandidateSessions = 10;
+
+    private static bool Usable(StandardNReceiptSessionRow row) => row.SessionId > 0 && !string.IsNullOrWhiteSpace(row.UserId);
+
+    public static string OpenCartsSql(int sessions)
+    {
+        if (sessions is < 1 or > MaxCandidateSessions) throw new InvalidDataException("Cashier session bound exceeded.");
+        return "select AUDIT_ID, count(*) from DOCS where STATUS=0 and DOC_TYPE=3 and AUDIT_ID in (" +
+            string.Join(",", Enumerable.Range(0, sessions).Select(index => "@session" + index)) + ") group by AUDIT_ID";
+    }
+
+    public static StandardNReceiptSessionRow[] ExactLocalCandidates(string machine, IReadOnlyList<StandardNReceiptSessionRow> rows,
+        bool requireHeartbeat = false, TimeSpan? cashierProcessAge = null)
+    {
         if (rows.Count > 100) throw new InvalidDataException("Cashier session observation bound exceeded.");
         var canonical = StaffSessionResolver.CanonicalComputer(machine);
-        if (canonical.Length == 0) return null;
+        if (canonical.Length == 0) return [];
         var exact = rows.Where(row => StaffSessionResolver.CanonicalComputer(row.WorkstationName) == canonical &&
             row.Program is { } program && (program.Contains("zkassa", StringComparison.OrdinalIgnoreCase) ||
                 program.Contains("kassir", StringComparison.OrdinalIgnoreCase)) &&
@@ -61,7 +97,7 @@ internal static class StandardNReceiptProjection
             exact = exact.Where(row => !(row.DatabaseNow is { } now && row.SessionStartedAt is { } started &&
                 now - started > age + StaffSessionResolver.OrphanMargin)).ToArray();
         }
-        return exact.Length == 1 && exact[0].SessionId > 0 && !string.IsNullOrWhiteSpace(exact[0].UserId) ? exact[0] : null;
+        return exact;
     }
 
     public static string CurrentSessionSql(bool heartbeatTimestamp, bool startedAtTimestamp = false) =>

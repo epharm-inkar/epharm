@@ -290,6 +290,48 @@ public sealed class StandardNReceiptProjectionTests
     }
 
     [Fact]
+    public void CashierSwitchedInsideTheProgramFollowsTheSessionThatOwnsTheOpenCart()
+    {
+        // Туркестан 10, 08.12.2026: Сырлыбай's session stayed open after Ильясова logged in inside the same program.
+        var earlier = new StandardNReceiptSessionRow(5739, "1000", 77, "KASSA1", "zkassa");
+        var switched = earlier with { SessionId = 5741, UserId = "6" };
+        var both = new[] { earlier, switched };
+
+        Assert.Equal(2, StandardNReceiptProjection.ExactLocalCandidates("KASSA1", both).Length);
+        Assert.Null(StandardNReceiptProjection.ExactLocalSession("KASSA1", both));
+        Assert.Equal(switched, StandardNReceiptProjection.SessionOwningTheCart(both,
+            new Dictionary<long, int> { [5741] = 1 }, lastFollowedSession: null));
+        // Between two carts the session of the receipt last followed stays, while it is still open.
+        Assert.Equal(switched, StandardNReceiptProjection.SessionOwningTheCart(both, new Dictionary<long, int>(), 5741));
+        Assert.Null(StandardNReceiptProjection.SessionOwningTheCart(both, new Dictionary<long, int>(), 9999));
+    }
+
+    [Fact]
+    public void WithoutACartOrWithTwoCartsSeveralSessionsStayAmbiguous()
+    {
+        var a = new StandardNReceiptSessionRow(300, "cashier-a", 77, "KASSA1", "zkassa");
+        var b = a with { SessionId = 301, UserId = "cashier-b" };
+        // The newest session is never taken for granted: a senior's login to confirm something is a session too.
+        Assert.Null(StandardNReceiptProjection.SessionOwningTheCart([a, b], new Dictionary<long, int>(), null));
+        Assert.Null(StandardNReceiptProjection.SessionOwningTheCart([a, b], new Dictionary<long, int> { [300] = 1, [301] = 2 }, 300));
+        Assert.Null(StandardNReceiptProjection.SessionOwningTheCart([a, b with { UserId = " " }],
+            new Dictionary<long, int> { [301] = 1 }, null));
+        Assert.Null(StandardNReceiptProjection.SessionOwningTheCart([a], new Dictionary<long, int> { [300] = 1 }, null));
+        Assert.Null(StandardNReceiptProjection.SessionOwningTheCart(
+            Enumerable.Range(1, StandardNReceiptProjection.MaxCandidateSessions + 1)
+                .Select(id => a with { SessionId = id }).ToArray(), new Dictionary<long, int> { [1] = 1 }, null));
+    }
+
+    [Fact]
+    public void OpenCartQueryReadsOnlyUnpostedSalesOfTheCandidateSessions()
+    {
+        var sql = StandardNReceiptProjection.OpenCartsSql(2);
+        Assert.Equal("select AUDIT_ID, count(*) from DOCS where STATUS=0 and DOC_TYPE=3 and AUDIT_ID in (@session0,@session1) group by AUDIT_ID", sql);
+        Assert.Throws<InvalidDataException>(() => StandardNReceiptProjection.OpenCartsSql(0));
+        Assert.Throws<InvalidDataException>(() => StandardNReceiptProjection.OpenCartsSql(StandardNReceiptProjection.MaxCandidateSessions + 1));
+    }
+
+    [Fact]
     public void NativeHeartbeatDiscardsCrashedOpenSessionsInsteadOfSelectingTheNewestId()
     {
         var now = new DateTimeOffset(2026, 11, 11, 17, 0, 53, TimeSpan.FromHours(6));
