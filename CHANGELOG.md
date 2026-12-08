@@ -7,6 +7,11 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Fixed
 
+- POSM 1.0.108: tills whose Standard-N writes only the short cash log (no print queue scripts) confirm a sale by the
+  end of the fiscal print, `DoHWInternal HW_CHEQUE 12`; until now every sale there stayed an unconfirmed draft and
+  reached ePharm only from the central Standard-N transfer (class 8: Abdirova 52, Teriskey, Nazarbaeva 137 and others).
+  Payment is still proven by the posted document in the Standard-N database.
+
 - Offers a stock-checking till hid never count as shown: an offer from such an answer (`stock_checked`, V136) counts
   only once the till confirmed it or it was sold. Every report reads the view `recommendation_shows`; a hidden offer
   never gets the sale. Offers since v0.2.80 (05.12.2026 16:52) are marked by the migration.
