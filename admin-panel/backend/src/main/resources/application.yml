@@ -108,6 +108,15 @@ app:
       enabled: ${PHARMACIST_HOME_PHARMACY_SYNC_ENABLED:true}
       window-days: ${PHARMACIST_HOME_PHARMACY_WINDOW_DAYS:7}
       min-days: ${PHARMACIST_HOME_PHARMACY_MIN_DAYS:2}
+  standardn-central-import:
+    # Receipts a till with ePharm did not send, moved every morning from the central Standard-N (replaces the hand-run
+    # import of 02-08.12.2026). Off until the owner says so; reads with the standardn-directory credentials above.
+    enabled: ${STANDARDN_CENTRAL_IMPORT_ENABLED:false}
+    start: '${STANDARDN_CENTRAL_IMPORT_START:07:00}'
+    deadline: '${STANDARDN_CENTRAL_IMPORT_DEADLINE:12:00}'
+    days: ${STANDARDN_CENTRAL_IMPORT_DAYS:2}
+    # Profiles whose single register runs ePharm but sends nothing (class 8 of 08.12.2026), comma separated.
+    force-profiles: '${STANDARDN_CENTRAL_IMPORT_FORCE_PROFILES:}'
   finance:
     sales-premium:
       job:

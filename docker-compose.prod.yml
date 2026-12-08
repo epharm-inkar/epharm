@@ -253,6 +253,9 @@ services:
       SALES_PREMIUM_JOB_START: '${SALES_PREMIUM_JOB_START:-06:40}'
       SALES_PREMIUM_JOB_DEADLINE: '${SALES_PREMIUM_JOB_DEADLINE:-11:00}'
       SALES_PREMIUM_JOB_RETRY_MINUTES: ${SALES_PREMIUM_JOB_RETRY_MINUTES:-30}
+      # Lost receipts moved every morning from the central Standard-N (09.12.2026). Off until the owner says so.
+      STANDARDN_CENTRAL_IMPORT_ENABLED: ${STANDARDN_CENTRAL_IMPORT_ENABLED:-false}
+      STANDARDN_CENTRAL_IMPORT_FORCE_PROFILES: '${STANDARDN_CENTRAL_IMPORT_FORCE_PROFILES:-}'
       # The website is authoritative; historical Medusa snapshots remain local compatibility data.
       MEDUSA_ENABLED: ${MEDUSA_ENABLED:-false}
       STOREFRONT_CATALOG_ENABLED: ${STOREFRONT_CATALOG_ENABLED:-true}
