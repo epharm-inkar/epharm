@@ -15,7 +15,8 @@ import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import java.sql.Timestamp
-import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
@@ -42,6 +43,7 @@ class PharmacistHomePharmacySyncIntegrationTest {
     @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var sync: PharmacistHomePharmacySync
 
+    private val ALMATY = ZoneId.of("Asia/Almaty")
     private val old = "hp-old"
     private val new = "hp-new"
     private val iin = "900115300013"
@@ -77,7 +79,9 @@ class PharmacistHomePharmacySyncIntegrationTest {
             """INSERT INTO pos_sales (id, pharmacist_id, pharmacy_id, total_amount, items, printed_at, pharmacist_source)
                VALUES (?, ?, ?, 1000, '[]'::jsonb, ?, 'posm_internal')""",
             UUID.randomUUID().toString(), person, pharmacy,
-            Timestamp.from(Instant.now().minus(daysAgo, ChronoUnit.DAYS).minus(i.toLong(), ChronoUnit.MINUTES)),
+            // Noon in Almaty, so that minutes back never cross midnight into another day (the test failed at 00:22).
+            Timestamp.from(LocalDate.now(ALMATY).minusDays(daysAgo).atTime(12, 0).atZone(ALMATY).toInstant()
+                .minus(i.toLong(), ChronoUnit.MINUTES)),
         )
     }
 
