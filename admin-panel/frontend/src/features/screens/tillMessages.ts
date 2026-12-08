@@ -15,7 +15,7 @@ export type TFn = (key: string, vars?: Record<string, string | number>) => strin
 export const TITLE_MAX = 120
 export const TEXT_MAX = 1000
 export const DAY_OPTIONS = [1, 3, 7, 14, 30] as const
-export const DEFAULT_DAYS = 7
+const DEFAULT_DAYS = 7
 
 export interface TillMessageDraft {
   title: string

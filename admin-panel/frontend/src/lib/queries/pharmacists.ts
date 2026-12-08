@@ -93,14 +93,6 @@ export function usePharmacistCoverage(days: number) {
   })
 }
 
-export function usePharmacist(id: string | null) {
-  return useQuery<PharmacistDto>({
-    queryKey: pharmacistKeys.detail(id ?? ''),
-    queryFn: () => api.get<PharmacistDto>(`/api/admin/pharmacists/${id}`).then((r) => r.data),
-    enabled: !!id,
-  })
-}
-
 export function useCreatePharmacist() {
   const qc = useQueryClient()
   return useMutation({

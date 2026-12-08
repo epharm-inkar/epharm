@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { AtTillListDto } from '@/lib/api-types'
 
-export const AT_TILL_POLL_MS = 60_000
+const AT_TILL_POLL_MS = 60_000
 
 export interface AtTillFilter {
   /** Аптека кассы (не обязательно родная аптека человека). */
@@ -15,7 +15,7 @@ export interface AtTillFilter {
   q?: string
 }
 
-export const atTillKeys = {
+const atTillKeys = {
   all: ['at-till'] as const,
   list: (filter: AtTillFilter) => [...atTillKeys.all, 'list', filter] as const,
 }

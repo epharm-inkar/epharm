@@ -13,9 +13,9 @@ import type {
   PosmPharmacistSearchDto,
 } from '@/lib/api-types'
 
-export const POSM_MESSAGES_POLL_MS = 60_000
+const POSM_MESSAGES_POLL_MS = 60_000
 
-export const posmMessageKeys = {
+const posmMessageKeys = {
   all: ['posm-messages'] as const,
   list: () => [...posmMessageKeys.all, 'list'] as const,
 }
@@ -67,7 +67,7 @@ export function useWithdrawPosmMessage() {
 
 export const POSM_PREVIEW_DEBOUNCE_MS = 350
 
-export const posmAudienceKeys = {
+const posmAudienceKeys = {
   preview: (body: PosmAudienceRequest | null) => [...posmMessageKeys.all, 'preview', body ?? 'none'] as const,
   courses: () => [...posmMessageKeys.all, 'courses'] as const,
   people: (q: string) => [...posmMessageKeys.all, 'people', q] as const,

@@ -178,18 +178,6 @@ import type { ProductDto } from '@/lib/api-types'
 export type Product = ProductDto
 
 export const PRODUCT_LIBRARY: Product[] = []
-/**
- * Fallback-lookup: возвращает undefined пока не подключён useProducts.
- * Если нужна реальная выборка — используй useProductIndex() из
- * `@/lib/queries/catalog`.
- */
-export const productById = (_id: string): Product | undefined => undefined
-
-// ─── Sparkline data (пустые наборы) ──────────────────────────────────────
-export const SPARK_HIGH: number[] = []
-export const SPARK_MED: number[] = []
-export const SPARK_LOW: number[] = []
-export const SPARK_FLAT: number[] = []
 
 // ─── Rules Engine ─────────────────────────────────────────────────────────
 // Типы синхронизированы с backend (kz.epharm.rules.dto.* → @/lib/api-types).
@@ -214,12 +202,6 @@ export type Rule = RuleDto & {
   spark?: number[]
 }
 
-// Старые legacy-экспорты (используются в `sections.smoke.test.tsx`). Когда
-// MSW handlers будут отдавать данные, эти константы уйдут.
-export const RULES_SUBST: Rule[] = []
-export const RULES_CROSS: Rule[] = []
-export const RULES_ARCHIVE: Rule[] = []
-
 // ─── Pharmacies network ───────────────────────────────────────────────────
 export type PharmacyGroup = 'pilot' | 'control' | 'rolled'
 
@@ -230,8 +212,6 @@ export interface Chain {
   points: number
   group: PharmacyGroup
 }
-
-export const CHAINS: Chain[] = []
 
 export interface Pharmacy {
   id: string
@@ -275,8 +255,6 @@ export interface Pharmacist {
   joinedAt: string
 }
 
-export const PHARMACISTS: Pharmacist[] = []
-
 // ─── Finance: payouts ─────────────────────────────────────────────────────
 export type PayoutStatus = 'pending' | 'approved'
 
@@ -291,8 +269,6 @@ export interface PayoutBatch {
   items: number
 }
 
-export const PAYOUT_BATCHES: PayoutBatch[] = []
-
 export interface PayoutItem {
   id: string
   pharmacist: string
@@ -303,8 +279,6 @@ export interface PayoutItem {
   amount: number
   flag: string | null
 }
-
-export const PAYOUT_ITEMS: PayoutItem[] = []
 
 // ─── Reconcile queue ──────────────────────────────────────────────────────
 export type ReconcileStatus = 'pending' | 'flagged' | 'approved' | 'rejected'
@@ -321,8 +295,6 @@ export interface ReconcileItem {
   flag: string | null
 }
 
-export const RECONCILE_QUEUE: ReconcileItem[] = []
-
 // ─── AI Exam ──────────────────────────────────────────────────────────────
 export interface ExamQuestion {
   id: string
@@ -332,8 +304,6 @@ export interface ExamQuestion {
   difficulty: 'easy' | 'medium' | 'hard'
   passed: number
 }
-
-export const AI_EXAM_BANK: ExamQuestion[] = []
 
 export interface ExamResult {
   id: string
@@ -346,14 +316,10 @@ export interface ExamResult {
   takenAt: string
 }
 
-export const AI_EXAM_RESULTS: ExamResult[] = []
-
 // ─── Promo campaigns (типы из api-types, runtime-данные из useQuery) ──────
 import type { PromoDto, PromoStatus as ApiPromoStatus } from '@/lib/api-types'
 export type PromoStatus = ApiPromoStatus
 export type Promo = PromoDto
-
-export const PROMOS: Promo[] = []
 
 // ─── Lift analytics ───────────────────────────────────────────────────────
 export interface LiftData {
@@ -366,16 +332,6 @@ export interface LiftData {
   controlN: number
 }
 
-export const LIFT_DATA: LiftData = {
-  pilot: [],
-  control: [],
-  weeks: 0,
-  liftPct: 0,
-  pValue: 0,
-  pilotN: 0,
-  controlN: 0,
-}
-
 // ─── DOOH screens ─────────────────────────────────────────────────────────
 export interface Playlist {
   id: string
@@ -386,8 +342,6 @@ export interface Playlist {
   active: boolean
 }
 
-export const SCREEN_PLAYLISTS: Playlist[] = []
-
 export interface Slide {
   id: string
   title: string
@@ -395,8 +349,6 @@ export interface Slide {
   type: 'video' | 'image'
   cover: string
 }
-
-export const SCREEN_SLIDES: Slide[] = []
 
 // ─── LMS courses ──────────────────────────────────────────────────────────
 export type CourseStatus = 'published' | 'draft'
@@ -412,11 +364,3 @@ export interface Course {
   status: CourseStatus
   updatedAt: string
 }
-
-export const LMS_COURSES: Course[] = []
-
-// ─── Dashboard heatmap — 12 weeks × 7 days × intensity 0-4 ────────────────
-// Структура пустая: массивы нулей под нулевую интенсивность.
-export const HEATMAP: number[][] = Array.from({ length: 12 }, () =>
-  Array.from({ length: 7 }, () => 0),
-)
