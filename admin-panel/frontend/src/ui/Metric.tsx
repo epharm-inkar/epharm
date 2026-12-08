@@ -47,7 +47,8 @@ export function Metric({
           )}
         </span>
         {icon && (
-          <span className={`flex h-8 w-8 items-center justify-center rounded-md border ${TINT[accent]}`}>
+          // Phones: the decorative tile gives its width to the label (4 lines -> 2-3 at 375 px, 09.12.2026).
+          <span className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-md border sm:flex ${TINT[accent]}`}>
             {icon}
           </span>
         )}
