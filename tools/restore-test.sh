@@ -24,7 +24,7 @@ lock_backup_suite "$BACKUP_ROOT" shared
 METRIC_DIR="${BACKUP_METRIC_DIR:-$BACKUP_ROOT/metrics}"
 PG_IMAGE="${POSTGRES_RESTORE_IMAGE:-postgres:16-alpine}"
 MC_IMAGE="${MINIO_MC_IMAGE:-quay.io/minio/mc:RELEASE.2025-08-13T08-35-41Z}"
-MINIO_IMAGE="${MINIO_RESTORE_IMAGE:-quay.io/minio/minio:RELEASE.2025-07-23T15-54-02Z}"
+MINIO_IMAGE="${MINIO_RESTORE_IMAGE:-quay.io/minio/minio:latest}"
 PG_BACKUP="${POSTGRES_BACKUP_FILE:-$(latest_matching_file "$BACKUP_ROOT/postgres" 'epharm-postgres-*.dump.gz')}"
 MINIO_BACKUP="${MINIO_BACKUP_FILE:-$(latest_matching_file "$BACKUP_ROOT/minio" 'epharm-minio-*.tar.gz')}"
 private_required="${BACKUP_PRIVATE_FILES_REQUIRED:-false}"
