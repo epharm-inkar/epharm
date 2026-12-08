@@ -100,8 +100,13 @@ app:
     database: '${STANDARDN_DATABASE:C:\Standart-N\base_g\ZTRADE_G.FDB}'
     user: ${STANDARDN_USER:}
     password: ${STANDARDN_PASSWORD:}
-    sync-delay-ms: ${STANDARDN_SYNC_DELAY_MS:21600000}
+    # Hourly (08.12.2026, was 6 h): an IIN entered in Standard-N reaches ePharm and earlier receipts within the hour.
+    sync-delay-ms: ${STANDARDN_SYNC_DELAY_MS:3600000}
     initial-delay-ms: ${STANDARDN_INITIAL_DELAY_MS:30000}
+    # After each sync: receipts of the last N days without a seller get the directory person. Off: false.
+    seller-backfill:
+      enabled: ${STANDARDN_SELLER_BACKFILL_ENABLED:true}
+      window-days: ${STANDARDN_SELLER_BACKFILL_WINDOW_DAYS:14}
   pharmacists:
     # The card follows the pharmacy where the person sells (owner 07.12.2026). Hourly; off: false.
     home-pharmacy:
