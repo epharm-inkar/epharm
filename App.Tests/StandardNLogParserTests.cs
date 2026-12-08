@@ -1,4 +1,4 @@
-using CustomerDisplay.Services;
+﻿using CustomerDisplay.Services;
 using Xunit;
 
 namespace CustomerDisplay.Core.Tests;
@@ -180,5 +180,47 @@ public sealed class StandardNLogParserTests
     public void DeletePathUsesSameTolerantPartIdSyntax()
     {
         Assert.Equal(358546, StandardNLogParser.TryExtractPartId("Add2Cheque iPartID : '358546' (delete)"));
+    }
+
+    private const string ShortPrintEnd = "07.12.2026 13:28:14 - DoHWInternal HW_CHEQUE 12";
+
+    [Fact]
+    public void ShortLogTillSeesTheEndOfEachFiscalPrint()
+    {
+        // Class 8 (08.12.2026): Standard-N writes only the short log, never the print queue scripts.
+        var cue = new StandardNShortPrintCue();
+        Assert.False(cue.Observe("07.12.2026 13:28:11 - DoHWInternal HW_CHEQUE 1"));
+        Assert.False(cue.Observe("07.12.2026 13:28:12 - TFR_WebKassa.PrintCheque end"));
+        Assert.False(cue.Observe("07.12.2026 13:28:14 - DoHWInternal HW_CHEQUE 7 8 9"));
+        Assert.True(cue.Observe(ShortPrintEnd));
+        Assert.False(cue.Observe("07.12.2026 13:28:14 - ChequeList.OnChange: 3550,00 (0,00) / 0,00 (0,00)"));
+        Assert.True(cue.Observe("07.12.2026 13:56:25 - DoHWInternal HW_CHEQUE 12"));
+        Assert.False(cue.Observe("09:05:48 Error: TScripts.RunScriptByIndex: DB is disconnected"));
+        Assert.True(cue.Observe("08.12.2026 9:01:02 - DoHWInternal HW_CHEQUE 12"));
+    }
+
+    [Theory]
+    [InlineData("    0 . . . . Destroy Cheque ID=-1")]
+    [InlineData("  172 . . . . DoHWInternal HW_CHEQUE 12")]
+    [InlineData("0 . . RunScriptByIndex: Перед печатью очереди чеков")]
+    [InlineData("07.12.2026 17:31:42 - PrintChequeList results: 10203")]
+    public void DetailedLogKeepsThePrintQueueAsTheOnlyCue(string detailed)
+    {
+        // Working tills log both formats; their short HW_CHEQUE line must not add a second cue.
+        var cue = new StandardNShortPrintCue();
+        Assert.False(cue.Observe(detailed));
+        Assert.True(cue.DetailedLogSeen);
+        Assert.False(cue.Observe(ShortPrintEnd));
+    }
+
+    [Theory]
+    [InlineData("07.12.2026 13:27:24 - Add2Cheque sname=DoHWInternal HW_CHEQUE 12")]
+    [InlineData("07.12.2026 13:28:14 - DoHWInternal HW_CHEQUE 120")]
+    [InlineData("07.12.2026 13:28:14 - DoHWInternal HW_CHEQUE 12 error")]
+    [InlineData("DoHWInternal HW_CHEQUE 12")]
+    [InlineData("")]
+    public void OnlyTheExactShortHardwareLineIsACue(string line)
+    {
+        Assert.False(new StandardNShortPrintCue().Observe(line));
     }
 }
