@@ -22,7 +22,6 @@ import type {
   PharmacistDto,
   PharmacistTrainingProfileDto,
   RecordAssessmentResultRequest,
-  TrainingAssessmentResultDto,
   TrainingAssignmentDto,
   TrainingAssignmentFormatHistoryDto,
   TrainingAssignmentPageDto,
@@ -56,7 +55,7 @@ export interface TrainingAssignmentPageFilter extends TrainingAssignmentFilter {
   size: number
 }
 
-export const lmsKeys = {
+const lmsKeys = {
   all: ['lms'] as const,
   list: (filter?: CourseListFilter) => [...lmsKeys.all, 'list', filter ?? {}] as const,
   detail: (id: string) => [...lmsKeys.all, 'detail', id] as const,
@@ -156,20 +155,6 @@ export function useImportCoursePackage() {
       void qc.invalidateQueries({ queryKey: lmsKeys.all })
       void qc.invalidateQueries({ queryKey: ['training'] })
     },
-  })
-}
-
-export function useImportCourse() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (file: File) => {
-      const body = new FormData()
-      body.append('file', file)
-      return api
-        .post<CourseDto>('/api/admin/lms/courses/import/excel', body)
-        .then((response) => response.data)
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: lmsKeys.all }),
   })
 }
 
@@ -533,19 +518,6 @@ export function useRecordAssessmentResult() {
       qc.invalidateQueries({ queryKey: lmsKeys.training })
       qc.invalidateQueries({ queryKey: lmsKeys.assessmentResults(variables.assignmentId) })
     },
-  })
-}
-
-export function useTrainingAssessmentResults(assignmentId: string | null) {
-  return useQuery<TrainingAssessmentResultDto[]>({
-    queryKey: lmsKeys.assessmentResults(assignmentId ?? ''),
-    queryFn: () =>
-      api
-        .get<
-          TrainingAssessmentResultDto[]
-        >(`/api/admin/training/assignments/${assignmentId}/results`)
-        .then((r) => r.data),
-    enabled: !!assignmentId,
   })
 }
 

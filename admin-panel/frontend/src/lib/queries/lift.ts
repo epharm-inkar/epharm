@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { LiftSummaryDto } from '@/lib/api-types'
 
-export const liftKeys = {
+const liftKeys = {
   all: ['lift'] as const,
   summary: () => [...liftKeys.all, 'summary'] as const,
 }

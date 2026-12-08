@@ -142,14 +142,6 @@ export const PRIMARY_TRAINING_TABS: readonly TrainingTab[] = [
   'certificates',
 ]
 
-export const TRAINING_NAVIGATION_GROUPS = [
-  'Обзор',
-  'Контент',
-  'Прохождение',
-  'Отчётность',
-  'Система',
-] as const
-
 const trainingItemByValue = new Map(TRAINING_NAVIGATION.map((item) => [item.value, item]))
 
 export function isTrainingTab(value: string | null): value is TrainingTab {

@@ -237,7 +237,7 @@ function RuleAnalytics({ rule }: { rule: Rule }) {
 // RulePreview — таб «Превью» (как фармацевт увидит на кассе)
 // ─────────────────────────────────────────────────────────────────────────
 
-export function RulePreview({ rule }: { rule: Rule }) {
+function RulePreview({ rule }: { rule: Rule }) {
   const t = useT()
   const productById = useProductLookup()
   const trig =

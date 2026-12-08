@@ -225,51 +225,6 @@ export function CertificateEditorModal({
   )
 }
 
-const previewProgram: TrainingProgramDto = {
-  id: 'certificate-preview-program',
-  name: 'Безопасный отпуск лекарственных средств',
-  shortDescription: 'Программа обучения',
-  description: '',
-  coverUrl: null,
-  certificateEpharmLogoUrl: null,
-  certificatePartnerLogoUrl: null,
-  certificateSignerName: 'Руководитель учебного центра',
-  certificateValidityMonths: 36,
-  certificateTemplate: 'modern_ribbon',
-  category: 'Фармацевтическое консультирование',
-  manufacturer: 'INKAR',
-  brand: '',
-  product: '',
-  language: 'ru',
-  managerId: null,
-  managerName: null,
-  allowedFormats: ['online'],
-  startsAt: null,
-  endsAt: null,
-  normativeDays: 14,
-  tags: [],
-  status: 'published',
-  version: 1,
-  versionId: 'certificate-preview-version',
-  onlineCourseId: null,
-  passingScore: 80,
-  maxAttempts: 3,
-  completionBonus: 0,
-  stages: [],
-  assignments: 1,
-  completedAssignments: 0,
-  createdAt: '2026-09-29T08:00:00Z',
-  updatedAt: '2026-09-29T08:00:00Z',
-}
-
-export function CertificateEditorPreviewPage() {
-  return (
-    <main className="min-h-screen bg-paper-canvas p-8">
-      <CertificateEditorModal open onClose={() => undefined} programs={[previewProgram]} />
-    </main>
-  )
-}
-
 function LogoUpload({
   label,
   url,

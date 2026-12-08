@@ -19,7 +19,7 @@ export interface PeriodParams {
   to: string
 }
 
-export const dashboardKeys = {
+const dashboardKeys = {
   all: ['dashboard'] as const,
   summary: (period?: PeriodParams) =>
     [...dashboardKeys.all, 'summary', period?.from ?? '', period?.to ?? ''] as const,

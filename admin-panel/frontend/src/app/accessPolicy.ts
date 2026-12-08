@@ -1,5 +1,5 @@
 import type { AdminRole } from '@/lib/api-types'
-import { SECTIONS, type Section, type SectionId } from '@/mocks/fixtures'
+import { SECTIONS, type SectionId } from '@/mocks/fixtures'
 
 const TRAINING_SECTION_IDS: readonly SectionId[] = ['lms', 'ai_exam']
 const TRAINING_READ_ONLY_SECTION_IDS: readonly SectionId[] = ['lms']
@@ -10,8 +10,6 @@ const CORE_SECTION_IDS: readonly SectionId[] = SECTIONS.map((section) => section
     !id.startsWith('merch_') &&
     id !== 'ledger',
 )
-
-const sectionById = new Map(SECTIONS.map((section) => [section.id, section]))
 
 export function sectionIdsForRole(role: AdminRole): readonly SectionId[] {
   switch (role) {
@@ -49,12 +47,6 @@ export function canManageTills(role: AdminRole | undefined): boolean {
 
 export function isTrainingReadOnlyRole(role: AdminRole | undefined): boolean {
   return role === 'HQ_HEAD'
-}
-
-export function sectionsForRole(role: AdminRole): Section[] {
-  return sectionIdsForRole(role)
-    .map((id) => sectionById.get(id))
-    .filter((section): section is Section => section !== undefined)
 }
 
 export function canAccessSection(role: AdminRole, section: SectionId): boolean {

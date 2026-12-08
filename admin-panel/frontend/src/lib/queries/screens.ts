@@ -6,18 +6,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type {
   ActivePlaylistDto,
-  AssignSlideRequest,
   BroadcastProfileDto,
   BroadcastProfileSummaryDto,
   ConnectedScreensDto,
   ConnectedScreensSummaryDto,
-  CreatePlaylistRequest,
-  PlaylistDto,
   PlaylistStatus,
   PosmCoverageDto,
   ScreenFleetDto,
   SlideDto,
-  UpdatePlaylistRequest,
 } from '@/lib/api-types'
 
 const MEDIA_UPLOAD_TIMEOUT_MS = 120_000
@@ -39,14 +35,6 @@ export const screensKeys = {
   broadcast: () => [...screensKeys.all, 'broadcast'] as const,
   broadcastProfiles: () => [...screensKeys.all, 'broadcast-profiles'] as const,
   broadcastProfile: (id: string) => [...screensKeys.broadcastProfiles(), id] as const,
-}
-
-/** Текущий упорядоченный эфир на кассах (до 12 роликов). */
-export function useBroadcast() {
-  return useQuery<ActivePlaylistDto>({
-    queryKey: screensKeys.broadcast(),
-    queryFn: () => api.get<ActivePlaylistDto>('/api/admin/screens/broadcast').then((r) => r.data),
-  })
 }
 
 /** Legacy: заменить весь эфир одним роликом. */
@@ -262,52 +250,6 @@ export async function downloadConnectedScreensReport(): Promise<Blob> {
   return response.data
 }
 
-export function usePlaylists(filter: PlaylistListFilter = {}) {
-  return useQuery<PlaylistDto[]>({
-    queryKey: screensKeys.playlists(filter),
-    queryFn: () =>
-      api
-        .get<PlaylistDto[]>('/api/admin/screens/playlists', { params: filter })
-        .then((r) => r.data),
-  })
-}
-
-export function useSlides() {
-  return useQuery<SlideDto[]>({
-    queryKey: screensKeys.slides(),
-    queryFn: () => api.get<SlideDto[]>('/api/admin/screens/slides').then((r) => r.data),
-  })
-}
-
-// ── Мутации ────────────────────────────────────────────────────────────────
-
-export function useCreatePlaylist() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (req: CreatePlaylistRequest) =>
-      api.post<PlaylistDto>('/api/admin/screens/playlists', req).then((r) => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: screensKeys.playlistsRoot() }),
-  })
-}
-
-export function useUpdatePlaylist() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: UpdatePlaylistRequest }) =>
-      api.patch<PlaylistDto>(`/api/admin/screens/playlists/${id}`, patch).then((r) => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: screensKeys.playlistsRoot() }),
-  })
-}
-
-export function useDeletePlaylist() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) =>
-      api.delete<void>(`/api/admin/screens/playlists/${id}`).then((r) => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: screensKeys.playlistsRoot() }),
-  })
-}
-
 /**
  * Загрузка слайда: multipart (file + title + durationSec) → backend → MinIO.
  * axios сам выставит boundary для FormData.
@@ -334,30 +276,6 @@ export function useUploadSlide() {
         })
         .then((r) => r.data)
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: screensKeys.slides() })
-      qc.invalidateQueries({ queryKey: screensKeys.playlistsRoot() })
-    },
-  })
-}
-
-export function useDeleteSlide() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) =>
-      api.delete<void>(`/api/admin/screens/slides/${id}`).then((r) => r.data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: screensKeys.slides() })
-      qc.invalidateQueries({ queryKey: screensKeys.playlistsRoot() })
-    },
-  })
-}
-
-export function useAssignSlide() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, req }: { id: string; req: AssignSlideRequest }) =>
-      api.post<SlideDto>(`/api/admin/screens/slides/${id}/assign`, req).then((r) => r.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: screensKeys.slides() })
       qc.invalidateQueries({ queryKey: screensKeys.playlistsRoot() })

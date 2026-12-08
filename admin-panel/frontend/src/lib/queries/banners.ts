@@ -12,7 +12,7 @@ import type {
   UpdateBannerRequest,
 } from '@/lib/api-types'
 
-export const bannersKeys = {
+const bannersKeys = {
   all: ['banners'] as const,
   list: () => [...bannersKeys.all, 'list'] as const,
 }

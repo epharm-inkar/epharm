@@ -48,15 +48,4 @@ export async function downloadCampaignReport(id: string, from: string, to: strin
   }
 }
 
-export function saveCampaignPdf(blob: Blob, from: string, to: string) {
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = `campaign-report-${from}-${to}.pdf`
-  document.body.append(anchor)
-  anchor.click()
-  anchor.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
-}
-
 export { describeError as campaignReportError }

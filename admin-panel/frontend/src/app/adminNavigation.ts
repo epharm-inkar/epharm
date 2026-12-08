@@ -47,7 +47,7 @@ const section = (id: SectionId): AdminNavigationItem => ({
 })
 
 /** Existing route identities stay unchanged; grouping never grants server permissions. */
-export const ADMIN_NAVIGATION: readonly AdminNavigationModule[] = [
+const ADMIN_NAVIGATION: readonly AdminNavigationModule[] = [
   {
     id: 'analytics',
     Icon: IconDashboard,

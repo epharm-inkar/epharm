@@ -61,7 +61,7 @@ export interface RewardDecision {
   confirmedPackages?: boolean
 }
 const base = '/api/admin/reconcile/recommendation-rewards'
-export const rewardKeys = { all: ['recommendation-rewards'] as const }
+const rewardKeys = { all: ['recommendation-rewards'] as const }
 
 function exactMoney<T extends RecommendationReward>(value: T): T {
   if (

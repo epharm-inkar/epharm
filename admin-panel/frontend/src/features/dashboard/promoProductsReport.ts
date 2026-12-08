@@ -12,7 +12,7 @@ export type PromoSortKey = PromoColumn | 'title'
 export type PromoSort = ColumnSort<PromoSortKey> | null
 
 /** How many products each of the «хорошо / плохо» lists names. */
-export const LEADERS = 10
+const LEADERS = 10
 
 /**
  * Packs now against the same days before. `null`: nothing to compare (no sales in both, or the days before are still

@@ -333,6 +333,3 @@ export async function recoverCommercialDraft(
   }
   return importDraftJSON(JSON.stringify(value.plan))
 }
-export function discardCommercialDraft(binding: Binding, id: string) {
-  storage()?.removeItem(key(binding, id))
-}
