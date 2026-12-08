@@ -120,13 +120,12 @@ class StandardNSellerBackfillIntegrationTest {
 
     @Test fun `shared login, no IIN, a blocked card or an old receipt stay without a seller`() {
         val shared = sale(user = "-1")
-        directory(8201, 28, personIin = "9001 1530002")
-        val noIin = sale()
+        directory(8201, -1, personIin = "900115300055", name = "Общий вход") // the shared login never gets a seller
+        val noIin = sale() // user 28 has no IIN in Standard-N: the directory has no row for it
         val old = sale(user = "7", daysAgo = 40); directory(8201, 7, personIin = "900115300039", name = "Синтетическая Старая")
         assertEquals(0, backfill.run().receipts)
         assertNull(sellerOf(shared)); assertNull(sellerOf(noIin)); assertNull(sellerOf(old))
 
-        jdbc.update("DELETE FROM standardn_pharmacist_directory")
         directory(8201, 28)
         jdbc.update(
             """INSERT INTO pharmacists (id, name, iin, phone, pharmacy_id, pharmacy_name, city, tier, status, joined_at)
