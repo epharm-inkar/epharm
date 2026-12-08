@@ -77,6 +77,21 @@ class StorefrontCatalogClientTest {
     }
 
     @Test
+    fun `an ordinary prescription medicine is rx, not only a strictly controlled one`() {
+        // 03.12.2026 a division manager: «в программе e-Pharm антибиотики указали как без рецепта». The website keeps two
+        // flags: prescription = strict control only, needsPrescription = any prescription medicine (Ceftriaxone).
+        fun rx(prescription: Boolean?, needs: Boolean?) =
+            StorefrontProduct(id = "p", prescription = prescription, needsPrescription = needs)
+                .toMedusaProduct("https://shop.example.kz").metadata?.get("rx_otc")
+
+        assertThat(rx(prescription = false, needs = true)).isEqualTo("rx")
+        assertThat(rx(prescription = true, needs = true)).isEqualTo("rx")
+        assertThat(rx(prescription = true, needs = null)).isEqualTo("rx")
+        assertThat(rx(prescription = false, needs = false)).isEqualTo("otc")
+        assertThat(rx(prescription = null, needs = null)).isNull()
+    }
+
+    @Test
     fun `placeholder price remains absent`() {
         val mapped = StorefrontProduct(id = "prod_no_price", name = "Без цены", price = 0.0, priceTbd = true)
             .toMedusaProduct("https://shop.example.kz")

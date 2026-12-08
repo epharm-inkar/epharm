@@ -43,7 +43,10 @@ data class StorefrontProduct(
     val image: String? = null,
     val images: List<String> = emptyList(),
     val description: String? = null,
+    /** Strictly controlled medicine only (website `daribar/prescription-flags.ts`). */
     val prescription: Boolean? = null,
+    /** Any prescription medicine, strict ones too: the website's «по рецепту» mark. */
+    val needsPrescription: Boolean? = null,
     val manufacturer: String? = null,
     val country: String? = null,
     val mnn: String? = null,
@@ -116,7 +119,10 @@ internal fun StorefrontProduct.toMedusaProduct(storefrontOrigin: String): Medusa
     wareId.clean()?.let { metadata["ware_id"] = it }
     ipartId.clean()?.takeIf { it.length <= 64 }?.let { metadata["ipart_id"] = it }
     categorySlug.clean()?.let { metadata["category"] = it }
-    prescription?.let { metadata["rx_otc"] = if (it) "rx" else "otc" }
+    // Rx when either flag says so: `prescription` alone is only the strict list, so antibiotics showed «без рецепта».
+    if (prescription != null || needsPrescription != null) {
+        metadata["rx_otc"] = if (prescription == true || needsPrescription == true) "rx" else "otc"
+    }
 
     return MedusaProduct(
         id = id,
