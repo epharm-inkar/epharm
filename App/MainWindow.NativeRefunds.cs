@@ -13,10 +13,10 @@ public partial class MainWindow
     private Task _nativeRefundTask = Task.CompletedTask;
     private Task _nativePrintGuardTask = Task.CompletedTask;
 
-    private void GuardNativePrintCue(DateTimeOffset markerAt, IReadOnlySet<long>? exactDocuments = null)
+    private void GuardNativePrintCue(DateTimeOffset markerAt, IReadOnlyCollection<long>? exactDocuments = null)
     {
-        IReadOnlySet<long>? retained = null;
-        IReadOnlySet<long>? batch = null;
+        IReadOnlyCollection<long>? retained = null;
+        IReadOnlyCollection<long>? batch = null;
         if (exactDocuments != null) {
             if (exactDocuments.Count is < 1 or > StandardNReceiptProjection.MaxDocuments ||
                 exactDocuments.Any(id => id <= 0) || !LoadObservedReceiptGroups()) return;

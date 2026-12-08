@@ -87,7 +87,7 @@ public sealed class TaskKioskClient : IDisposable
 
     public Task<bool> AcknowledgeAsync(TaskKioskItem task, CancellationToken cancellation)
     {
-        ArgumentNullException.ThrowIfNull(task);
+        if (task is null) throw new ArgumentNullException(nameof(task));
         return _api.AcknowledgeMerchTaskAsync(
             task.Id,
             _pharmacyId,
@@ -173,7 +173,7 @@ public sealed class TaskKioskPollSchedule
     private TimeSpan NextHealthyInterval()
     {
         var sample = _randomSample();
-        if (!double.IsFinite(sample)) sample = 0.5;
+        if (double.IsNaN(sample) || double.IsInfinity(sample)) sample = 0.5;
         return TimeSpan.FromSeconds(HealthyMinimumSeconds + HealthyJitterSeconds * Math.Clamp(sample, 0, 1));
     }
 }

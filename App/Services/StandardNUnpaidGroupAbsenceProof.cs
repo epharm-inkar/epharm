@@ -10,7 +10,7 @@ public sealed record StandardNUnpaidGroupAbsenceProof(string SourceNamespace, st
 {
     public static string Fingerprint(StandardNObservedReceiptGroup group)
     {
-        ArgumentNullException.ThrowIfNull(group);
+        if (group is null) throw new ArgumentNullException(nameof(group));
         return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(group, EpharmJson.Options))).ToLowerInvariant();
     }
 }

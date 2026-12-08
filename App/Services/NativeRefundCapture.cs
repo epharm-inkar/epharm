@@ -27,7 +27,7 @@ public sealed record NativeCashPrintObservation(bool Refund, IReadOnlyList<long>
     }
 }
 public sealed record NativeRefundScan(long Baseline, DateTimeOffset ActivatedAt, long PageAfter,
-    IReadOnlyList<long> Pending, IReadOnlySet<long> Completed);
+    IReadOnlyList<long> Pending, IReadOnlyCollection<long> Completed);
 public sealed record NativeRefundBatch(string SourceNamespace, long MaximumDocumentId,
     IReadOnlyList<NativeRefundObservation> NewDocuments, IReadOnlyList<NativeRefundObservation> PendingDocuments,
     bool CompletedPass = false);

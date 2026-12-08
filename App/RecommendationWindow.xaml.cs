@@ -114,7 +114,7 @@ namespace CustomerDisplay
             if (string.IsNullOrWhiteSpace(raw)) return "";
             var parts = raw.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             // Standard-N stores «Фамилия Имя Отчество»; show surname and first name, drop the patronymic.
-            var kept = parts.Length <= 2 ? parts : parts[..2];
+            var kept = parts.Length <= 2 ? parts : parts.Take(2).ToArray();
             var name = string.Join(' ', kept);
             return name.Length <= 48 ? name : name[..48];
         }

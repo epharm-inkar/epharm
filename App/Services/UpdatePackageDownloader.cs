@@ -63,9 +63,17 @@ public sealed class UpdatePackageDownloader
                 if (!append) length = 0;
                 var expected = range?.Length ?? (response.Content.Headers.ContentLength is long count ? length + count : (long?)null);
                 if (expected > MaxPackageBytes) throw new InvalidDataException("Update exceeds size limit.");
+#if NETFRAMEWORK
+                using var source = await response.Content.ReadAsStreamAsync(budget.Token).ConfigureAwait(false);
+#else
                 await using var source = await response.Content.ReadAsStreamAsync(budget.Token).ConfigureAwait(false);
+#endif
                 EnsureDownloadPaths(destination, part);
+#if NETFRAMEWORK
+                using (var target = new FileStream(part, append ? FileMode.Append : FileMode.Create,
+#else
                 await using (var target = new FileStream(part, append ? FileMode.Append : FileMode.Create,
+#endif
                     FileAccess.Write, FileShare.None, 128 * 1024, true))
                 {
                     var buffer = new byte[128 * 1024];

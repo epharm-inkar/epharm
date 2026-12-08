@@ -265,7 +265,7 @@ public static class UpdateTransaction
         if (File.Exists(temporary)) File.Delete(temporary);
         using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
-            using (var writer = new StreamWriter(stream, new UTF8Encoding(true), leaveOpen: true))
+            using (var writer = new StreamWriter(stream, new UTF8Encoding(true), bufferSize: 1024, leaveOpen: true))
             {
                 writer.Write(script);
                 writer.Flush();

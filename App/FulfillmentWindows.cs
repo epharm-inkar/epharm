@@ -505,7 +505,7 @@ namespace CustomerDisplay
             }
 
             if (result.IsUnauthorized) _online = false;
-            var message = result.StatusCode == HttpStatusCode.TooManyRequests
+            var message = result.StatusCode == (HttpStatusCode)429 /* TooManyRequests */
                 ? "Код временно заблокирован после пяти ошибок. Повторите через 15 минут."
                 : result.Message ?? "Не удалось сохранить изменение.";
             Render(message, true);

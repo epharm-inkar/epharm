@@ -24,6 +24,14 @@ public sealed class AppUpdater : IDisposable
         _cfg = cfg; _api = api; _log = log;
     }
 
+    /// <summary>Release platform: the Windows 7 build (.NET Framework 4.8, App.Win7) has its own packages and must never
+    /// apply a .NET 10 update, whose five files expect the .NET 10 runtime of the regular kit.</summary>
+#if NETFRAMEWORK
+    internal const string ReleasePlatform = "win7-x86";
+#else
+    internal const string ReleasePlatform = "win-x64";
+#endif
+
     public static Version CurrentVersion() => Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0);
 
     public async Task<bool> CheckAndApplyAsync(CancellationToken ct = default)
@@ -37,8 +45,8 @@ public sealed class AppUpdater : IDisposable
             if (!string.Equals(Path.GetFileName(Environment.ProcessPath), "CustomerDisplay.exe", StringComparison.OrdinalIgnoreCase))
                 return false;
             var local = CurrentVersion();
-            var info = await _api.GetAppVersionAsync("win-x64", _cfg.ResolveDeviceId(), local.ToString(), ct).ConfigureAwait(false);
-            if (info == null || !info.Current || info.Platform != "win-x64" || string.IsNullOrWhiteSpace(info.Url) ||
+            var info = await _api.GetAppVersionAsync(ReleasePlatform, _cfg.ResolveDeviceId(), local.ToString(), ct).ConfigureAwait(false);
+            if (info == null || !info.Current || info.Platform != ReleasePlatform || string.IsNullOrWhiteSpace(info.Url) ||
                 !Version.TryParse(info.Version.Trim().Split('-', '+')[0], out var remote) || remote <= local) return false;
             if (!UpdateManifestVerifier.Verify(info, _cfg.UpdateManifestPublicKeySpki))
             {

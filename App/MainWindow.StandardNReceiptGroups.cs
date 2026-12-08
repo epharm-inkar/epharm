@@ -46,7 +46,7 @@ public partial class MainWindow
         }
     }
 
-    private void RecordPhysicalReceiptPrint(IReadOnlySet<long>? permittedDocuments = null, DateTimeOffset? observedAt = null)
+    private void RecordPhysicalReceiptPrint(IReadOnlyCollection<long>? permittedDocuments = null, DateTimeOffset? observedAt = null)
     {
         Interlocked.Increment(ref _physicalReceiptProbeGeneration);
         if (!LoadObservedReceiptGroups() || _observedReceiptGroups.Count == 0)
@@ -219,7 +219,7 @@ public partial class MainWindow
     }
 
     private void CommitPhysicalReceiptPrints(IReadOnlyList<StandardNObservedReceiptGroup> candidates,
-        IReadOnlyList<StandardNReceiptSnapshot> states, IReadOnlySet<string>? blockedCues = null)
+        IReadOnlyList<StandardNReceiptSnapshot> states, IReadOnlyCollection<string>? blockedCues = null)
     {
         var now = _receiptProofClock(); // A delayed first probe cannot anchor after the retry window.
         bool PendingLive(StandardNObservedReceiptGroup group) => IsPendingPrintLive(group, now);
@@ -254,7 +254,7 @@ public partial class MainWindow
                     changes[key] = changes[key] with { PendingPrint = null };
                     continue;
                 }
-                var times = new Dictionary<long, DateTimeOffset>(group.PrintDocumentTimes);
+                var times = group.PrintDocumentTimes.ToDictionary(pair => pair.Key, pair => pair.Value);
                 foreach (var document in fresh[key].Documents!.Where(document =>
                              group.PendingPrint!.CandidateDocumentIds.Contains(document.DocumentId) &&
                              (StandardNReceiptProjection.IsPostedPhysicalSale(document) || StandardNReceiptProjection.IsPostedEmptyDocument(document))))

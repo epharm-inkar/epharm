@@ -20,6 +20,9 @@ namespace CustomerDisplay.Services
                     return false;
                 var keyBytes = Convert.FromBase64String(publicKeySpkiBase64.Trim());
                 var signature = Convert.FromBase64String(release.ManifestSignature.Trim());
+#if NETFRAMEWORK
+                return global::CustomerDisplay.Services.Compat.P256Signature.Verify(keyBytes, Encoding.UTF8.GetBytes(Canonical(release)), signature);
+#else
                 using var verifier = ECDsa.Create();
                 verifier.ImportSubjectPublicKeyInfo(keyBytes, out var bytesRead);
                 if (bytesRead != keyBytes.Length) return false;
@@ -28,6 +31,7 @@ namespace CustomerDisplay.Services
                     signature,
                     HashAlgorithmName.SHA256,
                     DSASignatureFormat.Rfc3279DerSequence);
+#endif
             }
             catch (CryptographicException) { return false; }
             catch (FormatException) { return false; }
