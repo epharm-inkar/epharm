@@ -37,12 +37,14 @@ class StandardNPharmacistSyncService(
     private val profileLinker: StandardNProfileLinker? = null,
     /** Claims pharmacists typed about themselves yield to what the directory now says (V126). */
     private val identityClaims: kz.epharm.posm.identity.IdentityClaimDirectoryReconciler? = null,
+    /** Earlier receipts without a seller get one once the directory names the person (08.12.2026). */
+    private val sellerBackfill: StandardNSellerBackfill? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val snapshotTransaction = TransactionTemplate(transactionManager)
 
     @Scheduled(
-        fixedDelayString = "\${app.standardn-directory.sync-delay-ms:21600000}",
+        fixedDelayString = "\${app.standardn-directory.sync-delay-ms:3600000}",
         initialDelayString = "\${app.standardn-directory.initial-delay-ms:30000}",
     )
     fun scheduledSync() {
@@ -76,6 +78,7 @@ class StandardNPharmacistSyncService(
             repository.saveAllAndFlush(rows.map { it.toEntity(now) })
         }
         reconcileIdentityClaims()
+        backfillSellers()
 
         val result = StandardNSyncResult(
             importedRows = rows.size,
@@ -94,6 +97,13 @@ class StandardNPharmacistSyncService(
             result.activeUniqueIins,
         )
         return result
+    }
+
+    /** Same rule as the claims: the snapshot is in, a failure is logged and the next sync repeats it. */
+    private fun backfillSellers() {
+        val backfill = sellerBackfill ?: return
+        runCatching { backfill.run() }
+            .onFailure { log.error("Receipts without a seller could not be matched to the Standard-N directory: {}", it.message) }
     }
 
     /** A failure here never fails the sync: the snapshot is already in, the next sync reconciles again. */
