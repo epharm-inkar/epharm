@@ -162,3 +162,36 @@ internal sealed class StandardNPrintLogBatch
 
     internal void Reset() { _collecting = false; _lines = 0; _documents.Clear(); }
 }
+
+/// <summary>
+/// Some Standard-N installations write only the short cash log: no depth-prefixed lines, no
+/// "Перед/После печати очереди чеков" scripts, no "Destroy Cheque ID". There the only print cue is the end
+/// of the fiscal routine, "DoHWInternal HW_CHEQUE 12" (class 8, 08.12.2026: 211 printed sales on one till,
+/// none confirmed). The cue only asks the till to check: payment is still proven by the posted DOCS row
+/// and the native print guard. Once the detailed log is seen the queue scripts stay the only cue.
+/// </summary>
+internal sealed class StandardNShortPrintCue
+{
+    private static readonly Regex DetailedLine = new(@"^\s*\d+\s+(?:\.\s*)+\S",
+        RegexOptions.CultureInvariant);
+    private static readonly Regex HardwareChequeEnd = new(
+        @"^\s*\d{2}\.\d{2}\.\d{4}\s+\d{1,2}:\d{2}:\d{2}\s+-\s+DoHWInternal\s+HW_CHEQUE\s+12\s*$",
+        RegexOptions.CultureInvariant);
+
+    public bool DetailedLogSeen { get; private set; }
+
+    /// <returns>true when this line is the end of a fiscal print in a till without the detailed log.</returns>
+    public bool Observe(string? line)
+    {
+        if (string.IsNullOrWhiteSpace(line) || line.Length > StandardNPrintLogBatch.MaximumLines) return false;
+        if (DetailedLine.IsMatch(line) ||
+            line.Contains("Destroy Cheque", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("PrintChequeList", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("печати очереди чеков", StringComparison.OrdinalIgnoreCase))
+        {
+            DetailedLogSeen = true;
+            return false;
+        }
+        return !DetailedLogSeen && HardwareChequeEnd.IsMatch(line);
+    }
+}

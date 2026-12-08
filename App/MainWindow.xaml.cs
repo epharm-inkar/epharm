@@ -559,6 +559,9 @@ private async Task TailLogLoop(string path, CancellationToken token)
     }
 }
 
+// Lives across log reopen/rotation: the log format of a till does not change between files.
+private readonly StandardNShortPrintCue _shortPrintCue = new();
+
 private void ProcessLogLine(string line, StandardNPrintLogBatch? printBatch = null)
 {
     var exactPrintDocuments = printBatch?.Observe(line);
@@ -619,6 +622,13 @@ if (line.Contains("ChequeList.OnChange", StringComparison.OrdinalIgnoreCase))
             OnCartChangedLocalOnly(
                 cancelPendingRecommendation: recommendationAction == ReceiptRecommendationAction.CancelPending);
     });
+    return;
+}
+// Короткий лог Standard-N (без очереди печати): конец фискальной печати HW_CHEQUE 12.
+if (_shortPrintCue.Observe(line))
+{
+    Log("Обнаружено завершение фискальной печати в коротком логе Standard-N (HW_CHEQUE 12).");
+    Dispatcher.Invoke(() => HandleStandardNReceiptPrinted());
     return;
 }
 // Очистка чека после печати
