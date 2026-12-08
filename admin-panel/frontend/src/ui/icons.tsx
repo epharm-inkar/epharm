@@ -134,13 +134,6 @@ export const IconSearch = (p: IconProps) => (
   </Ic>
 )
 
-export const IconBell = (p: IconProps) => (
-  <Ic {...p}>
-    <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2H4.5z" />
-    <path d="M10 21a2 2 0 0 0 4 0" />
-  </Ic>
-)
-
 export const IconChevDown = (p: IconProps) => (
   <Ic {...p}>
     <path d="M6 9l6 6 6-6" />
@@ -182,19 +175,6 @@ export const IconDots = (p: IconProps) => (
     <circle cx="5" cy="12" r="1.5" />
     <circle cx="12" cy="12" r="1.5" />
     <circle cx="19" cy="12" r="1.5" />
-  </Ic>
-)
-
-export const IconFilter = (p: IconProps) => (
-  <Ic {...p}>
-    <path d="M3 5h18l-7 9v6l-4-2v-4z" />
-  </Ic>
-)
-
-export const IconSort = (p: IconProps) => (
-  <Ic {...p}>
-    <path d="M8 5v14M4 9l4-4 4 4" />
-    <path d="M16 19V5M20 15l-4 4-4-4" />
   </Ic>
 )
 
@@ -359,54 +339,10 @@ export const IconBox = (p: IconProps) => (
   </Ic>
 )
 
-export const IconPill = (p: IconProps) => (
-  <Ic {...p}>
-    <rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-30 12 12)" />
-    <path d="M9 6l6 12" transform="rotate(-30 12 12)" />
-  </Ic>
-)
-
-export const IconSwap = (p: IconProps) => (
-  <Ic {...p}>
-    <path d="M7 4L3 8l4 4" />
-    <path d="M3 8h14" />
-    <path d="M17 20l4-4-4-4" />
-    <path d="M21 16H7" />
-  </Ic>
-)
-
-export const IconStack = (p: IconProps) => (
-  <Ic {...p}>
-    <path d="M12 3l9 4-9 4-9-4z" />
-    <path d="M3 12l9 4 9-4M3 17l9 4 9-4" />
-  </Ic>
-)
-
-export const IconLink = (p: IconProps) => (
-  <Ic {...p}>
-    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7L11.5 7" />
-    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7L12.5 17" />
-  </Ic>
-)
-
-export const IconHistory = (p: IconProps) => (
-  <Ic {...p}>
-    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-    <path d="M3 3v5h5" />
-    <path d="M12 7v5l3 2" />
-  </Ic>
-)
-
 export const IconLayers = (p: IconProps) => (
   <Ic {...p}>
     <path d="M12 3l9 5-9 5-9-5z" />
     <path d="M3 13l9 5 9-5M3 18l9 5 9-5" />
-  </Ic>
-)
-
-export const IconCommand = (p: IconProps) => (
-  <Ic {...p}>
-    <path d="M6 9V6a2 2 0 1 1 2 2H6zm12 0V6a2 2 0 1 0-2 2h2zM6 15v3a2 2 0 1 0 2-2H6zm12 0v3a2 2 0 1 1-2-2h2z" />
   </Ic>
 )
 
@@ -418,30 +354,10 @@ export const IconLogout = (p: IconProps) => (
   </Ic>
 )
 
-export const IconStar = (p: IconProps) => (
-  <Ic {...p}>
-    <path d="M12 3l2.6 6 6.4.6-5 4.5 1.6 6.4L12 17l-5.6 3.5L8 14.1l-5-4.5 6.4-.6z" />
-  </Ic>
-)
-
 export const IconPlayCircle = (p: IconProps) => (
   <Ic {...p}>
     <circle cx="12" cy="12" r="9" />
     <path d="M10 8l6 4-6 4z" fill="currentColor" />
-  </Ic>
-)
-
-export const IconLock = (p: IconProps) => (
-  <Ic {...p}>
-    <rect x="5" y="11" width="14" height="10" rx="2" />
-    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-  </Ic>
-)
-
-export const IconGlobe = (p: IconProps) => (
-  <Ic {...p}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
   </Ic>
 )
 

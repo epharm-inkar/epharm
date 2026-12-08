@@ -22,7 +22,7 @@ export interface FulfillmentOrderFilter {
   limit?: number
 }
 
-export const fulfillmentKeys = {
+const fulfillmentKeys = {
   all: ['fulfillment'] as const,
   status: () => [...fulfillmentKeys.all, 'status'] as const,
   orders: (filter: FulfillmentOrderFilter) => [...fulfillmentKeys.all, 'orders', filter] as const,

@@ -23,14 +23,6 @@ export function usePayoutBatches(filter: BatchListFilter = {}) {
   })
 }
 
-export function usePayoutBatch(id: string | null) {
-  return useQuery<PayoutBatchDto>({
-    queryKey: payoutKeys.detail(id ?? ''),
-    queryFn: () => api.get<PayoutBatchDto>(`/api/admin/payouts/${id}`).then((r) => r.data),
-    enabled: !!id,
-  })
-}
-
 export function usePayoutItems(batchId: string | null) {
   return useQuery<PayoutItemDto[]>({
     queryKey: payoutKeys.items(batchId ?? ''),

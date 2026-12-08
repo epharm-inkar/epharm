@@ -60,7 +60,7 @@ export function almatyDateTime(at: string): string {
   return almatyTime.format(new Date(at))
 }
 
-export function isStandardNUnavailable(row: ScreenFleetRegisterDto): boolean {
+function isStandardNUnavailable(row: ScreenFleetRegisterDto): boolean {
   return row.state === 'online' && row.staffSourceStatus === DATABASE_UNAVAILABLE
 }
 

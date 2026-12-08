@@ -6,14 +6,13 @@ import type {
   CreateExamQuestionRequest,
   ExamQuestionDto,
   ExamQuestionKind,
-  UpdateExamQuestionRequest,
 } from '@/lib/api-types'
 
 export interface ExamQuestionFilter {
   kind?: ExamQuestionKind
 }
 
-export const aiExamKeys = {
+const aiExamKeys = {
   all: ['ai-exam'] as const,
   questions: (filter?: ExamQuestionFilter) =>
     [...aiExamKeys.all, 'questions', filter ?? {}] as const,
@@ -34,15 +33,6 @@ export function useCreateExamQuestion() {
   return useMutation({
     mutationFn: (req: CreateExamQuestionRequest) =>
       api.post<ExamQuestionDto>('/api/admin/ai-exam/questions', req).then((r) => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: aiExamKeys.all }),
-  })
-}
-
-export function useUpdateExamQuestion() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: UpdateExamQuestionRequest }) =>
-      api.patch<ExamQuestionDto>(`/api/admin/ai-exam/questions/${id}`, patch).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: aiExamKeys.all }),
   })
 }

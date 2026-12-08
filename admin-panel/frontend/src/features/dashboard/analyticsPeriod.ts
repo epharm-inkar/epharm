@@ -15,8 +15,8 @@ export interface AnalyticsPeriod {
 export type PresetId = 'today' | 'd7' | 'd30' | 'd90' | 'all'
 
 /** The first tips on the tills were shown at the very end of August 2026. */
-export const LAUNCH_DAY = '2026-08-31'
-export const DEFAULT_PRESET: PresetId = 'd30'
+const LAUNCH_DAY = '2026-08-31'
+const DEFAULT_PRESET: PresetId = 'd30'
 const MAX_DAYS = 366
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 

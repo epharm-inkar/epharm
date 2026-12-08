@@ -13,7 +13,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { StorefrontPageDto, StorefrontProductDetailDto } from '@/lib/api-types'
 
-export const storefrontKeys = {
+const storefrontKeys = {
   all: ['storefront'] as const,
   list: (q: string, offset: number, limit: number) =>
     [...storefrontKeys.all, 'list', q, offset, limit] as const,

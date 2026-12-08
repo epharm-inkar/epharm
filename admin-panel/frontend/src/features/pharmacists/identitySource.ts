@@ -12,7 +12,7 @@ function known(source: IdentitySource | null | undefined): source is IdentitySou
 }
 
 /** The short label of one source, «из Стандарт-Н» or «указал(а) сам(а), подтверждено». */
-export function identitySourceLabel(t: Translate, source: IdentitySource): string {
+function identitySourceLabel(t: Translate, source: IdentitySource): string {
   return t(`idc.src.${source}`)
 }
 

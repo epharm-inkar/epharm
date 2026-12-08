@@ -5,14 +5,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type {
-  BrandDto,
   CreateProductRequest,
-  MnnGroupDto,
   ProductDto,
   UpdateProductRequest,
 } from '@/lib/api-types'
 
-export const catalogKeys = {
+const catalogKeys = {
   all: ['catalog'] as const,
   products: () => [...catalogKeys.all, 'products'] as const,
   brands: () => [...catalogKeys.all, 'brands'] as const,
@@ -24,22 +22,6 @@ export function useProducts() {
     queryKey: catalogKeys.products(),
     queryFn: () => api.get<ProductDto[]>('/api/admin/catalog/products').then((r) => r.data),
     staleTime: 5 * 60 * 1000, // продукты редко меняются — 5 мин кэш
-  })
-}
-
-export function useBrands() {
-  return useQuery({
-    queryKey: catalogKeys.brands(),
-    queryFn: () => api.get<BrandDto[]>('/api/admin/catalog/brands').then((r) => r.data),
-    staleTime: 5 * 60 * 1000,
-  })
-}
-
-export function useMnnGroups() {
-  return useQuery({
-    queryKey: catalogKeys.mnnGroups(),
-    queryFn: () => api.get<MnnGroupDto[]>('/api/admin/catalog/mnn-groups').then((r) => r.data),
-    staleTime: 5 * 60 * 1000,
   })
 }
 

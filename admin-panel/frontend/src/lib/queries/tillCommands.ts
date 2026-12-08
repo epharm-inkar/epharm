@@ -6,11 +6,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { CreateTillCommandRequest, TillCommandDto } from '@/lib/api-types'
 
-export const TILL_COMMANDS_LIMIT = 500
+const TILL_COMMANDS_LIMIT = 500
 export const TILL_COMMANDS_ACTIVE_POLL_MS = 10_000
 export const TILL_COMMANDS_IDLE_POLL_MS = 60_000
 
-export const tillCommandKeys = {
+const tillCommandKeys = {
   all: ['till-commands'] as const,
   latest: () => [...tillCommandKeys.all, 'latest'] as const,
 }

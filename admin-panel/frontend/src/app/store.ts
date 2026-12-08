@@ -101,10 +101,6 @@ export type LoginResult =
   | { ok: true }
   | { ok: false; code: 'INVALID_CREDENTIALS' | 'NETWORK' | 'UNKNOWN'; message?: string }
 
-// Backward-compat: тесты/код смотрит на MOCK_CREDENTIALS — оставим пустым объектом
-// для удаления ссылок без ломки. На самом деле моки больше не используются.
-export const MOCK_CREDENTIALS: Record<string, never> = {}
-
 /**
  * Bug J fix: гидрация ДОЛЖНА быть синхронной — иначе RequireAuth на первом рендере
  * видит authedUser=null и редиректит на /login, до того как useEffect успеет

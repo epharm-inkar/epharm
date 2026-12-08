@@ -5,7 +5,7 @@ import { api } from '@/lib/api'
 import type { ConfirmIdentityClaimRequest, IdentityClaimDto } from '@/lib/api-types'
 import { pharmacistKeys } from './pharmacists'
 
-export const identityClaimKeys = {
+const identityClaimKeys = {
   all: ['posm', 'identity-claims'] as const,
 }
 

@@ -1,5 +1,5 @@
 /** A share of one or two offers says nothing: 1 of 1 would always come first. */
-export const MIN_SHOWN_FOR_SHARE = 10
+const MIN_SHOWN_FOR_SHARE = 10
 
 export const SELLER_SORTS = ['done', 'share', 'unused'] as const
 export type SellerSort = (typeof SELLER_SORTS)[number]

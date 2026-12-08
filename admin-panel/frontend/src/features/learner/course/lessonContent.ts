@@ -266,7 +266,7 @@ export function parseLessonContent(content: string): ContentBlock[] {
 }
 
 /** Parts of a lesson, split at the «1.1.» headings. */
-export function splitIntoSections(blocks: ContentBlock[]): ContentSection[] {
+function splitIntoSections(blocks: ContentBlock[]): ContentSection[] {
   const sections: ContentSection[] = []
   let current: ContentSection = { title: null, blocks: [] }
   for (const block of blocks) {
@@ -315,7 +315,7 @@ export function readingSeconds(section: ContentSection): number {
 }
 
 /** Minutes to read the whole text at about 190 words a minute (0 for a short note). */
-export function readingMinutes(content: string): number {
+function readingMinutes(content: string): number {
   const words = parseLessonContent(content).reduce((sum, block) => sum + blockWords(block), 0)
   return Math.round(words / 190)
 }

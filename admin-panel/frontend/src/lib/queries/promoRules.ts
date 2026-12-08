@@ -4,22 +4,13 @@
 // Сохранение перезаписывает кэш detail + инвалидирует ключ — счётчики (active/total)
 // обновляются без локального state.
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { PromoRulesConfigDto, PromoRulesViewDto } from '@/lib/api-types'
 
 export const promoRulesKeys = {
   all: ['promo-rules'] as const,
   detail: (promoId: string) => [...promoRulesKeys.all, promoId] as const,
-}
-
-export function usePromoRules(promoId: string | null) {
-  return useQuery<PromoRulesViewDto>({
-    queryKey: promoRulesKeys.detail(promoId ?? ''),
-    queryFn: () =>
-      api.get<PromoRulesViewDto>(`/api/admin/promo/${promoId}/rules`).then((r) => r.data),
-    enabled: !!promoId,
-  })
 }
 
 export function useSavePromoRules() {

@@ -46,7 +46,6 @@ const MONTHS_SHORT_BY_LANG: Record<Lang, string[]> = {
 
 // Совместимость для тестов/легаси-импортов — русские названия по умолчанию.
 export const MONTHS = MONTHS_BY_LANG.ru
-export const MONTHS_SHORT = MONTHS_SHORT_BY_LANG.ru
 
 /** «Май 2026» — для отображения выбранного периода (по языку). */
 export function formatPeriod(p: PeriodValue, lang: Lang = 'ru'): string {
