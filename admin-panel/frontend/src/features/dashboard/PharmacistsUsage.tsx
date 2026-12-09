@@ -47,7 +47,7 @@ export function PharmacistsUsage({ period }: { period?: { from: string; to: stri
   const heading = (
     <div>
       <h2 className="text-[16px] font-bold text-ink-900">{t('usage.title')}</h2>
-      <p className="mt-0.5 max-w-[720px] text-[13px] text-ink-500">{t('usage.subtitle')}</p>
+      <p className="mt-0.5 max-w-[720px] text-[13px] text-ink-500">{snLast ? t('cov.subtitle') : t('usage.subtitle')}</p>
     </div>
   )
 
