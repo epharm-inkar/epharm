@@ -409,6 +409,8 @@ data class TrainingAssignmentDto(
     val reward: TrainingRewardDto?,
     val createdAt: Instant,
     val updatedAt: Instant,
+    /** FALSE for an introduction course: the cabinet does not promise a certificate. */
+    val issuesCertificate: Boolean = true,
 )
 
 data class TrainingAssignmentPageDto(

@@ -79,6 +79,12 @@ class TrainingProgramEntity(
     var createdAt: Instant = Instant.now(),
     @Column(name = "updated_at", nullable = false)
     var updatedAt: Instant = Instant.now(),
+    /** Permanent course for every pharmacist, existing and new, without a deadline. Set by a migration only (V138). */
+    @Column(name = "auto_assign_all", nullable = false)
+    var autoAssignAll: Boolean = false,
+    /** FALSE for an introduction: completing it issues no certificate. Set by a migration only (V138). */
+    @Column(name = "issues_certificate", nullable = false)
+    var issuesCertificate: Boolean = true,
 ) {
     var status: TrainingProgramStatus
         get() = TrainingProgramStatus.valueOf(statusRaw)
