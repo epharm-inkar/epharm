@@ -891,7 +891,7 @@ export default function LearnerTrainingPage() {
   const [recommendationsError, setRecommendationsError] = useState('')
   const [selected, setSelected] = useState<Assignment | null>(null)
   // «ИИН или номер телефона» as typed. No SMS activation or reset here since 25.11.2026: the password is set
-  // at the till (ePharm icon by the clock, then «Мой профиль»).
+  // at the till (ePharm icon by the clock, block «Заполните профиль» at the bottom).
   const [loginId, setLoginId] = useState('')
   const [password, setPassword] = useState('')
   const authenticationVersion = useRef(0)
@@ -1548,7 +1548,7 @@ export default function LearnerTrainingPage() {
                 <Lock className="mt-1 shrink-0 text-brand-green-700" size={16} />
                 <span>
                   {t(
-                    'Нет пароля? Задайте его в программе ePharm на кассе: значок ePharm у часов, затем «Мой профиль».',
+                    'Нет пароля? Задайте его на кассе: откройте окно ePharm (значок у часов), внизу в блоке «Заполните профиль» укажите телефон и пароль.',
                   )}
                 </span>
               </div>
