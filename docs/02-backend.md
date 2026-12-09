@@ -221,7 +221,7 @@ The manual assignment endpoint keeps its existing active-only eligibility.
 ### Permanent courses and courses without a certificate (V138, INK-444, 09.12.2026)
 
 `training_programs.auto_assign_all` marks a permanent course: the same reconciler enrolls every
-`active`/`pending` pharmacist, existing and new, once, with priority `high` and **no deadline**
+`active`/`pending` pharmacist, existing and new, once, with normal priority and **no deadline**
 (`due_at` NULL, so no deadline reminders and never overdue). It runs independently of the configured
 current program above; an invalid permanent course is logged and skipped. The program's creator stands
 as `assigned_by`: the flag is set only by a committed migration, never by an API.

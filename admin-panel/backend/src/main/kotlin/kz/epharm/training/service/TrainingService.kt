@@ -29,7 +29,6 @@ import kz.epharm.training.domain.EventParticipantStatus
 import kz.epharm.training.domain.OfflineEventStatus
 import kz.epharm.training.domain.TrainingAssignmentStatus
 import kz.epharm.training.domain.TrainingFormat
-import kz.epharm.training.domain.TrainingPriority
 import kz.epharm.training.domain.TrainingProgramStatus
 import kz.epharm.training.domain.TrainingStageStatus
 import kz.epharm.training.domain.TrainingStageType
@@ -890,7 +889,6 @@ class TrainingService(
             pharmacistIds = setOf(pharmacistId),
             format = TrainingFormat.online,
             startsAt = Instant.now(),
-            priority = TrainingPriority.high,
         )
         val assignment = createNewAssignment(req, program, version, pharmacist, program.createdBy, null, withoutDeadline = true)
         audit(program.createdBy.toString(), "system", "permanent_assignment_created", "training_program", programId.toString(),
