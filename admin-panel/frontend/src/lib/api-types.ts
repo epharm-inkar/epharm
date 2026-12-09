@@ -909,6 +909,28 @@ export interface TillPresenceDto {
   daily: TillPresenceDayDto[]
 }
 
+/**
+ * Real coverage of one Almaty day against the central Standard-N database
+ * (GET /api/admin/dashboard/standardn-coverage, owner 09.12.2026: «почему 537 аптек… почему 1 039»).
+ */
+export interface StandardNCoverageDayDto {
+  date: string
+  /** Pharmacies (Standard-N profiles) that sold that day. */
+  snPharmacies: number
+  /** Of them, those whose tills sent ePharm their own receipts that day. */
+  coveredPharmacies: number
+  snReceipts: number
+  epharmReceipts: number
+  /** People who sold that day, one per IIN. */
+  snSellers: number
+  recognized: number
+  /** People who sold in the 30 days up to this day; fired people leave after a month, holidays stay. */
+  snSellers30d: number
+  recognized30d: number
+  /** false for today: the day is not over. */
+  complete: boolean
+}
+
 export interface TillPresenceDayDto {
   date: string
   tills: number

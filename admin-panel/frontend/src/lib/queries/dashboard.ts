@@ -10,6 +10,7 @@ import type {
   PharmacistReportDto,
   PromoProductsReportDto,
   RecommendationAnalyticsDto,
+  StandardNCoverageDayDto,
   SubstitutionSellersDto,
   TillPresenceDto,
 } from '@/lib/api-types'
@@ -24,6 +25,8 @@ const dashboardKeys = {
   summary: (period?: PeriodParams) =>
     [...dashboardKeys.all, 'summary', period?.from ?? '', period?.to ?? ''] as const,
   tills: (period: PeriodParams) => [...dashboardKeys.all, 'tills', period.from, period.to] as const,
+  standardN: (period?: PeriodParams) =>
+    [...dashboardKeys.all, 'standardn-coverage', period?.from ?? '', period?.to ?? ''] as const,
   substitutions: (period: PeriodParams) =>
     [...dashboardKeys.all, 'substitutions', period.from, period.to] as const,
   pharmacistReport: (period: PeriodParams) =>
@@ -49,6 +52,24 @@ export function useDashboardSummary(period?: PeriodParams) {
     placeholderData: keepPreviousData,
     // Keep summary counters current alongside the live sales journal.
     refetchInterval: 15_000,
+  })
+}
+
+/**
+ * Real coverage by day: pharmacies and sellers measured against what sold in Standard-N (09.12.2026). The server
+ * recomputes it once an hour, so a slow refresh is enough.
+ */
+export function useStandardNCoverage(period?: PeriodParams) {
+  return useQuery<StandardNCoverageDayDto[]>({
+    queryKey: dashboardKeys.standardN(period),
+    queryFn: () =>
+      api
+        .get<StandardNCoverageDayDto[]>('/api/admin/dashboard/standardn-coverage', {
+          params: period ? { from: period.from, to: period.to } : undefined,
+        })
+        .then((r) => r.data),
+    placeholderData: keepPreviousData,
+    refetchInterval: 600_000,
   })
 }
 

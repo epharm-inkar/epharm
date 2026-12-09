@@ -21,6 +21,7 @@ const dashHooks = vi.hoisted(() => ({
   useRecommendationAnalytics: vi.fn(),
   useTillPresence: vi.fn(),
   useSubstitutionSellers: vi.fn(),
+  useStandardNCoverage: vi.fn(() => ({ data: [] })),
 }))
 
 vi.mock('@/lib/queries/dashboard', () => dashHooks)
