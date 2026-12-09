@@ -16,11 +16,11 @@ computers still run Windows 7 SP1 (known: pharmacy 503, Ust-Kamenogorsk, AnyDesk
   regular `win-x64` package (five .NET 10 files) is never applied to it.
 
 ## Before the first Windows 7 till
-1. **TLS (blocker).** `epharm.inkar.kz` offers TLS 1.2 only with ECDHE-RSA AES-GCM (RSA certificate). Windows 7
-   Schannel has no ECDHE-RSA GCM suites, so the till cannot connect. One of: an ECDSA certificate on the server
-   (Windows 7 has ECDHE-ECDSA AES-GCM), or adding a suite Windows 7 has (`TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA`) to
-   Caddy, or Windows 10 on that computer. Owner's decision; check with
-   `openssl s_client -connect epharm.inkar.kz:443 -tls1_2 -cipher ECDHE-RSA-AES128-SHA`.
+1. **TLS (done 09.12.2026).** Windows 7 Schannel has no ECDHE-RSA AES-GCM suite. The public address (INKAR ingress,
+   2.133.92.203) already offered `ECDHE-RSA-AES128-SHA`; the direct Caddy on 10.10.1.76 offered only AES-GCM, so
+   `TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA` and `_256_CBC_SHA` were added to its `tls` block (owner's choice over an
+   ECDSA certificate or Windows 10). Check both paths with
+   `openssl s_client -connect <host>:443 -servername epharm.inkar.kz -tls1_2 -cipher ECDHE-RSA-AES128-SHA`.
 2. **.NET Framework 4.8** on the computer (Windows 7 SP1 ships 3.5; 4.8 is a separate Microsoft installer).
 3. **Install.** The regular kit script needs PowerShell 5 (`Invoke-WebRequest`, `Expand-Archive`); Windows 7 has
    PowerShell 2 unless WMF 5.1 is installed. A Windows 7 kit (folder copy + scheduled task) is still to be written.

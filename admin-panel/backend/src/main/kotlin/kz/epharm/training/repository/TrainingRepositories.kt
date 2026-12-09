@@ -26,6 +26,9 @@ import java.util.UUID
 interface TrainingProgramRepository : JpaRepository<TrainingProgramEntity, UUID> {
     fun findAllByOrderByUpdatedAtDesc(): List<TrainingProgramEntity>
     fun findAllByStatusRawOrderByUpdatedAtDesc(statusRaw: String): List<TrainingProgramEntity>
+
+    @Query(value = "SELECT id FROM training_programs WHERE auto_assign_all AND status='published' ORDER BY created_at, id", nativeQuery = true)
+    fun findPermanentProgramIds(): List<UUID>
 }
 
 @Repository

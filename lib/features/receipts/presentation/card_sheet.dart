@@ -233,7 +233,7 @@ class _CardPreview extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'PHARMAPAY',
+                      'EPHARM',
                       style: TextStyle(
                         fontFamily: 'Manrope',
                         fontFamilyFallback: const ['Roboto', 'sans-serif'],

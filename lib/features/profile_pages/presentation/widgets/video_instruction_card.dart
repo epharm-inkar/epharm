@@ -13,7 +13,7 @@ class VideoInstructionCard extends StatelessWidget {
     super.key,
     required this.youtubeUrl,
     this.title = 'Epharm инструкция',
-    this.subtitle = 'Pharma Pay',
+    this.subtitle = 'ePharm',
     this.bonusBadge = 'Бонус до',
     this.bonusValue = '50%',
   });
@@ -94,7 +94,7 @@ class VideoInstructionCard extends StatelessWidget {
                     ),
                     // Декоративный второй слой с радиальным светом + штриховкой.
                     CustomPaint(painter: _NoisePainter()),
-                    // Верхний левый бейдж: круглый «pharma pay».
+                    // Верхний левый бейдж: круглый «ePharm».
                     const Positioned(
                       top: 12,
                       left: 12,
@@ -228,7 +228,7 @@ class VideoInstructionCard extends StatelessWidget {
   }
 }
 
-/// Маленький круглый бейдж «pharma pay» в левом верхнем углу карточки.
+/// Маленький круглый бейдж «ePharm» в левом верхнем углу карточки (INK-444: без старого PharmaPay).
 class _BrandBadge extends StatelessWidget {
   const _BrandBadge();
 
@@ -247,14 +247,13 @@ class _BrandBadge extends StatelessWidget {
           style: TextStyle(
             fontFamily: 'Manrope',
             fontFamilyFallback: ['Roboto', 'sans-serif'],
-            fontSize: 7,
+            fontSize: 8,
             fontWeight: FontWeight.w800,
             color: Color(0xFFC95E33),
             height: 1.1,
           ),
           children: [
-            TextSpan(text: 'pharma\n'),
-            TextSpan(text: 'pay'),
+            TextSpan(text: 'ePharm'),
           ],
         ),
         textAlign: TextAlign.center,
