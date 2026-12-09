@@ -52,6 +52,29 @@ public sealed class ObservedGroupCapacityTests : IDisposable
     }
 
     [Fact]
+    public void GroupsOfThePreviousPharmacyAreArchivedSoARelinkedTillKeepsCapturing()
+    {
+        // Шухова 37Б, 09.12.2026: the till was relinked from Талант with an unfinished Талант group on disk and then
+        // confirmed no receipt for the rest of the day.
+        var store = Store(); var own = Group(1); var previous = Group(2) with { PharmacyId = "sloc_previous" };
+        Assert.True(store.SaveObservedGroup(own));
+        Assert.True(store.SaveObservedGroup(previous));
+
+        Assert.Equal(0, store.ReleaseObservedGroupsOfOtherPharmacies(""));
+        Assert.Equal(1, store.ReleaseObservedGroupsOfOtherPharmacies(own.PharmacyId));
+
+        var left = Assert.Single(Store().ReadObservedGroups());
+        Assert.Equal("synthetic-pharmacy", left.PharmacyId);
+        var file = Assert.Single(Directory.GetFiles(StaleArchive, "*.json"));
+        using var outer = JsonDocument.Parse(File.ReadAllBytes(file));
+        using var payload = JsonDocument.Parse(outer.RootElement.GetProperty("payloadJson").GetString()!);
+        Assert.Equal(ObservedGroupCapacity.PharmacyChangedReason, payload.RootElement.GetProperty("reason").GetString());
+        Assert.Equal(JsonSerializer.Serialize(previous, EpharmJson.Options), payload.RootElement.GetProperty("originalGroupJson").GetString());
+        Assert.Equal(0, store.ReleaseObservedGroupsOfOtherPharmacies(own.PharmacyId));
+        Assert.Single(Directory.GetFiles(StaleArchive, "*.json"));
+    }
+
+    [Fact]
     public void ChangedOrMissingGroupIsNotReleasedAndUnknownReasonIsRejected()
     {
         var store = Store(); var group = Group(8);

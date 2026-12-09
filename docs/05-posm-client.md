@@ -917,6 +917,11 @@ That move creates no sale, ACK or reward and touches no draft or outbox entry. I
 document is observed again, a fresh group starts; sales stay deduplicated by `pharmacyId + DOCS.ID`.
 The stale folder is a local diagnostic copy bounded at 2048 entries/64 MiB, oldest pruned first.
 
+POSM 1.1.1: when the till's device key is relinked to another pharmacy in the admin, the first load of the hot journal
+moves every group of the previous pharmacy to the same stale folder with reason `pharmacy_changed` and logs how many.
+Those groups are never credited to the new pharmacy; capture of new receipts goes on. Before 1.1.1 such a group made the
+till refuse all later receipts («Сохранённые наблюдения относятся к другой аптеке») until the folder was cleared by hand.
+
 The candidate also withholds the two known unsafe legacy sources (`standardn-document-switch`
 and `standardn-firebird-close`) from raw-sale replay, without deleting their rows or starving other
 queued events. A later real print of the same physical document preserves the old pending files

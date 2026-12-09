@@ -14,6 +14,10 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Fixed
 
+- POSM 1.1.1: a till whose device key is moved to another pharmacy in the admin keeps capturing receipts. Unfinished
+  observed groups of the previous pharmacy go to the private `stale-observed-groups` archive (reason
+  `pharmacy_changed`, nothing credited); until now one such group made the till refuse every later receipt until the
+  folder was cleared by hand (Шухова 37Б, 09.12.2026: no receipt confirmed after the 13:32 relink from Талант).
 - POSM 1.0.108: tills whose Standard-N writes only the short cash log (no print queue scripts) confirm a sale by the
   end of the fiscal print, `DoHWInternal HW_CHEQUE 12`; until now every sale there stayed an unconfirmed draft and
   reached ePharm only from the central Standard-N transfer (class 8: Abdirova 52, Teriskey, Nazarbaeva 137 and others).
