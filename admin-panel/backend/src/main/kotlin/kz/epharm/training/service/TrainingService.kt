@@ -29,6 +29,7 @@ import kz.epharm.training.domain.EventParticipantStatus
 import kz.epharm.training.domain.OfflineEventStatus
 import kz.epharm.training.domain.TrainingAssignmentStatus
 import kz.epharm.training.domain.TrainingFormat
+import kz.epharm.training.domain.TrainingPriority
 import kz.epharm.training.domain.TrainingProgramStatus
 import kz.epharm.training.domain.TrainingStageStatus
 import kz.epharm.training.domain.TrainingStageType
@@ -867,6 +868,42 @@ class TrainingService(
         return true
     }
 
+    @Transactional
+    fun validatePermanentAssignmentTarget(programId: UUID) {
+        UnifiedAuthorityLock.acquire(jdbcTemplate)
+        permanentAssignmentTarget(programId)
+    }
+
+    /**
+     * A permanent course (V138 `auto_assign_all`): every registered pharmacist gets it once, with no deadline.
+     * The setting exists only in a committed migration, so the program's creator stands as the assigner.
+     */
+    @Transactional
+    fun ensurePermanentAssignment(programId: UUID, pharmacistId: String): Boolean {
+        UnifiedAuthorityLock.acquire(jdbcTemplate)
+        val (program, version) = permanentAssignmentTarget(programId)
+        val pharmacist = pharmacistRepository.findByIdForUpdate(pharmacistId) ?: return false
+        if (pharmacist.status !in setOf(PharmacistStatus.active, PharmacistStatus.pending)) return false
+        if (assignmentRepository.existsForProgramAndPharmacist(programId, pharmacistId)) return false
+        val req = CreateTrainingAssignmentsRequest(
+            programId = programId,
+            pharmacistIds = setOf(pharmacistId),
+            format = TrainingFormat.online,
+            startsAt = Instant.now(),
+            priority = TrainingPriority.high,
+        )
+        val assignment = createNewAssignment(req, program, version, pharmacist, program.createdBy, null, withoutDeadline = true)
+        audit(program.createdBy.toString(), "system", "permanent_assignment_created", "training_program", programId.toString(),
+            mapOf("assignmentId" to assignment.id.toString(), "pharmacistId" to pharmacistId))
+        return true
+    }
+
+    private fun permanentAssignmentTarget(programId: UUID): Pair<TrainingProgramEntity, TrainingProgramVersionEntity> {
+        val program = loadProgram(programId)
+        if (!program.autoAssignAll) badRequest("Программа не отмечена как постоянная для всех фармацевтов")
+        return onlineAssignmentTarget(program)
+    }
+
     private fun automaticAssignmentTarget(programId: UUID, actorId: UUID): Pair<TrainingProgramEntity, TrainingProgramVersionEntity> {
         val access = unifiedAccessStore.loadAccount(actorId)
             ?: forbidden("Аккаунт ответственного за автоматическое обучение недоступен")
@@ -877,7 +914,10 @@ class TrainingService(
             !unifiedAdminCatalog.policy.authorizeScope(access.actor, AccessRequest(permission, scope), Instant.now()).allowed) {
             forbidden("Для автоматического обучения требуется явное право назначения на все аптеки")
         }
-        val program = loadProgram(programId)
+        return onlineAssignmentTarget(loadProgram(programId))
+    }
+
+    private fun onlineAssignmentTarget(program: TrainingProgramEntity): Pair<TrainingProgramEntity, TrainingProgramVersionEntity> {
         val now = Instant.now()
         if (program.status != TrainingProgramStatus.published || program.normativeDays <= 0 ||
             program.endsAt?.isAfter(now) == false) {
@@ -905,6 +945,7 @@ class TrainingService(
         pharmacist: PharmacistEntity,
         assignedBy: UUID,
         event: OfflineEventEntity?,
+        withoutDeadline: Boolean = false,
     ): TrainingAssignmentEntity {
         val repeatNo = assignmentRepository
             .findAllByProgramVersionIdAndPharmacistIdOrderByRepeatNoDesc(version.id, pharmacist.id)
@@ -917,7 +958,7 @@ class TrainingService(
             responsibleId = req.responsibleId,
             eventId = event?.id,
             startsAt = req.startsAt,
-            dueAt = req.dueAt ?: Instant.now().plusSeconds(program.normativeDays * 86_400L),
+            dueAt = if (withoutDeadline) null else req.dueAt ?: Instant.now().plusSeconds(program.normativeDays * 86_400L),
             repeatNo = repeatNo,
         ).also {
             it.format = req.format
@@ -2254,7 +2295,7 @@ class TrainingService(
         val version = versionRepository.findById(assignment.programVersionId).orElseThrow()
         val program = loadProgram(version.programId)
         val pharmacist = loadPharmacist(assignment.pharmacistId)
-        if (certificateRepository.findByAssignmentId(assignment.id) == null) {
+        if (program.issuesCertificate && certificateRepository.findByAssignmentId(assignment.id) == null) {
             val certificate = TrainingCertificateEntity(
                 certificateNumber = certificateNumber(assignment.id, now),
                 assignmentId = assignment.id,
@@ -2568,6 +2609,7 @@ class TrainingService(
                 reward = if (administrativeAccess.financial()) rewards[assignment.id]?.let(::rewardDto) else null,
                 createdAt = assignment.createdAt,
                 updatedAt = assignment.updatedAt,
+                issuesCertificate = program.issuesCertificate,
             )
         }
     }
