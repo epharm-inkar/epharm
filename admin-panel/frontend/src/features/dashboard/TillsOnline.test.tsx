@@ -6,7 +6,7 @@ import type { TillPresenceDto } from '@/lib/api-types'
 import { TillsOnline } from './TillsOnline'
 import { addDays, almatyToday } from './analyticsPeriod'
 
-const hooks = vi.hoisted(() => ({ useTillPresence: vi.fn() }))
+const hooks = vi.hoisted(() => ({ useTillPresence: vi.fn(), useStandardNCoverage: vi.fn(() => ({ data: [] })) }))
 vi.mock('@/lib/queries/dashboard', () => hooks)
 
 const today = almatyToday()
@@ -31,7 +31,34 @@ beforeEach(() => {
   useUiStore.setState({ language: 'ru' })
 })
 
+const snRow = (date: string, over: object = {}) => ({
+  date,
+  snPharmacies: 491,
+  coveredPharmacies: 465,
+  snReceipts: 45115,
+  epharmReceipts: 43765,
+  snSellers: 714,
+  recognized: 501,
+  snSellers30d: 969,
+  recognized30d: 883,
+  complete: true,
+  ...over,
+})
+
 describe('TillsOnline', () => {
+  it('measures the share against pharmacies that sold in Standard-N, not every card (09.12.2026)', () => {
+    setQuery({ data: data() })
+    hooks.useStandardNCoverage.mockReturnValueOnce({
+      data: [snRow(yesterday, { coveredPharmacies: 460, snPharmacies: 490 }), snRow(today, { complete: false, coveredPharmacies: 10 })],
+    })
+    render(<TillsOnline period={period} />)
+    const kpis = screen.getByTestId('an-tills-kpis')
+    // The finished day counts, today (still opening) does not: 460 of 490, not 10 of 491 and not of 536 cards.
+    expect(kpis).toHaveTextContent('93,9%')
+    expect(kpis).toHaveTextContent('460 из 490 аптек, продававших в Стандарт-Н')
+    expect(kpis).not.toHaveTextContent('536')
+  })
+
   it('shows tills now, today and the share of pharmacies, with two charts by day', () => {
     setQuery({ data: data() })
     render(<TillsOnline period={period} />)

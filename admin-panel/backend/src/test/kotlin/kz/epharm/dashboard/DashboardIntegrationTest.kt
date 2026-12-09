@@ -101,6 +101,7 @@ class DashboardIntegrationTest {
     @Autowired private lateinit var passwordEncoder: PasswordEncoder
     @Autowired private lateinit var jdbcTemplate: JdbcTemplate
     @Autowired private lateinit var tillPresenceQuery: TillPresenceQuery
+    @Autowired private lateinit var standardNCoverage: kz.epharm.coverage.StandardNCoverageService
     @Autowired private lateinit var salesDaily: kz.epharm.dashboard.service.PharmacistSalesDaily
 
     private lateinit var bearer: String
@@ -771,6 +772,61 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$.daily[1].pharmacies").value(2))
             .andExpect(jsonPath("$.daily[1].activePharmacies").value(2))
             .andExpect(jsonPath("$.daily[1].exact").value(true))
+    }
+
+    @Test
+    fun `standardn coverage counts pharmacies and people that sold in Standard-N, not every card`() {
+        val today = LocalDate.now(AnalyticsPeriod.ALMATY)
+        val y = today.minusDays(1)
+        jdbcTemplate.update("DELETE FROM standardn_daily_sellers")
+        jdbcTemplate.update("DELETE FROM standardn_daily_coverage")
+        jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 101 WHERE id = 'ph_hi'")
+        jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 102 WHERE id = 'ph_lo'")
+        fun person(id: String, iin: String) = jdbcTemplate.update(
+            "INSERT INTO pharmacists(id, name, iin, phone, tier, status) VALUES (?, 'TEST', ?, ?, 'Silver', 'active') ON CONFLICT DO NOTHING",
+            id, iin, "+7${iin.takeLast(10)}",
+        )
+        person("ph_cov_a", "900101300001")
+        person("ph_cov_b", "900101300002")
+        fun seller(day: LocalDate, profile: Long, user: Long, iin: String?, receipts: Int) =
+            kz.epharm.coverage.StandardNDaySeller(day, profile, user, iin, receipts)
+        standardNCoverage.storeSellers(
+            y.minusDays(10), today,
+            listOf(
+                seller(y, 101, 1, "900101300001", 5),
+                seller(y, 101, -1, null, 2), // the shared login is no person
+                seller(y, 102, 2, "900101300002", 3),
+                seller(y, 103, 3, "", 4), // a pharmacy without a card in ePharm, a user without IIN
+                seller(y.minusDays(10), 101, 4, "900101300003", 1), // sold ten days ago, on holiday since
+                seller(today.minusDays(40), 101, 5, "900101300004", 1), // outside the 30 days: not stored, not counted
+            ),
+        )
+        fun sale(id: String, person: String, pharmacy: String, capture: String?) = jdbcTemplate.update(
+            "INSERT INTO pos_sales (id, pharmacist_id, pharmacy_id, total_amount, items, printed_at, pharmacist_source, capture_source) " +
+                "VALUES (?, ?, ?, 1000, '[]'::jsonb, ?, 'posm_internal', ?)",
+            id, person, pharmacy, Timestamp.from(y.atTime(12, 0).atZone(AnalyticsPeriod.ALMATY).toInstant()), capture,
+        )
+        sale("cov_s1", "ph_cov_a", "ph_hi", null)
+        sale("cov_s2", "ph_cov_b", "ph_lo", "standardn-central-import") // moved by the server: the till sent nothing
+
+        standardNCoverage.recompute(y.minusDays(10), today, today)
+
+        mockMvc.perform(
+            get("/api/admin/dashboard/standardn-coverage").header("Authorization", bearer)
+                .param("from", y.minusDays(10).toString()).param("to", today.toString()),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[1].date").value(y.toString()))
+            .andExpect(jsonPath("$[1].snPharmacies").value(3))
+            .andExpect(jsonPath("$[1].coveredPharmacies").value(1))
+            .andExpect(jsonPath("$[1].snReceipts").value(14))
+            .andExpect(jsonPath("$[1].epharmReceipts").value(1))
+            .andExpect(jsonPath("$[1].snSellers").value(3))
+            .andExpect(jsonPath("$[1].recognized").value(1))
+            .andExpect(jsonPath("$[1].snSellers30d").value(4))
+            .andExpect(jsonPath("$[1].recognized30d").value(1))
+            .andExpect(jsonPath("$[1].complete").value(true))
+        mockMvc.perform(get("/api/admin/dashboard/standardn-coverage")).andExpect(status().isUnauthorized)
     }
 
     @Test

@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { Button, Empty, Metric } from '@/ui'
 import { IconCheck, IconPharmacy, IconReconcile } from '@/ui/icons'
 import { describeError } from '@/lib/describeError'
-import { useTillPresence, type PeriodParams } from '@/lib/queries/dashboard'
+import { useStandardNCoverage, useTillPresence, type PeriodParams } from '@/lib/queries/dashboard'
 import { useT } from '@/i18n'
 import { formatNum } from '@/mocks/fixtures'
 import {
@@ -17,6 +17,7 @@ import {
 } from '@/features/pharmacists/CoverageChart'
 import { percentRu } from './pharmacistUsage'
 import { almatyToday } from './analyticsPeriod'
+import { completeDays, sharePct } from './standardNCoverage'
 
 const share = (part: number, whole: number) =>
   whole > 0 ? Math.round((part * 1000) / whole) / 10 : 0
@@ -26,6 +27,9 @@ export function TillsOnline({ period }: { period: PeriodParams }) {
   const [today] = useState(() => almatyToday())
   const query = useTillPresence(period)
   const data = query.data
+  // The share of pharmacies is measured against those that sold in Standard-N that day (09.12.2026).
+  const snDays = completeDays(useStandardNCoverage(period).data)
+  const snLast = snDays.at(-1)
 
   const heading = (
     <div className="mt-2">
@@ -66,6 +70,12 @@ export function TillsOnline({ period }: { period: PeriodParams }) {
   }))
   const last = data.daily.at(-1)
   const lastIsToday = last?.date === today
+  const sharePoints: CoveragePoint[] = snDays.length
+    ? snDays.map((day) => ({
+        date: day.date,
+        values: { coverage: sharePct(day.coveredPharmacies, day.snPharmacies) },
+      }))
+    : points
 
   return (
     <section className="flex flex-col gap-4" data-testid="an-tills">
@@ -103,21 +113,36 @@ export function TillsOnline({ period }: { period: PeriodParams }) {
           icon={<IconCheck size={16} />}
           help={t('tills.hDay')}
         />
-        <Metric
-          label={t('tills.mCoverage')}
-          value={last ? percentRu(share(last.pharmacies, last.activePharmacies)) : t('usage.unknown')}
-          sub={
-            last
-              ? t('tills.mCoverageSub', {
-                  n: formatNum(last.pharmacies),
-                  total: formatNum(last.activePharmacies),
-                })
-              : undefined
-          }
-          accent="amber"
-          icon={<IconPharmacy size={16} />}
-          help={t('tills.hCoverage')}
-        />
+        {snLast ? (
+          <Metric
+            label={t('tills.mCoverage')}
+            value={percentRu(sharePct(snLast.coveredPharmacies, snLast.snPharmacies))}
+            sub={t('cov.pharmaciesSub', {
+              n: formatNum(snLast.coveredPharmacies),
+              total: formatNum(snLast.snPharmacies),
+              date: snLast.date.split('-').reverse().join('.'),
+            })}
+            accent="amber"
+            icon={<IconPharmacy size={16} />}
+            help={t('cov.hPharmacies')}
+          />
+        ) : (
+          <Metric
+            label={t('tills.mCoverage')}
+            value={last ? percentRu(share(last.pharmacies, last.activePharmacies)) : t('usage.unknown')}
+            sub={
+              last
+                ? t('tills.mCoverageSub', {
+                    n: formatNum(last.pharmacies),
+                    total: formatNum(last.activePharmacies),
+                  })
+                : undefined
+            }
+            accent="amber"
+            icon={<IconPharmacy size={16} />}
+            help={t('tills.hCoverage')}
+          />
+        )}
       </div>
       {points.length >= 2 ? (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-testid="an-tills-charts">
@@ -133,10 +158,12 @@ export function TillsOnline({ period }: { period: PeriodParams }) {
             />
           </div>
           <div className="card min-w-0 p-4 sm:p-5">
-            <h3 className="mb-3 text-[15px] font-bold text-ink-900">{t('tills.chShare')}</h3>
+            <h3 className="mb-3 text-[15px] font-bold text-ink-900">
+              {snDays.length ? t('cov.chPharmacies') : t('tills.chShare')}
+            </h3>
             <CoverageChart
-              title={t('tills.chShareAria')}
-              points={points}
+              title={snDays.length ? t('cov.chPharmacies') : t('tills.chShareAria')}
+              points={sharePoints}
               series={[
                 { key: 'coverage', label: t('tills.sCoverage'), color: COVERAGE_ACCENT, format: percentRu },
               ]}

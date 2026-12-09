@@ -11,6 +11,9 @@ import { PharmacistsUsage } from './PharmacistsUsage'
 const coverageHook = vi.hoisted(() => ({ usePharmacistCoverage: vi.fn() }))
 vi.mock('@/lib/queries/pharmacists', () => coverageHook)
 
+const snHook = vi.hoisted(() => ({ useStandardNCoverage: vi.fn(() => ({ data: [] })) }))
+vi.mock('@/lib/queries/dashboard', () => snHook)
+
 const png = vi.hoisted(() => ({ renderChartPng: vi.fn() }))
 vi.mock('./chartPng', () => png)
 
@@ -86,6 +89,39 @@ beforeEach(() => {
 })
 
 afterEach(() => useUiStore.setState({ language: 'ru' }))
+
+const snRow = (date: string, over: object = {}) => ({
+  date,
+  snPharmacies: 491,
+  coveredPharmacies: 465,
+  snReceipts: 45115,
+  epharmReceipts: 43765,
+  snSellers: 714,
+  recognized: 501,
+  snSellers30d: 969,
+  recognized30d: 883,
+  complete: true,
+  ...over,
+})
+
+describe('PharmacistsUsage: Standard-N base (09.12.2026)', () => {
+  afterEach(() => snHook.useStandardNCoverage.mockReturnValue({ data: [] }))
+  it('counts people who sold in 30 days and those ePharm recognised, not every card', () => {
+    setCoverage(coverage())
+    snHook.useStandardNCoverage.mockReturnValue({ data: [snRow('2026-12-07'), snRow('2026-12-08')] })
+    render(
+      <MemoryRouter>
+        <PharmacistsUsage period={{ from: '2026-12-01', to: '2026-12-08' }} />
+      </MemoryRouter>,
+    )
+    const kpis = screen.getByTestId('usage-kpis-sn')
+    expect(plain(kpis.textContent)).toContain('969')
+    expect(kpis).toHaveTextContent('883')
+    expect(kpis).toHaveTextContent('91,1%')
+    expect(kpis).toHaveTextContent('ePharm узнал за 08.12.2026')
+    expect(screen.getByTestId('usage-rule')).toHaveTextContent('Уволенные выпадают через месяц')
+  })
+})
 
 describe('PharmacistsUsage: the numbers', () => {
   it('shows who is in the system, who worked today and in the last 7 days, with the shares', () => {
