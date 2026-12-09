@@ -61,6 +61,8 @@ import { parseLoginIdentifier } from './login-identifier'
 import { GuardedVideo, type GuardedVideoProgress } from './GuardedVideo'
 import { EarnSection } from './earn/EarnSection'
 import { PreLaunchNote } from './PreLaunchNote'
+import { InstallAppCard } from './InstallAppCard'
+import { useLearnerPwa } from './pwa'
 import { videoProgressToSave } from './guardedVideoRules'
 import { CoursePath } from './course/CoursePath'
 import { FinalTest } from './course/FinalTest'
@@ -1640,6 +1642,7 @@ export default function LearnerTrainingPage() {
             </div>
           )}
           {error && <ErrorMessage id={PAGE_ERROR_ID} text={error} />}
+          {!loading && !selected && !taskId && portalSection === 'home' && <InstallAppCard className="mb-4" />}
           {!loading && !selected && !taskId && portalSection === 'home' && (
             <button
               className="btn btn-outline btn-md mb-4"
@@ -1755,6 +1758,8 @@ export default function LearnerTrainingPage() {
 }
 
 function LearnerAuthLayout({ children }: { children: React.ReactNode }) {
+  // The sign-in page too: a pharmacist often adds the site to the home screen before signing in.
+  useLearnerPwa()
   return <main className="learner-auth-shell">{children}</main>
 }
 
@@ -1800,6 +1805,7 @@ function LanguageSwitcher({
 }
 
 function LearnerLayout({ children }: { children: React.ReactNode }) {
+  useLearnerPwa()
   return (
     <main className="learner-portal-shell min-h-screen w-full overflow-x-hidden px-3 py-3 sm:px-6 sm:py-6 lg:px-5 lg:py-5">
       {children}

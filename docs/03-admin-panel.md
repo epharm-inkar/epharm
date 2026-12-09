@@ -1,5 +1,22 @@
 # Admin Console
 
+## 09.12.2026: the pharmacist cabinet installs on the phone (PWA, INK-444)
+
+Owner: everything goes through the browser, the pharmacist puts the cabinet on the phone's home screen.
+
+- `public/learn.webmanifest` (scope and start `/learn`, standalone, teal `#07877F`), icons in `public/pwa/`
+  (192, 512, maskable 512, `apple-touch-icon` 180; source `pwa/icon.svg`, the receipt glyph of `layout/Logo.tsx`).
+- `public/learn-sw.js`, scope `/learn` only: pages always from the network, without a connection
+  `pwa/offline.html`. No API, media or personal data is cached. The admin console is never controlled.
+- `features/learner/pwa.ts`: `useLearnerPwa()` in `LearnerLayout` adds the manifest and Apple tags only while a
+  `/learn` page is open (the admin shares `index.html`) and registers the worker in a production build.
+- `InstallAppCard` on the cabinet home: Chromium browsers get «Установить» (the deferred `beforeinstallprompt`);
+  iPhone/iPad get «В Safari нажмите «Поделиться», затем «На экран Домой»». Hidden in the installed app, after
+  installing and after «Не сейчас» (`localStorage epharm.learner.install.dismissed`).
+- Chrome shows its own install dialog only with a worker that has a real `fetch` handler; the menu install works
+  without it. Checked on the production build: `Page.getInstallabilityErrors` empty, worker controls `/learn`, not
+  `/login`.
+
 ## 26.11.2026: tables fill their cards, «?» tips, campaign page in two groups
 
 **Tables** (`index.css`, `ui/TableScroll`). The shared rule `.admin-console main table` no longer sets `display: block`.

@@ -146,7 +146,7 @@ class PermanentIntroCourseIntegrationTest {
         assertThat(rows.map { it["pharmacist_id"] }).containsExactly("active", "pending")
         assertThat(rows).allSatisfy {
             assertThat(it["due_at"]).isNull()
-            assertThat(it["priority"]).isEqualTo("high")
+            assertThat(it["priority"]).isEqualTo("normal")
             assertThat(it["status"]).isEqualTo("not_started")
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM training_notifications WHERE event_type LIKE 'training_deadline%'", Int::class.java)).isZero()

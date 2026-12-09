@@ -49,7 +49,7 @@ class CooperationScreen extends StatelessWidget {
   static const _contacts = <_ContactRow>[
     _ContactRow(
       icon: Icons.mail_outline_rounded,
-      label: 'partners@pharmapay.kz',
+      label: 'developer@aptekasosklada.kz',
       sub: 'Партнёрский отдел',
     ),
     _ContactRow(
