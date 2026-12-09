@@ -1,6 +1,9 @@
 package kz.epharm.training
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import kz.epharm.auth.domain.AdminRole
+import kz.epharm.auth.entity.AdminUserEntity
+import kz.epharm.auth.repository.AdminUserRepository
 import kz.epharm.auth.service.JwtService
 import kz.epharm.training.service.TrainingAutoAssignmentService
 import org.assertj.core.api.Assertions.assertThat
@@ -58,6 +61,7 @@ class PermanentIntroCourseIntegrationTest {
     @Autowired lateinit var mapper: ObjectMapper
     @Autowired lateinit var mvc: MockMvc
     @Autowired lateinit var jwt: JwtService
+    @Autowired lateinit var users: AdminUserRepository
     private var learnerSequence = 0
 
     private val migration: String =
@@ -66,8 +70,8 @@ class PermanentIntroCourseIntegrationTest {
     @BeforeEach fun seed() {
         jdbc.execute("TRUNCATE chains,admin_users,pharmacists,courses,training_programs CASCADE")
         learnerSequence = 0
-        jdbc.update("""INSERT INTO admin_users(id,email,name,password_hash,role,status)
-            VALUES(?,'intro-owner@example.invalid','Synthetic system admin','synthetic-unused-hash','SYSTEM_ADMIN','active')""", ADMIN)
+        users.saveAndFlush(AdminUserEntity(id = ADMIN, email = "intro-owner@example.invalid",
+            name = "Synthetic system admin", passwordHash = "synthetic-unused-hash", roleRaw = AdminRole.SYSTEM_ADMIN.name))
         // The developers' course as Dana saw it on 05.12.2026.
         jdbc.update("""INSERT INTO courses(id,title,status,lessons,duration_min,bonus,created_by)
             VALUES('crs_dev_test','Работа в ePharm','published',2,8,0,?)""", ADMIN.toString())
