@@ -780,8 +780,8 @@ class DashboardIntegrationTest {
         val y = today.minusDays(1)
         jdbcTemplate.update("DELETE FROM standardn_daily_sellers")
         jdbcTemplate.update("DELETE FROM standardn_daily_coverage")
-        jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 101 WHERE id = 'ph_hi'")
-        jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 102 WHERE id = 'ph_lo'")
+        jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 101, standardn_profile_source = 'manual' WHERE id = 'ph_hi'")
+        jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 102, standardn_profile_source = 'manual' WHERE id = 'ph_lo'")
         fun person(id: String, iin: String) = jdbcTemplate.update(
             "INSERT INTO pharmacists(id, name, iin, phone, tier, status) VALUES (?, 'TEST', ?, ?, 'Silver', 'active') ON CONFLICT DO NOTHING",
             id, iin, "+7${iin.takeLast(10)}",
