@@ -43,6 +43,35 @@ namespace CustomerDisplay.Services
             }
         }
 
+        /// <summary>
+        /// The till's device key was moved to another pharmacy in the admin. Groups observed for the previous pharmacy
+        /// must never be credited to the new one, and they must not stop capture either: before this, one unfinished
+        /// group of the old pharmacy made the till refuse every later receipt until someone cleared the folder by hand
+        /// (Шухова 37Б, 09.12.2026: relinked from Талант at 13:32, no receipt confirmed for the rest of the day).
+        /// Each such group is copied verbatim to the private stale archive (reason
+        /// <see cref="ObservedGroupCapacity.PharmacyChangedReason"/>) and leaves the hot journal; no sale, ACK or reward is
+        /// created. An empty <paramref name="pharmacyId"/> moves nothing. Returns how many groups were moved.
+        /// </summary>
+        public int ReleaseObservedGroupsOfOtherPharmacies(string pharmacyId)
+        {
+            if (string.IsNullOrEmpty(pharmacyId)) return 0;
+            lock (_gate)
+            {
+                using var mutation = LockObservedMutations();
+                var groups = ReadObservedGroupsLocked(includeArchived: true);
+                var foreign = groups.Where(group => !string.Equals(group.PharmacyId, pharmacyId, StringComparison.Ordinal)).ToArray();
+                if (foreign.Length == 0) return 0;
+                foreach (var group in foreign)
+                    WriteStaleArchiveLocked(ObservedStorageKey(group), new StaleGroupArchive
+                    {
+                        Reason = ObservedGroupCapacity.PharmacyChangedReason, ReleasedAt = _utcNow(),
+                        OriginalGroupJson = JsonSerializer.Serialize(group, EpharmJson.Options),
+                    });
+                WriteObservedGroupsLocked(groups.Where(group => string.Equals(group.PharmacyId, pharmacyId, StringComparison.Ordinal)).ToArray());
+                return foreign.Length;
+            }
+        }
+
         private string StaleGroupsRoot => Path.Combine(_receiptRoot, StaleGroupsFolder);
 
         private void WriteStaleArchiveLocked(string storageKey, StaleGroupArchive archive)

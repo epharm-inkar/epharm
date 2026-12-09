@@ -355,6 +355,9 @@ public partial class MainWindow
         try
         {
             if (_receiptArtifacts == null) throw new IOException("Локальное хранилище наблюдений недоступно.");
+            var moved = _receiptArtifacts.ReleaseObservedGroupsOfOtherPharmacies(_posmConfig?.PharmacyId ?? "");
+            if (moved > 0)
+                Log($"Касса привязана к другой аптеке: незавершённых наблюдений прежней аптеки {moved}, перенесены в локальный архив без продажи; захват чеков продолжается.");
             foreach (var group in _receiptArtifacts.ReadObservedGroups())
             {
                 if (!string.Equals(group.PharmacyId, _posmConfig?.PharmacyId, StringComparison.Ordinal))

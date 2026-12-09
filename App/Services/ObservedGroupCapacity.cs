@@ -47,6 +47,8 @@ public static class ObservedGroupCapacity
 
     public const string StaleReason = "stale_unresolved";
     public const string CapacityReason = "capacity_pressure";
+    /// <summary>The till's device key was moved to another pharmacy: groups of the previous one are archived.</summary>
+    public const string PharmacyChangedReason = "pharmacy_changed";
 
     public static bool IsLive(DateTimeOffset? lastSeenAt, DateTimeOffset now) =>
         lastSeenAt is { } seen && now - seen <= LiveWindow && seen <= now + LiveWindow;
