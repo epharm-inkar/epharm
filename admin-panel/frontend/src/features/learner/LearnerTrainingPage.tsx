@@ -397,6 +397,8 @@ type Assignment = {
   stages: Stage[]
   certificate?: Certificate | null
   reward?: TrainingReward | null
+  /** False for an introduction course (INK-444): no certificate is issued or promised. */
+  issuesCertificate?: boolean
 }
 
 type QuizSubmissionResult = {
@@ -3800,9 +3802,11 @@ function AssignmentView({
           </strong>
         </div>
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-ink-400">
-          <span className="flex items-center gap-1.5">
-            <Clock3 size={14} /> {t('Срок: {date}', { date: formatDate(assignment.dueAt) })}
-          </span>
+          {assignment.dueAt && (
+            <span className="flex items-center gap-1.5">
+              <Clock3 size={14} /> {t('Срок: {date}', { date: formatDate(assignment.dueAt) })}
+            </span>
+          )}
           {(assignment.pharmacyName || assignment.city) && (
             <span className="flex items-center gap-1.5">
               <MapPin size={14} />{' '}
@@ -3916,6 +3920,7 @@ function AssignmentView({
             busy={busy}
             certificateReady={completed}
             certificateUrl={assignment.certificate?.pdfUrl}
+            withCertificate={assignment.issuesCertificate !== false}
             programName={assignment.programName}
             onOpenLesson={onOpenLesson}
             onComplete={() => onComplete(stage)}
@@ -3980,6 +3985,7 @@ function StageCard({
   busy,
   certificateReady,
   certificateUrl,
+  withCertificate,
   programName,
   onOpenLesson,
   onComplete,
@@ -3988,6 +3994,7 @@ function StageCard({
   busy: boolean
   certificateReady: boolean
   certificateUrl?: string | null
+  withCertificate: boolean
   programName: string
   onOpenLesson: (lessonId: string) => void
   onComplete: () => void | Promise<void>
@@ -4070,6 +4077,7 @@ function StageCard({
             }))}
             certificateReady={certificateReady}
             certificateUrl={certificateUrl}
+            withCertificate={withCertificate}
             onOpenLesson={onOpenLesson}
           />
         </div>

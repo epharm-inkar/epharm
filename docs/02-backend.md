@@ -218,6 +218,23 @@ progress and deadlines stay intact. New assignments use normal stages,
 notifications, counters and audit; assigning alone does not credit a wallet.
 The manual assignment endpoint keeps its existing active-only eligibility.
 
+### Permanent courses and courses without a certificate (V138, INK-444, 09.12.2026)
+
+`training_programs.auto_assign_all` marks a permanent course: the same reconciler enrolls every
+`active`/`pending` pharmacist, existing and new, once, with priority `high` and **no deadline**
+(`due_at` NULL, so no deadline reminders and never overdue). It runs independently of the configured
+current program above; an invalid permanent course is logged and skipped. The program's creator stands
+as `assigned_by`: the flag is set only by a committed migration, never by an API.
+`training_programs.issues_certificate=false` completes the program without a certificate; the learner
+DTO carries `issuesCertificate`, and the cabinet's course path then shows no certificate stop.
+
+V138 also withdrew the developers' test course (lesson «Как устроена экосистема INKAR»: course and
+programs archived, unfinished assignments cancelled, finished ones kept), replaced «PharmaPay» with
+«ePharm» in all course, lesson, quiz and program texts, and created the introduction
+`crs_epharm_intro` «Как работает ePharm» (program `e9a4f1c2-7b1d-4c55-9e0a-2f5d3c8b1a01`): one
+3-minute video served from the admin frontend at `/media/kak-rabotaet-epharm.mp4`
+(`admin-panel/frontend/public/media/`; nginx answers Range with 206, which iPhone Safari needs).
+
 ## Delayed reward authority candidate — 2026-11-15
 
 A stored `standardn_explicit_mapping` identity is historical attribution, not permission

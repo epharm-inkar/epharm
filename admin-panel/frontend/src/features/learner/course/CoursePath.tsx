@@ -28,17 +28,19 @@ export type PathLesson = {
 /**
  * The course as a path, like Duolingo or Coursera: every lesson is a stop with its state (done,
  * the next one, locked), the next lesson is the one highlighted card with a button, and the path
- * ends with the certificate.
+ * ends with the certificate. An introduction course issues none (INK-444), so its path ends with the last lesson.
  */
 export function CoursePath({
   lessons,
   certificateReady,
   certificateUrl,
+  withCertificate = true,
   onOpenLesson,
 }: {
   lessons: PathLesson[]
   certificateReady: boolean
   certificateUrl?: string | null
+  withCertificate?: boolean
   onOpenLesson: (lessonId: string) => void
 }) {
   const t = useLearnerT()
@@ -79,7 +81,7 @@ export function CoursePath({
         return (
           <li key={lesson.id} className="relative pl-12">
             <span
-              className={`absolute left-[19px] top-0 w-0.5 ${index === 0 ? 'top-6' : ''} ${index === lessons.length - 1 && !certificateReady ? 'h-6' : 'h-full'} ${lesson.done ? 'bg-brand-green-400' : 'bg-ink-100'}`}
+              className={`absolute left-[19px] top-0 w-0.5 ${index === 0 ? 'top-6' : ''} ${index === lessons.length - 1 && (!certificateReady || !withCertificate) ? 'h-6' : 'h-full'} ${lesson.done ? 'bg-brand-green-400' : 'bg-ink-100'}`}
               aria-hidden="true"
             />
             <span
@@ -137,6 +139,7 @@ export function CoursePath({
           </li>
         )
       })}
+      {withCertificate && (
       <li className="relative pl-12">
         <span
           className={`absolute left-0 top-2 flex h-10 w-10 items-center justify-center rounded-full border-4 border-white shadow-sm ${certificateReady ? 'bg-amber-400 text-white' : 'bg-ink-100 text-ink-400'}`}
@@ -159,6 +162,7 @@ export function CoursePath({
           </div>
         )}
       </li>
+      )}
     </ol>
   )
 }
