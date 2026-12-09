@@ -457,7 +457,7 @@ test.describe('signed out learner', () => {
     await expect(
       page.getByRole('textbox', { name: 'ИИН или номер телефона', exact: true }),
     ).toBeVisible()
-    await expect(page.getByRole('note')).toContainText('Задайте его в программе ePharm на кассе')
+    await expect(page.getByRole('note')).toContainText('внизу в блоке «Заполните профиль»')
     await expect(page.getByRole('button', { name: 'Забыли пароль?', exact: true })).toHaveCount(0)
     await expect(page).toHaveURL(/\/learn\/recommendations$/)
     await expect(page.getByRole('textbox', { name: 'Email', exact: true })).toHaveCount(0)
