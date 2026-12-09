@@ -211,7 +211,7 @@ namespace CustomerDisplay.Config
             if (!string.IsNullOrWhiteSpace(fallbackUrls))
             {
                 cfg.BackendFallbackBaseUrls = new List<string>(
-                    fallbackUrls.Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                    global::CustomerDisplay.Services.Compat.FrameworkCompat.SplitTrimmed(fallbackUrls, new[] { ';', ',' }));
             }
             cfg.BackendFallbackBaseUrls ??= new List<string>();
             cfg.DeviceKey = Env("EPHARM_POSM_KEY", cfg.DeviceKey);
@@ -231,9 +231,7 @@ namespace CustomerDisplay.Config
             if (!string.IsNullOrWhiteSpace(fulfillmentFallbackUrls))
             {
                 cfg.FulfillmentFallbackBaseUrls = new List<string>(
-                    fulfillmentFallbackUrls.Split(
-                        new[] { ';', ',' },
-                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                    global::CustomerDisplay.Services.Compat.FrameworkCompat.SplitTrimmed(fulfillmentFallbackUrls, new[] { ';', ',' }));
             }
             cfg.FulfillmentFallbackBaseUrls ??= new List<string>();
             if (int.TryParse(Env("EPHARM_FULFILLMENT_POLL_SEC", ""), out var fulfillmentPollSec))
@@ -250,9 +248,7 @@ namespace CustomerDisplay.Config
             if (!string.IsNullOrWhiteSpace(trustedFiscalSources))
             {
                 cfg.FiscalReceiptTrustedSources = new List<string>(
-                    trustedFiscalSources.Split(
-                        new[] { ';', ',' },
-                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                    global::CustomerDisplay.Services.Compat.FrameworkCompat.SplitTrimmed(trustedFiscalSources, new[] { ';', ',' }));
             }
             cfg.FiscalReceiptTrustedSources ??= new List<string>();
             if (int.TryParse(Env("EPHARM_FISCAL_RECEIPT_POLL_SEC", ""), out var fiscalPollSec))
@@ -322,9 +318,7 @@ namespace CustomerDisplay.Config
             {
                 cfg.StandardNLogPaths.InsertRange(
                     0,
-                    configuredLogPaths.Split(
-                        ';',
-                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                    global::CustomerDisplay.Services.Compat.FrameworkCompat.SplitTrimmed(configuredLogPaths, new[] { ';' }));
             }
             var legacyLogPath = Env("EPHARM_LOG_PATH", "");
             if (!string.IsNullOrWhiteSpace(legacyLogPath))

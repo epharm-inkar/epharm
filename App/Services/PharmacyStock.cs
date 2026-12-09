@@ -92,7 +92,7 @@ public sealed class PharmacyStockSnapshot
 
     /// <summary>Standard-N keeps several manufacturer barcodes in one field joined by «_».</summary>
     internal static IEnumerable<string> SplitBarcodes(string? value) =>
-        (value ?? "").Split(new[] { '_', ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        global::CustomerDisplay.Services.Compat.FrameworkCompat.SplitTrimmed((value ?? ""), new[] { '_', ';', ',', ' ' })
             .Where(code => code.Length >= 8 && code.All(char.IsDigit));
 }
 

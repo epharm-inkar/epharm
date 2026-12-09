@@ -383,7 +383,7 @@ namespace CustomerDisplay.Services
         {
             if (!Directory.Exists(_unresolvedGroupsRoot))
             {
-                if (File.Exists(_unresolvedGroupsRoot) || new DirectoryInfo(_unresolvedGroupsRoot).LinkTarget != null)
+                if (File.Exists(_unresolvedGroupsRoot) || global::CustomerDisplay.Services.Compat.FrameworkCompat.IsLinkedDirectory(_unresolvedGroupsRoot))
                     throw new InvalidDataException("Unresolved archive root is not a physical directory.");
                 return Array.Empty<string>();
             }

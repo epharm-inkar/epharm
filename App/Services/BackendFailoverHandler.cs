@@ -109,7 +109,9 @@ namespace CustomerDisplay.Services
             private readonly HttpMethod _method;
             private readonly string _pathAndQuery;
             private readonly Version _version;
+#if !NETFRAMEWORK
             private readonly HttpVersionPolicy _versionPolicy;
+#endif
             private readonly List<KeyValuePair<string, IEnumerable<string>>> _headers;
             private readonly byte[]? _content;
             private readonly List<KeyValuePair<string, IEnumerable<string>>> _contentHeaders;
@@ -118,7 +120,9 @@ namespace CustomerDisplay.Services
                 HttpMethod method,
                 string pathAndQuery,
                 Version version,
+#if !NETFRAMEWORK
                 HttpVersionPolicy versionPolicy,
+#endif
                 List<KeyValuePair<string, IEnumerable<string>>> headers,
                 byte[]? content,
                 List<KeyValuePair<string, IEnumerable<string>>> contentHeaders)
@@ -126,7 +130,9 @@ namespace CustomerDisplay.Services
                 _method = method;
                 _pathAndQuery = pathAndQuery;
                 _version = version;
+#if !NETFRAMEWORK
                 _versionPolicy = versionPolicy;
+#endif
                 _headers = headers;
                 _content = content;
                 _contentHeaders = contentHeaders;
@@ -149,7 +155,9 @@ namespace CustomerDisplay.Services
                     source.Method,
                     source.RequestUri.PathAndQuery,
                     source.Version,
+#if !NETFRAMEWORK
                     source.VersionPolicy,
+#endif
                     headers,
                     content,
                     contentHeaders);
@@ -167,7 +175,9 @@ namespace CustomerDisplay.Services
                 var request = new HttpRequestMessage(_method, target)
                 {
                     Version = _version,
+#if !NETFRAMEWORK
                     VersionPolicy = _versionPolicy,
+#endif
                 };
                 foreach (var header in _headers)
                     request.Headers.TryAddWithoutValidation(header.Key, header.Value);

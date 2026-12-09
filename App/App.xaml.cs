@@ -24,6 +24,10 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+#if NETFRAMEWORK
+        // Windows 7 build: .NET Framework 4.8 on Windows 7 does not offer TLS 1.2 unless asked to.
+        System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+#endif
         // Ставим crash guard до всего остального: если проблема случится на раннем старте,
         // разработчик увидит её в C:\Epharm\crash.log, а не "приложение раз через раз не открылось".
         CrashGuard.Install(@"C:\Epharm\crash.log");

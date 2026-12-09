@@ -94,7 +94,9 @@ namespace CustomerDisplay.Services
         private static string Describe(Exception ex) => ex switch
         {
             TaskCanceledException or OperationCanceledException => "таймаут (нет ответа вовремя)",
+#if !NETFRAMEWORK
             HttpRequestException h when h.StatusCode is { } sc => $"HTTP {(int)sc} {sc}",
+#endif
             HttpRequestException h when h.Message.Contains("SSL", StringComparison.OrdinalIgnoreCase) ||
                 h.Message.Contains("TLS", StringComparison.OrdinalIgnoreCase) =>
                 "временный TLS/SSL сбой соединения",

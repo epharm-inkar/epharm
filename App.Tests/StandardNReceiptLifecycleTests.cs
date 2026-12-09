@@ -2022,11 +2022,11 @@ namespace CustomerDisplay
         }
         internal void PrintWithoutWaiting(params StandardNReceiptSnapshot[] states) =>
             Dispatcher.Invoke(() => { _standardNDb.States = states; HandleStandardNReceiptPrinted(); });
-        internal void PrintExactWithStates(IReadOnlySet<long>? documents, params StandardNReceiptSnapshot[] states) =>
+        internal void PrintExactWithStates(IReadOnlyCollection<long>? documents, params StandardNReceiptSnapshot[] states) =>
             Dispatcher.Invoke(() => { _standardNDb.States = states; HandleStandardNReceiptPrinted(documents); });
         internal void SetNativePrintObservation(NativeCashPrintObservation observation) { _standardNDb.ClassifyRewardStates = false; _standardNDb.PrintObservation = observation; }
         internal void SetExactNativePrintObservation(NativeCashPrintObservation observation) => _standardNDb.ExactPrintObservation = observation;
-        internal IReadOnlySet<long>? LastExactPrintDocuments => _standardNDb.LastExactPrintDocuments;
+        internal IReadOnlyCollection<long>? LastExactPrintDocuments => _standardNDb.LastExactPrintDocuments;
         internal void RetryPrintWithStates(params StandardNReceiptSnapshot[] states)
         {
             WaitForReceiptProbeAsync().GetAwaiter().GetResult();
@@ -2155,10 +2155,10 @@ namespace CustomerDisplay
         {
             public NativeCashPrintObservation? PrintObservation;
             public NativeCashPrintObservation? ExactPrintObservation;
-            public IReadOnlySet<long>? LastExactPrintDocuments;
+            public IReadOnlyCollection<long>? LastExactPrintDocuments;
             public bool RebindFinalLines;
             public bool ClassifyRewardStates;
-            public bool TryObserveNativeCashPrint(out NativeCashPrintObservation? observation, IReadOnlySet<long>? exactDocuments = null) {
+            public bool TryObserveNativeCashPrint(out NativeCashPrintObservation? observation, IReadOnlyCollection<long>? exactDocuments = null) {
                 LastExactPrintDocuments = exactDocuments;
                 observation = exactDocuments == null ? PrintObservation : ExactPrintObservation;
                 if (observation == null && ClassifyRewardStates && States != null)

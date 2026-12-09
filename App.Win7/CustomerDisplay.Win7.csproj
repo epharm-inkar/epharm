@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ePharm till for Windows 7 SP1 (08.12.2026): the same sources as App/CustomerDisplay.csproj, built for
+    .NET Framework 4.8, the newest runtime Windows 7 SP1 runs (.NET 10 needs Windows 10 1607+).
+    Newer BCL APIs come from source-only polyfills (PolySharp: language attributes; Polyfill: missing methods).
+    Code that cannot exist on .NET Framework is guarded with #if NETFRAMEWORK.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PlatformTarget>x86</PlatformTarget>
+    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <Prefer32Bit>false</Prefer32Bit>
+    <AssemblyName>CustomerDisplay</AssemblyName>
+    <RootNamespace>CustomerDisplay</RootNamespace>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- The same version as App/CustomerDisplay.csproj, read from it so the two never drift. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\App\CustomerDisplay.csproj')), '&lt;Version&gt;([0-9.]+)&lt;/Version&gt;').Groups[1].Value)</Version>
+    <DefineConstants>$(DefineConstants);EPHARM_WIN7</DefineConstants>
+    <NoWarn>$(NoWarn);CS8632</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\App\**\*.cs" Exclude="..\App\bin\**;..\App\obj\**" />
+    <Compile Include="..\Models\**\*.cs" />
+    <ApplicationDefinition Include="..\App\App.xaml" Link="App.xaml" />
+    <Page Include="..\App\MainWindow.xaml" Link="MainWindow.xaml" />
+    <Page Include="..\App\RecommendationWindow.xaml" Link="RecommendationWindow.xaml" />
+    <Page Include="..\App\CdpForm.xaml" Link="CdpForm.xaml" />
+    <Page Include="..\App\TaskKioskWindow.xaml" Link="TaskKioskWindow.xaml" />
+    <Page Include="..\App\Assets\Fluent\Icons.xaml" Link="Assets\Fluent\Icons.xaml" />
+    <Page Include="..\App\Assets\Brand\EpharmLogo.xaml" Link="Assets\Brand\EpharmLogo.xaml" />
+    <Resource Include="..\App\Assets\NewYear\garland.png" Link="Assets\NewYear\garland.png" />
+    <Resource Include="..\assets\fonts\Manrope\Manrope-Variable.ttf" Link="Assets\Brand\Manrope-Variable.ttf" />
+    <EmbeddedResource Include="..\App\scripts\apply-update.ps1" LogicalName="CustomerDisplay.apply-update.ps1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
+    <PackageReference Include="Polyfill" Version="12.0.0" PrivateAssets="all" />
+    <PackageReference Include="LibVLCSharp.WPF" Version="3.9.5" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.23" />
+    <PackageReference Include="FirebirdSql.Data.FirebirdClient" Version="10.3.4" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.9" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
+    <PackageReference Include="QRCoder" Version="1.7.0" />
+    <PackageReference Include="System.Text.Json" Version="10.0.0" />
+    <PackageReference Include="System.Net.Http.Json" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Bcl.TimeProvider" Version="10.0.0" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="10.0.0" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Management" />
+  </ItemGroup>
+
+</Project>

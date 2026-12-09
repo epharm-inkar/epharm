@@ -182,3 +182,9 @@ STOREFRONT.md
 
 # Локальные дистрибутивы POSM (собираются publish-exe.ps1, в git не нужны)
 dist/
+
+# Windows 7 till build outputs
+App.Win7/bin/
+App.Win7/obj/
+App.Win7.Tests/bin/
+App.Win7.Tests/obj/

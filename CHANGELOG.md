@@ -5,6 +5,13 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- POSM 1.1.0: the till code also builds for Windows 7 (.NET Framework 4.8, x86, `App.Win7`, update platform
+  `win7-x86`); shared code no longer uses APIs that .NET Framework lacks (compat helpers, P-256 signature check). The
+  Windows 10/11 till keeps its behaviour and windows. The Windows 7 package is not published until the server offers a
+  TLS suite Windows 7 has (docs/24-posm-windows7.md).
+
 ### Fixed
 
 - POSM 1.0.108: tills whose Standard-N writes only the short cash log (no print queue scripts) confirm a sale by the

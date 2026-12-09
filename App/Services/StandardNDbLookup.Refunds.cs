@@ -97,7 +97,7 @@ public sealed partial class StandardNDbLookup : INativeRefundSource
         return "select first 501 ID,DOC_TYPE,STATUS from DOCS where AUDIT_ID=@session and DOC_TYPE in (3,9) and " + scope + " order by ID";
     }
 
-    public bool TryObserveNativeCashPrint(out NativeCashPrintObservation? observation, IReadOnlySet<long>? exactDocuments = null)
+    public bool TryObserveNativeCashPrint(out NativeCashPrintObservation? observation, IReadOnlyCollection<long>? exactDocuments = null)
     {
         observation = null;
         if (!_cfg.StandardNDbEnabled || exactDocuments != null &&

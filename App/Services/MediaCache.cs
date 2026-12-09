@@ -161,8 +161,13 @@ namespace CustomerDisplay.Services
                     return url;
                 }
 
+#if NETFRAMEWORK
+                using (var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+                using (var dst = File.Create(tmp))
+#else
                 await using (var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
                 await using (var dst = File.Create(tmp))
+#endif
                 {
                     await src.CopyToAsync(dst, ct).ConfigureAwait(false);
                 }

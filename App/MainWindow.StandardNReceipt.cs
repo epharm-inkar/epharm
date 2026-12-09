@@ -438,7 +438,7 @@ namespace CustomerDisplay
             Log("Граница чека Standard-N не подтверждает оплату: незавершённый черновик сохранён без продажи.");
         }
 
-        private void HandleStandardNReceiptPrinted(IReadOnlySet<long>? exactDocuments = null)
+        private void HandleStandardNReceiptPrinted(IReadOnlyCollection<long>? exactDocuments = null)
         {
             _receiptObservations.LogChanged();
             if (_nativePrintGuardAdmitted) GuardNativePrintCue(_receiptProofClock(), exactDocuments);

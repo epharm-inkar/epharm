@@ -91,6 +91,8 @@
     <Compile Include="..\App\Services\StandardNLogParser.cs" Link="Services\StandardNLogParser.cs" />
     <Compile Include="..\App\Services\PosmDeviceCredentialResolver.cs" Link="Services\PosmDeviceCredentialResolver.cs" />
     <Compile Include="..\App\Services\UpdateManifestVerifier.cs" Link="Services\UpdateManifestVerifier.cs" />
+    <Compile Include="..\App\Services\Compat\FrameworkCompat.cs" Link="Services\Compat\FrameworkCompat.cs" />
+    <Compile Include="..\App\Services\Compat\P256Signature.cs" Link="Services\Compat\P256Signature.cs" />
     <Compile Include="..\App\Services\TaskKioskClient.cs" Link="Services\TaskKioskClient.cs" />
     <Compile Include="..\App\Services\StaffSessionObservation.cs" Link="Services\StaffSessionObservation.cs" />
     <Compile Include="..\App\Services\StaffProcessPresence.cs" Link="Services\StaffProcessPresence.cs" />

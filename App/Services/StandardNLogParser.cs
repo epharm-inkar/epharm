@@ -133,14 +133,14 @@ internal sealed class StandardNPrintLogBatch
     private bool _collecting;
     private int _lines;
 
-    internal IReadOnlySet<long>? Observe(string line)
+    internal IReadOnlyCollection<long>? Observe(string line)
     {
         if (line.Length > MaximumLines) { Reset(); return null; }
         var script = Script.Match(line);
         if (script.Success && script.Groups["name"].Value.Equals("Перед печатью очереди чеков", StringComparison.OrdinalIgnoreCase))
         { Reset(); _collecting = true; return null; }
         if (script.Success) {
-            IReadOnlySet<long>? result = _collecting && _documents.Count > 0 ? new HashSet<long>(_documents) : null;
+            IReadOnlyCollection<long>? result = _collecting && _documents.Count > 0 ? new HashSet<long>(_documents) : null;
             Reset(); return result;
         }
         if (!_collecting) return null;

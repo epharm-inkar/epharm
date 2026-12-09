@@ -106,12 +106,12 @@ namespace CustomerDisplay.Services
 
         private static NameFingerprint Fingerprint(string? raw)
         {
-            var tokens = WordOrNumber.Matches((raw ?? string.Empty).ToLowerInvariant())
+            var tokens = WordOrNumber.Matches((raw ?? string.Empty).ToLowerInvariant()).Cast<Match>()
                 .Select(match => match.Value.Replace(',', '.'))
                 .Select(token => TokenAliases.TryGetValue(token, out var alias) ? alias : token)
                 .Where(token => !NameStopWords.Contains(token))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var numbers = Number.Matches((raw ?? string.Empty).ToLowerInvariant())
+            var numbers = Number.Matches((raw ?? string.Empty).ToLowerInvariant()).Cast<Match>()
                 .Select(match => match.Value.Replace(',', '.'))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var qualifiers = tokens
