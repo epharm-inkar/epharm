@@ -20,6 +20,10 @@ import org.springframework.transaction.annotation.Transactional
  * A tip is counted as on the Analytics page (every tip shown, `sold_at` = the product is in the same receipt, no time
  * limit); a tip without a seller takes the seller of the receipt that closed it. Promo products are those of the promo
  * block ([PromoProductsSql]). Sales come from the sums by day ([PharmacistSalesDaily]), never from the receipts. «Active» is the rule of the coverage chart: a sale, a tip shown or a cabinet sign-in.
+ *
+ * 10.12.2026, Sasha: «сюда колонку сколько заработала бонусов». Earned bonuses are the «earned» side of the wallet ledger
+ * credited in those days ([EARNED]): the sales premium (less its corrections), tips, training and merch tasks.
+ * Payouts and hand corrections of the balance are not earnings and carry `earned_delta_kzt = 0`.
  */
 @Component
 class PharmacistReportQuery(
@@ -38,10 +42,14 @@ class PharmacistReportQuery(
             rs.getString("pharmacist_id") to rs.getInt("days")
         }.toMap()
 
+        val earned = jdbc.query(EARNED, params(period)) { rs, _ ->
+            rs.getString("pharmacist_id") to rs.getLong("earned")
+        }.toMap()
+
         val byPerson = places.filter { it.pharmacistId.isNotBlank() }.groupBy { it.pharmacistId }
         val people = people()
         val pharmacies = pharmacies()
-        val rows = (byPerson.keys + activeDays.keys).map { id ->
+        val rows = (byPerson.keys + activeDays.keys + earned.keys).map { id ->
             val cells = byPerson[id].orEmpty()
             val person = people[id]
             val pharmacy = pharmacies[mainPharmacy(cells) ?: person?.pharmacyId]
@@ -58,6 +66,7 @@ class PharmacistReportQuery(
                 promoAmount = cells.sumOf { it.promoAmount }.roundToLong(),
                 shown = cells.sumOf { it.shown },
                 accepted = cells.sumOf { it.accepted },
+                bonus = earned[id] ?: 0,
             )
         }
         val unknown = places.filter { it.pharmacistId.isBlank() }
@@ -169,6 +178,15 @@ class PharmacistReportQuery(
             LEFT JOIN pos_sales s ON s.id = e.sale_id
             WHERE e.shown_at >= :since AND e.shown_at < :until
             GROUP BY 1, 2
+        """.trimIndent()
+
+        /** Corrections of the premium are negative, so a sum of zero is a pharmacist with nothing earned. */
+        val EARNED = """
+            SELECT pharmacist_id, SUM(earned_delta_kzt) AS earned
+            FROM pharmacist_wallet_entries
+            WHERE created_at >= :since AND created_at < :until
+            GROUP BY pharmacist_id
+            HAVING SUM(earned_delta_kzt) <> 0
         """.trimIndent()
 
         val ACTIVE = """

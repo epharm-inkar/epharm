@@ -32,6 +32,8 @@ data class PharmacistReportRowDto(
     val shown: Int,
     /** Tips whose product is in the same receipt. */
     val accepted: Int,
+    /** 10.12.2026, Sasha: bonuses earned in the period, whole tenge: what the wallet credited as earned in those days. */
+    val bonus: Long = 0,
 )
 
 data class PharmacistReportUnknownDto(val receipts: Int, val amount: Long, val shown: Int, val accepted: Int)

@@ -512,8 +512,9 @@ Protected under `AppShell`:
 - `/dashboard`
 - `/dashboard/pharmacists` — «Отчёт по фармацевтам», tab of «Аналитика» with the same `?from=&to=` (`PharmacistReportPage`): one row per
   pharmacist, opened in place into tips and receipts (`PharmacistEvents`); a table from 1280 px, blocks below. Exactly Sasha's
-  columns with his words and an «Итого» row; pharmacists with no receipt and no tip in the days are left out (counted under
-  the table); no filter buttons or cards (Grigoriy, 04.12.2026)
+  columns with his words and an «Итого» row, the last one «Заработал бонусов» (10.12.2026, credited to the wallet as earned
+  in those days); pharmacists with no receipt, no tip and no bonus in the days are left out (counted under the table); no
+  filter buttons or cards (Grigoriy, 04.12.2026)
 - `/dashboard/promo-products` — «Отчёт по промо-товарам» (Sasha, 05.12.2026), third tab of «Аналитика», same `?from=&to=`
   (`PromoProductsPage`): three bar lists on top («Продаются лучше всего», «Продаются хуже всего» with unsold first,
   «Замены и допродажи, которые работают»; a click opens that product in the table), then one row per active promo with

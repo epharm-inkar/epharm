@@ -26,12 +26,15 @@ const row = (id: string, over: Partial<PharmacistReportRowDto> = {}): Pharmacist
   promoAmount: 0,
   shown: 0,
   accepted: 0,
+  bonus: 0,
   ...over,
 })
 const rows = [
-  row('Анна', { activeDays: 20, receipts: 10, packs: 30.5, amount: 90_000, promoPacks: 2, promoAmount: 5_000, shown: 40, accepted: 1 }),
+  row('Анна', { activeDays: 20, receipts: 10, packs: 30.5, amount: 90_000, promoPacks: 2, promoAmount: 5_000, shown: 40, accepted: 1, bonus: 1_200 }),
   row('Болат', { activeDays: 5, receipts: 3, packs: 4, amount: 12_000, shown: 2, accepted: 2, city: 'Астана' }),
   row('Вера', { activeDays: 1 }),
+  // Sold and was shown nothing in those days, but the premium of an earlier sale came in: she has a row.
+  row('Гульнар', { bonus: 3_000 }),
 ]
 const report = (over: Partial<PharmacistReportDto> = {}): PharmacistReportDto => ({
   from: '2026-11-25',
@@ -77,17 +80,19 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('report by pharmacist: rows', () => {
   it('sorts by turnover until a column is chosen, searches and adds up', () => {
-    expect(sortReport(rows, null).map((r) => r.id)).toEqual(['Анна', 'Болат', 'Вера'])
-    expect(sortReport(rows, { by: 'accepted', dir: 'desc' }).map((r) => r.id)).toEqual(['Болат', 'Анна', 'Вера'])
-    expect(sortReport(rows, { by: 'amount', dir: 'asc' }).map((r) => r.id)).toEqual(['Вера', 'Болат', 'Анна'])
-    expect(sortReport(rows, { by: 'name', dir: 'desc' }).map((r) => r.id)).toEqual(['Вера', 'Болат', 'Анна'])
-    expect(rows.filter(hasWork).map((r) => r.id)).toEqual(['Анна', 'Болат'])
+    expect(sortReport(rows, null).map((r) => r.id)).toEqual(['Анна', 'Болат', 'Вера', 'Гульнар'])
+    expect(sortReport(rows, { by: 'accepted', dir: 'desc' }).map((r) => r.id)).toEqual(['Болат', 'Анна', 'Вера', 'Гульнар'])
+    expect(sortReport(rows, { by: 'bonus', dir: 'desc' }).map((r) => r.id)).toEqual(['Гульнар', 'Анна', 'Болат', 'Вера'])
+    expect(sortReport(rows, { by: 'amount', dir: 'asc' }).map((r) => r.id)).toEqual(['Вера', 'Гульнар', 'Болат', 'Анна'])
+    expect(sortReport(rows, { by: 'name', dir: 'desc' }).map((r) => r.id)).toEqual(['Гульнар', 'Вера', 'Болат', 'Анна'])
+    expect(rows.filter(hasWork).map((r) => r.id)).toEqual(['Анна', 'Болат', 'Гульнар'])
+    expect(hasWork(row('Минус', { bonus: -200 }))).toBe(true)
     expect(searchReport(rows, ' астана ').map((r) => r.id)).toEqual(['Болат'])
     expect(nextSort(null, 'amount')).toEqual({ by: 'amount', dir: 'desc' })
     expect(nextSort({ by: 'amount', dir: 'desc' }, 'amount')).toEqual({ by: 'amount', dir: 'asc' })
     expect(nextSort({ by: 'amount', dir: 'asc' }, 'amount')).toBeNull()
     expect(nextSort({ by: 'amount', dir: 'desc' }, 'name')).toEqual({ by: 'name', dir: 'asc' })
-    expect(reportTotals(rows.filter(hasWork))).toMatchObject({ people: 2, packs: 34.5, amount: 102_000, shown: 42, accepted: 3 })
+    expect(reportTotals(rows.filter(hasWork))).toMatchObject({ people: 3, packs: 34.5, amount: 102_000, shown: 42, accepted: 3, bonus: 4_200 })
     expect([fmtElapsed(40), fmtElapsed(120), fmtElapsed(125), fmtElapsed(3780)]).toEqual(['40 сек', '2 мин', '2 мин 5 сек', '1 ч 3 мин'])
   })
 
@@ -95,7 +100,7 @@ describe('report by pharmacist: rows', () => {
     show()
     const table = screen.getByTestId('prep-table')
     const headings = within(table).getAllByRole('columnheader').map((h) => h.textContent)
-    expect(headings.slice(1, 10)).toEqual([
+    expect(headings.slice(1, 11)).toEqual([
       'Фармацевт',
       'Активных дней за последние 30',
       'Продал, штук',
@@ -104,14 +109,16 @@ describe('report by pharmacist: rows', () => {
       'Продал промо на сумму',
       'Показано наших рекомендаций',
       'Принято рекомендаций(засчитываем, если товар в том же чеке; лимита времени нет)',
+      'Заработал бонусов(зачислено на баланс за эти дни)',
       '',
     ])
     const total = within(screen.getByTestId('prep-total')).getAllByRole('cell').map((c) => c.textContent?.replace(/\s/g, ' '))
-    expect(total.slice(1, 9)).toEqual(['Итого, фармацевтов: 2', '', '34,5', '102 000 ₸', '2', '5 000 ₸', '42', '3'])
-    expect(order()).toEqual(['Анна', 'Болат'])
+    expect(total.slice(1, 10)).toEqual(['Итого, фармацевтов: 3', '', '34,5', '102 000 ₸', '2', '5 000 ₸', '42', '3', '4 200 ₸'])
+    expect(order()).toEqual(['Анна', 'Болат', 'Гульнар'])
     const cells = within(screen.getByTestId('prep-row-Анна')).getAllByRole('cell').map((c) => c.textContent?.replace(/\s/g, ' '))
-    expect(cells.slice(2, 9)).toEqual(['20', '30,5', '90 000 ₸', '2', '5 000 ₸', '40', '1'])
-    expect(screen.getByTestId('prep-count')).toHaveTextContent('Фармацевтов в списке: 2. Без продаж и показов за эти даты, не показаны: 1')
+    expect(cells.slice(2, 10)).toEqual(['20', '30,5', '90 000 ₸', '2', '5 000 ₸', '40', '1', '1 200 ₸'])
+    expect(screen.getByTestId('prep-count')).toHaveTextContent('Фармацевтов в списке: 3. Без продаж, показов и бонусов за эти даты, не показаны: 1')
+    expect(screen.getByTestId('prep-rules')).toHaveTextContent('Выплаты и ручные правки баланса не входят')
     expect(screen.getByTestId('prep-how')).toHaveTextContent('третий снимает сортировку')
     expect(screen.queryByRole('button', { name: 'Были показы' })).not.toBeInTheDocument()
     expect(screen.getByTestId('prep-rules')).toHaveTextContent('03.11.2026 - 02.12.2026')
@@ -122,16 +129,20 @@ describe('report by pharmacist: rows', () => {
     show()
     const heading = () => within(screen.getByTestId('prep-table')).getAllByRole('columnheader')[8]
     await userEvent.click(screen.getByTestId('prep-sort-accepted'))
-    expect(order()).toEqual(['Болат', 'Анна'])
+    expect(order()).toEqual(['Болат', 'Анна', 'Гульнар'])
     expect(heading()).toHaveAttribute('aria-sort', 'descending')
     await userEvent.click(screen.getByTestId('prep-sort-accepted'))
-    expect(order()).toEqual(['Анна', 'Болат'])
+    expect(order()).toEqual(['Гульнар', 'Анна', 'Болат'])
     expect(heading()).toHaveAttribute('aria-sort', 'ascending')
+    await userEvent.click(screen.getByTestId('prep-sort-bonus'))
+    expect(order()).toEqual(['Гульнар', 'Анна', 'Болат'])
+    await userEvent.click(screen.getByTestId('prep-sort-bonus'))
+    expect(order()).toEqual(['Болат', 'Анна', 'Гульнар'])
     await userEvent.click(screen.getByTestId('prep-sort-amount'))
     await userEvent.click(screen.getByTestId('prep-sort-amount'))
-    expect(order()).toEqual(['Болат', 'Анна'])
+    expect(order()).toEqual(['Гульнар', 'Болат', 'Анна'])
     await userEvent.click(screen.getByTestId('prep-sort-amount'))
-    expect(order()).toEqual(['Анна', 'Болат'])
+    expect(order()).toEqual(['Анна', 'Болат', 'Гульнар'])
     expect(within(screen.getByTestId('prep-table')).getAllByRole('columnheader').map((h) => h.getAttribute('aria-sort'))).not.toContain('descending')
   })
 
@@ -216,13 +227,15 @@ describe('report by pharmacist: phone and states', () => {
     show()
     expect(screen.queryByTestId('prep-table')).not.toBeInTheDocument()
     expect(screen.getByTestId('prep-row-Анна')).toHaveTextContent('20 из 30 дней')
-    expect(screen.getByTestId('prep-total')).toHaveTextContent('Итого, фармацевтов: 2')
+    expect(screen.getByTestId('prep-row-Анна')).toHaveTextContent(/Заработал бонусов1\s200\s₸/)
+    expect(screen.getByTestId('prep-total')).toHaveTextContent('Итого, фармацевтов: 3')
+    expect(screen.getByTestId('prep-total')).toHaveTextContent(/Заработал бонусов4\s200\s₸/)
     expect(screen.getByTestId('prep-how')).toHaveTextContent('Порядок меняется в списке «Сортировка»')
-    expect(order()).toEqual(['Анна', 'Болат'])
-    await userEvent.selectOptions(screen.getByRole('combobox'), 'accepted')
-    expect(order()).toEqual(['Болат', 'Анна'])
+    expect(order()).toEqual(['Анна', 'Болат', 'Гульнар'])
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'bonus')
+    expect(order()).toEqual(['Гульнар', 'Анна', 'Болат'])
     await userEvent.selectOptions(screen.getByRole('combobox'), 'default')
-    expect(order()).toEqual(['Анна', 'Болат'])
+    expect(order()).toEqual(['Анна', 'Болат', 'Гульнар'])
     await userEvent.click(within(screen.getByTestId('prep-row-Анна')).getByRole('button'))
     expect(screen.getByTestId('prep-events')).toBeInTheDocument()
   })
