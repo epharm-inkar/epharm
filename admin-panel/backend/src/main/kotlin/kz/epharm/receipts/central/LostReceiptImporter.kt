@@ -33,7 +33,10 @@ data class LostReceiptReport(
  * 02.12.2026 («Да, перенеси») and that ran every day until 08.12 (knowledge/epharm/tools/sn-lost-receipts-build.py):
  * - only a till (pharmacy + fiscal register) that sent ePharm at least one receipt that day counts as a till with
  *   ePharm; a register without ePharm is never credited. [forcedProfiles]: a pharmacy whose single register runs ePharm
- *   but sends nothing, counted only when that profile had exactly one register that day;
+ *   but sends nothing, counted only when that profile had exactly one register that day; [allTills] (owner
+ *   11.12.2026, `STANDARDN_CENTRAL_IMPORT_ALL_TILLS`): every register of every profile counts, so a second till without
+ *   ePharm credits its sellers too; a receipt whose document id and sum already arrived under another pharmacy (a till
+ *   linked to the wrong card) is not doubled;
  * - only whole sales (negative sum, every line sold), a profile of exactly one pharmacy, lines that add up to the
  *   document within 1 tenge;
  * - the sale id is the till's own, so a till that sends the receipt later meets this row and nothing is doubled;
@@ -50,7 +53,12 @@ class LostReceiptImporter(
     private val log = LoggerFactory.getLogger(javaClass)
     private val tx = TransactionTemplate(transactions)
 
-    fun import(day: LocalDate, forcedProfiles: Set<Long> = emptySet(), dryRun: Boolean = false): LostReceiptReport {
+    fun import(
+        day: LocalDate,
+        forcedProfiles: Set<Long> = emptySet(),
+        dryRun: Boolean = false,
+        allTills: Boolean = false,
+    ): LostReceiptReport {
         val from = Timestamp.from(day.atStartOfDay(ALMATY).toInstant())
         // A receipt printed late in the evening may reach the server after midnight.
         val until = Timestamp.from(day.plusDays(1).atTime(6, 0).atZone(ALMATY).toInstant())
@@ -60,13 +68,19 @@ class LostReceiptImporter(
             "SELECT id, standardn_profile_id FROM pharmacies WHERE standardn_profile_id IS NOT NULL ORDER BY id",
         ) { rs, _ -> rs.getLong(2) to rs.getString(1) }.groupBy({ it.first }, { it.second })
         val arrived = HashMap<String, MutableSet<Long>>()
+        // Document id and sum of every receipt that arrived, whatever pharmacy it went to.
+        val arrivedAnywhere = HashSet<Pair<Long, Long>>()
         jdbc.query(
-            """SELECT pharmacy_id, source_document_id FROM pos_sales
+            """SELECT pharmacy_id, source_document_id, total_amount FROM pos_sales
                WHERE printed_at >= :from AND printed_at < :until AND source_document_id IS NOT NULL""",
             window,
-            RowCallbackHandler { rs -> arrived.getOrPut(rs.getString(1)) { HashSet() } += rs.getLong(2) },
+            RowCallbackHandler { rs ->
+                arrived.getOrPut(rs.getString(1)) { HashSet() } += rs.getLong(2)
+                arrivedAnywhere += rs.getLong(2) to rs.getLong(3)
+            },
         )
-        val profiles = pharmaciesOfProfile.filterValues { ids -> ids.any { it in arrived } }.keys + forcedProfiles
+        val profiles = if (allTills) pharmaciesOfProfile.keys
+            else pharmaciesOfProfile.filterValues { ids -> ids.any { it in arrived } }.keys + forcedProfiles
         if (profiles.isEmpty()) return LostReceiptReport(day, 0, 0, 0, emptyMap(), 0, 0, 0)
 
         val docs = source.receipts(profiles, day)
@@ -97,7 +111,7 @@ class LostReceiptImporter(
             val pharmacy = ids.first()
             if (arrivedAlready(d)) { arrivedCount++; continue }
             val till = d.profileId to d.register
-            if (till !in tillsOn && till !in forced) { withoutEpharm++; continue }
+            if (!allTills && till !in tillsOn && till !in forced) { withoutEpharm++; continue }
             if (ids.size > 1) { skip("two pharmacies of one profile"); continue }
             if (d.committedAt == null || d.sum.signum() >= 0 || d.lines.isEmpty() || d.lines.any { it.quantity.signum() >= 0 }) {
                 skip("not a whole sale"); continue
@@ -105,6 +119,7 @@ class LostReceiptImporter(
             val items = d.lines.map { catalogue.item(pharmacy, it) }
             val total = whole(d.lines.fold(BigDecimal.ZERO) { acc, l -> acc + l.sum.negate() })
             if ((BigDecimal.valueOf(total) + d.sum).abs() > BigDecimal.ONE) { skip("lines and document differ"); continue }
+            if (allTills && (d.documentId to total) in arrivedAnywhere) { skip("arrived under another pharmacy"); continue }
             val user = d.userId?.toString()
             val explicit = user?.let { sellers.explicit[pharmacy to it] }
             val directory = if (explicit == null && d.userId != null) sellers.directory[pharmacy to d.userId] else null

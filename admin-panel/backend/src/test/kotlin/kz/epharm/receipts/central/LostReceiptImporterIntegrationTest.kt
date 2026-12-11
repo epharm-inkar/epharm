@@ -202,6 +202,24 @@ class LostReceiptImporterIntegrationTest {
         assertNull(row(C, 301))
     }
 
+    @Test fun `with all tills every register is credited, a receipt that arrived under another pharmacy is not doubled`() {
+        doc(A, 400, register = "R2")
+        doc(B, 500)
+        doc(B, 501)
+        // The till of B is linked to C by mistake: its receipt 501 arrived there, same document and sum.
+        arrived(C, 501)
+
+        assertEquals(0, importer().import(day).inserted, "off: registers without ePharm stay out")
+
+        val report = importer().import(day, allTills = true)
+        assertEquals(2, report.inserted)
+        assertEquals("standardn-central-import", row(A, 400)!!["capture_source"])
+        assertEquals("standardn-central-import", row(B, 500)!!["capture_source"])
+        assertNull(row(B, 501), "a receipt already in ePharm under another pharmacy is not doubled")
+        assertEquals(1, report.skipped["arrived under another pharmacy"], report.skipped.toString())
+        assertEquals(0, importer().import(day, allTills = true).inserted, "a second run inserts nothing")
+    }
+
     @Test fun `numbers are rounded as the till rounds`() {
         assertEquals(2L, LostReceiptImporter.whole(BigDecimal("1.5")))
         assertEquals(-2L, LostReceiptImporter.whole(BigDecimal("-1.5")))

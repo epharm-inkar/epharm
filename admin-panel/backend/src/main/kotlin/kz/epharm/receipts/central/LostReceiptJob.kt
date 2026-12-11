@@ -26,6 +26,7 @@ class LostReceiptJob(
     @Value("\${app.standardn-central-import.deadline:12:00}") deadline: String,
     @Value("\${app.standardn-central-import.days:2}") private val days: Int,
     @Value("\${app.standardn-central-import.force-profiles:}") forceProfiles: String,
+    @Value("\${app.standardn-central-import.all-tills:false}") private val allTills: Boolean,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val start: LocalTime = LocalTime.parse(start.trim())
@@ -50,7 +51,7 @@ class LostReceiptJob(
             val day = today.minusDays(back.toLong())
             if (day in done) continue
             try {
-                val r = importer.import(day, forced)
+                val r = importer.import(day, forced, allTills = allTills)
                 done += day
                 log.info(
                     "Central receipts {}: read {}, arrived {}, till without ePharm {}, inserted {}, with seller {}, tenge {}, skipped {}",

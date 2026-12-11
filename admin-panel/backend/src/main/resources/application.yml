@@ -122,6 +122,8 @@ app:
     days: ${STANDARDN_CENTRAL_IMPORT_DAYS:2}
     # Profiles whose single register runs ePharm but sends nothing (class 8 of 08.12.2026), comma separated.
     force-profiles: '${STANDARDN_CENTRAL_IMPORT_FORCE_PROFILES:}'
+    # Every register counts, also a second till without ePharm (owner 11.12.2026); off by default.
+    all-tills: ${STANDARDN_CENTRAL_IMPORT_ALL_TILLS:false}
   standardn-coverage:
     # Real coverage for the dashboard (owner 09.12.2026): who sold in the central Standard-N, read once an hour with the
     # standardn-directory credentials above, on together with the directory.
