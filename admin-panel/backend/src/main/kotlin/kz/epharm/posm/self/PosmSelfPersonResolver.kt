@@ -5,6 +5,7 @@ import kz.epharm.pharmacists.entity.PharmacistStatus
 import kz.epharm.pharmacists.repository.PharmacistRepository
 import kz.epharm.posm.identity.IdentityClaimRules
 import kz.epharm.posm.identity.IdentityClaimStore
+import kz.epharm.posm.repository.PosmPharmacistMappingRepository
 import kz.epharm.posm.service.PosmDeviceIdentity
 import kz.epharm.posm.service.StandardNDirectoryIdentityLookup
 import kz.epharm.shared.error.AppException
@@ -25,6 +26,7 @@ class PosmSelfPersonResolver(
     private val accounts: StandardNAccountService,
     private val claims: IdentityClaimStore,
     private val pharmacists: PharmacistRepository,
+    private val mappings: PosmPharmacistMappingRepository,
 ) {
     fun person(device: PosmDeviceIdentity, req: PosmSelfRequest): PharmacistEntity {
         val pharmacyId = device.pharmacyId?.takeIf { it == req.pharmacyId }
@@ -38,14 +40,26 @@ class PosmSelfPersonResolver(
         return card
     }
 
-    /** The directory does not know this user: only a confirmed claim in force names them, otherwise the till is told so. */
+    /**
+     * The directory does not know this user: an active HQ mapping (the one that already gives them their receipts,
+     * PosmPharmacistIdentityService) or a confirmed claim in force names them, otherwise the till is told so.
+     * 11.12.2026: without the mapping here 16 mapped people saw the nameless «Сотрудник аптеки» while their
+     * receipts went to their cards.
+     */
     private fun confirmedCard(pharmacyId: String, standardNUserId: String): PharmacistEntity =
-        IdentityClaimRules.canonicalUserId(standardNUserId)
+        (mappedCard(pharmacyId, standardNUserId) ?: IdentityClaimRules.canonicalUserId(standardNUserId)
             ?.let { claims.confirmedCardId(pharmacyId, it) }
-            ?.let { pharmacists.findById(it).orElse(null) }
+            ?.let { pharmacists.findById(it).orElse(null) })
             ?: throw AppException(
                 ErrorCode.STANDARDN_USER_UNKNOWN,
                 "Не нашли вас в справочнике Стандарт-Н: попросите МАС заполнить ИИН в вашей карточке пользователя",
                 HttpStatus.NOT_FOUND,
             )
+
+    /** The card an active HQ mapping gives this Standard-N user at this pharmacy, when it still belongs here. */
+    private fun mappedCard(pharmacyId: String, standardNUserId: String): PharmacistEntity? =
+        standardNUserId.trim().takeIf { it.isNotEmpty() }
+            ?.let { mappings.findByPharmacyIdAndExternalUserIdAndActiveTrue(pharmacyId, it) }
+            ?.let { pharmacists.findById(it.pharmacistId).orElse(null) }
+            ?.takeIf { it.pharmacyId == pharmacyId }
 }
