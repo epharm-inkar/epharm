@@ -227,6 +227,26 @@ class PosmSelfTasksIntegrationTest {
         assertEquals("STANDARDN_USER_UNKNOWN", body["code"].asText())
     }
 
+    @Test fun `a user HQ mapped by hand is named in the window like on the receipts`() {
+        // 11.12.2026, Мухаметжанова 8: the receipts of Standard-N user 28 went to her card through the HQ mapping,
+        // the directory of the profile did not know user 28, and the window showed the nameless «Сотрудник аптеки».
+        jdbc.update(
+            """INSERT INTO posm_pharmacist_mappings(id,pharmacy_id,external_user_id,external_user_name,pharmacist_id,active)
+               VALUES (?, ?, '77', 'Синтетикова', ?, true)""",
+            UUID.randomUUID(), pharmacy, person,
+        )
+        val request = PosmSelfRequest(pharmacyId = pharmacy, standardNUserId = "77", link = false)
+        assertEquals("Синтетикова Айгерим", self.view(device, request).fullName)
+        feed(body = mapOf("pharmacyId" to pharmacy, "standardNUserId" to "77")) // the tasks feed answers 200 too
+
+        // A revoked mapping, or one that points at a card of another pharmacy, names nobody.
+        jdbc.update("UPDATE posm_pharmacist_mappings SET active = false, revoked_at = now() WHERE external_user_id = '77'")
+        assertEquals(404, assertThrows(AppException::class.java) { self.view(device, request) }.status.value())
+        jdbc.update("UPDATE posm_pharmacist_mappings SET active = true, revoked_at = NULL WHERE external_user_id = '77'")
+        jdbc.update("UPDATE pharmacists SET pharmacy_id = ? WHERE id = ?", otherPharmacy, person)
+        assertEquals(404, assertThrows(AppException::class.java) { self.view(device, request) }.status.value())
+    }
+
     @Test fun `a till of another pharmacy is refused like the personal window`() {
         val foreign = PosmDeviceIdentity("tf-device", "tf-foreign", legacy = false)
         val request = PosmSelfRequest(pharmacyId = pharmacy, standardNUserId = "41")
