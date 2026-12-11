@@ -256,6 +256,7 @@ services:
       # Lost receipts moved every morning from the central Standard-N (09.12.2026). Off until the owner says so.
       STANDARDN_CENTRAL_IMPORT_ENABLED: ${STANDARDN_CENTRAL_IMPORT_ENABLED:-false}
       STANDARDN_CENTRAL_IMPORT_FORCE_PROFILES: '${STANDARDN_CENTRAL_IMPORT_FORCE_PROFILES:-}'
+      STANDARDN_CENTRAL_IMPORT_ALL_TILLS: ${STANDARDN_CENTRAL_IMPORT_ALL_TILLS:-false}
       # The website is authoritative; historical Medusa snapshots remain local compatibility data.
       MEDUSA_ENABLED: ${MEDUSA_ENABLED:-false}
       STOREFRONT_CATALOG_ENABLED: ${STOREFRONT_CATALOG_ENABLED:-true}
