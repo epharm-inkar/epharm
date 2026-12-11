@@ -6,7 +6,11 @@ import type { TillPresenceDto } from '@/lib/api-types'
 import { TillsOnline } from './TillsOnline'
 import { addDays, almatyToday } from './analyticsPeriod'
 
-const hooks = vi.hoisted(() => ({ useTillPresence: vi.fn(), useStandardNCoverage: vi.fn(() => ({ data: [] })) }))
+const hooks = vi.hoisted(() => ({
+  useTillPresence: vi.fn(),
+  useStandardNCoverage: vi.fn(() => ({ data: [] })),
+  useStandardNTills: vi.fn(() => ({ data: undefined, isError: false })),
+}))
 vi.mock('@/lib/queries/dashboard', () => hooks)
 
 const today = almatyToday()
@@ -46,6 +50,29 @@ const snRow = (date: string, over: object = {}) => ({
 })
 
 describe('TillsOnline', () => {
+  it('counts every till that sold, a pharmacy with two tills counts twice (11.12.2026)', () => {
+    setQuery({ data: data() })
+    hooks.useStandardNCoverage.mockReturnValueOnce({
+      data: [
+        snRow(addDays(today, -2), { snTills: 552, coveredTills: 528 }),
+        snRow(yesterday, { snTills: 0, coveredTills: 0 }), // tills not read that day: the tile keeps the last read day
+        snRow(today, { complete: false, snTills: 400, coveredTills: 10 }),
+      ],
+    })
+    render(<TillsOnline period={period} />)
+    const kpis = screen.getByTestId('an-tills-kpis')
+    expect(kpis).toHaveTextContent('Покрытие касс')
+    expect(kpis).toHaveTextContent('95,7%')
+    expect(kpis).toHaveTextContent('528 из 552 касс, продававших в Стандарт-Н')
+  })
+
+  it('has no till tile before tills were first read', () => {
+    setQuery({ data: data() })
+    hooks.useStandardNCoverage.mockReturnValueOnce({ data: [snRow(yesterday)] })
+    render(<TillsOnline period={period} />)
+    expect(screen.getByTestId('an-tills-kpis')).not.toHaveTextContent('Покрытие касс')
+  })
+
   it('measures the share against pharmacies that sold in Standard-N, not every card (09.12.2026)', () => {
     setQuery({ data: data() })
     hooks.useStandardNCoverage.mockReturnValueOnce({

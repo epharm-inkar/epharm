@@ -931,6 +931,31 @@ export interface StandardNCoverageDayDto {
   recognized30d: number
   /** false for today: the day is not over. */
   complete: boolean
+  /** Standard-N tills (workstations) that sold that day; 0 before tills were first read (11.12.2026). */
+  snTills: number
+  /** Of them, those whose own receipts reached ePharm from the till itself. */
+  coveredTills: number
+}
+
+/** A till that sold in Standard-N while ePharm got none of its receipts (GET /api/admin/dashboard/standardn-tills). */
+export interface StandardNTillGapDto {
+  profileId: number
+  /** Standard-N workstation id (SESSIONS.WS_ID). */
+  wsId: number
+  /** Names of the ePharm pharmacy cards of the profile (they carry the address); null when ePharm has none. */
+  pharmacy: string | null
+  city: string | null
+  receipts: number
+  /** Another till of the same pharmacy sent ePharm its receipts that day. */
+  otherTillCovered: boolean
+}
+
+export interface StandardNTillsDto {
+  /** The day shown: the last finished day with tills; null before tills were first read. */
+  day: string | null
+  tills: number
+  coveredTills: number
+  without: StandardNTillGapDto[]
 }
 
 export interface TillPresenceDayDto {

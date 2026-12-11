@@ -11,6 +11,7 @@ import type {
   PromoProductsReportDto,
   RecommendationAnalyticsDto,
   StandardNCoverageDayDto,
+  StandardNTillsDto,
   SubstitutionSellersDto,
   TillPresenceDto,
 } from '@/lib/api-types'
@@ -27,6 +28,7 @@ const dashboardKeys = {
   tills: (period: PeriodParams) => [...dashboardKeys.all, 'tills', period.from, period.to] as const,
   standardN: (period?: PeriodParams) =>
     [...dashboardKeys.all, 'standardn-coverage', period?.from ?? '', period?.to ?? ''] as const,
+  standardNTills: () => [...dashboardKeys.all, 'standardn-tills'] as const,
   substitutions: (period: PeriodParams) =>
     [...dashboardKeys.all, 'substitutions', period.from, period.to] as const,
   pharmacistReport: (period: PeriodParams) =>
@@ -69,6 +71,16 @@ export function useStandardNCoverage(period?: PeriodParams) {
         })
         .then((r) => r.data),
     placeholderData: keepPreviousData,
+    refetchInterval: 600_000,
+  })
+}
+
+/** Tills of the last finished day measured against Standard-N, and those ePharm got no receipts from (11.12.2026). */
+export function useStandardNTills() {
+  return useQuery<StandardNTillsDto>({
+    queryKey: dashboardKeys.standardNTills(),
+    queryFn: () =>
+      api.get<StandardNTillsDto>('/api/admin/dashboard/standardn-tills').then((r) => r.data),
     refetchInterval: 600_000,
   })
 }

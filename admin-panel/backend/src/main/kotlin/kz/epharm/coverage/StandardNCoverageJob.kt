@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component
 @Component
 class StandardNCoverageJob(
     private val source: StandardNSalesSource,
+    private val tills: StandardNTillsSource,
     private val coverage: StandardNCoverageService,
     @Value("\${app.standardn-coverage.enabled:false}") private val enabled: Boolean,
     @Value("\${app.standardn-coverage.since:2026-10-21}") since: String,
@@ -53,15 +54,40 @@ class StandardNCoverageJob(
             coverage.storeSellers(piece, end, source.sellers(piece, end))
             piece = end.plusDays(1)
         }
+        val tillsFrom = readTills(today)
         // After the first read the rows start where a whole 30-day window exists; later ticks redo yesterday and today.
-        val recomputeFrom = if (readFrom == since) since.plusDays(StandardNCoverageService.WINDOW_DAYS - 1) else readFrom
+        val sellersFrom = if (readFrom == since) since.plusDays(StandardNCoverageService.WINDOW_DAYS - 1) else readFrom
+        val recomputeFrom = if (tillsFrom != null && tillsFrom.isBefore(sellersFrom)) tillsFrom else sellersFrom
         coverage.recompute(recomputeFrom, today, today)
         log.info("Standard-N coverage: read {}..{}, recomputed {}..{}", readFrom, today, recomputeFrom, today)
+    }
+
+    /**
+     * Reads which till sold each receipt: the last [TILLS_HISTORY_DAYS] days on the first run, then yesterday and today.
+     * A failed till read leaves pharmacies and sellers counted; it returns null and the next tick tries again.
+     */
+    private fun readTills(today: LocalDate): LocalDate? {
+        val from = if (coverage.firstStoredTillDay() == null) today.minusDays(TILLS_HISTORY_DAYS) else today.minusDays(RECENT_DAYS)
+        return try {
+            var piece = from
+            while (!piece.isAfter(today)) {
+                val end = minOf(piece.plusDays(TILLS_PIECE_DAYS - 1), today)
+                coverage.storeTills(piece, end, tills.tillDocs(piece, end))
+                piece = end.plusDays(1)
+            }
+            from
+        } catch (e: StandardNSourceException) {
+            log.info("Standard-N tills: not read ({}), next tick tries again", e.message)
+            null
+        }
     }
 
     private companion object {
         /** Yesterday and today change during the day (late receipts, the night shift); older days are final. */
         const val RECENT_DAYS = 1L
         const val PIECE_DAYS = 7L
+        /** About 40 000 receipts a day: two days per read keep each answer small. */
+        const val TILLS_PIECE_DAYS = 2L
+        const val TILLS_HISTORY_DAYS = 30L
     }
 }

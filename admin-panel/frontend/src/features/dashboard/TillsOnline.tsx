@@ -18,6 +18,7 @@ import {
 import { percentRu } from './pharmacistUsage'
 import { almatyToday } from './analyticsPeriod'
 import { completeDays, sharePct } from './standardNCoverage'
+import { TillsWithoutEpharm } from './TillsWithoutEpharm'
 
 const share = (part: number, whole: number) =>
   whole > 0 ? Math.round((part * 1000) / whole) / 10 : 0
@@ -30,6 +31,8 @@ export function TillsOnline({ period }: { period: PeriodParams }) {
   // The share of pharmacies is measured against those that sold in Standard-N that day (09.12.2026).
   const snDays = completeDays(useStandardNCoverage(period).data)
   const snLast = snDays.at(-1)
+  // Tills are read since 11.12.2026: older days have none, so the tile takes the last day that has them.
+  const tillDay = [...snDays].reverse().find((day) => day.snTills > 0)
 
   const heading = (
     <div className="mt-2">
@@ -96,7 +99,8 @@ export function TillsOnline({ period }: { period: PeriodParams }) {
           </Button>
         </div>
       )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:gap-4" data-testid="an-tills-kpis">
+      <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-4 ${tillDay ? 'xl:grid-cols-4' : 'lg:grid-cols-3'}`}
+        data-testid="an-tills-kpis">
         <Metric
           label={t('tills.mNow')}
           value={formatNum(data.onlineNow)}
@@ -143,7 +147,22 @@ export function TillsOnline({ period }: { period: PeriodParams }) {
             help={t('tills.hCoverage')}
           />
         )}
+        {tillDay && (
+          <Metric
+            label={t('tills.mTillCoverage')}
+            value={percentRu(sharePct(tillDay.coveredTills, tillDay.snTills))}
+            sub={t('tills.mTillCoverageSub', {
+              n: formatNum(tillDay.coveredTills),
+              total: formatNum(tillDay.snTills),
+              date: tillDay.date.split('-').reverse().join('.'),
+            })}
+            accent="amber"
+            icon={<IconReconcile size={16} />}
+            help={t('tills.hTillCoverage')}
+          />
+        )}
       </div>
+      <TillsWithoutEpharm />
       {points.length >= 2 ? (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-testid="an-tills-charts">
           <div className="card min-w-0 p-4 sm:p-5">

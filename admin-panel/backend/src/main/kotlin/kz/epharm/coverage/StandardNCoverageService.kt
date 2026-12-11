@@ -29,6 +29,31 @@ data class StandardNCoverageDayDto(
     val recognized30d: Int,
     /** false for today: the day is not over and Standard-N is read once an hour. */
     val complete: Boolean,
+    /** Standard-N tills (workstations) that sold that day; 0 before tills were first read (11.12.2026). */
+    val snTills: Int = 0,
+    /** Of them, those whose own receipts reached ePharm from the till itself. */
+    val coveredTills: Int = 0,
+)
+
+/** A till that sold in Standard-N on [StandardNTillsDto.day] while ePharm got none of its receipts. */
+data class StandardNTillGapDto(
+    val profileId: Long,
+    /** Standard-N workstation id (SESSIONS.WS_ID) of the till. */
+    val wsId: Long,
+    /** Names of the ePharm pharmacy cards bound to the profile (they carry the address), null when ePharm has none. */
+    val pharmacy: String?,
+    val city: String?,
+    val receipts: Int,
+    /** true when another till of the same pharmacy did send ePharm its receipts that day. */
+    val otherTillCovered: Boolean,
+)
+
+/** Tills of one day: how many sold, how many ePharm covered and the list of those it did not. */
+data class StandardNTillsDto(
+    val day: LocalDate?,
+    val tills: Int,
+    val coveredTills: Int,
+    val without: List<StandardNTillGapDto>,
 )
 
 /**
@@ -62,6 +87,91 @@ class StandardNCoverageService(private val jdbc: NamedParameterJdbcTemplate) {
                 batch.toTypedArray(),
             )
         }
+    }
+
+    /**
+     * Replaces the stored tills of [from]..[to] with [docs]: receipts per day, profile and till, and how many of them
+     * ePharm got from the till itself (same DOCS.ID in `pos_sales.source_document_id`, the central import not counted).
+     * ePharm receipts are looked up a day around the range: a till clock can be hours off.
+     */
+    @Transactional
+    fun storeTills(from: LocalDate, to: LocalDate, docs: List<StandardNTillDoc>) {
+        val ownKeys = HashMap<Long, MutableSet<Long>>()
+        jdbc.query(
+            """SELECT p.standardn_profile_id, s.source_document_id
+               FROM pos_sales s JOIN pharmacies p ON p.id = s.pharmacy_id
+               WHERE s.printed_at >= :from AND s.printed_at < :until
+                 AND s.source_document_id IS NOT NULL AND p.standardn_profile_id IS NOT NULL
+                 AND coalesce(s.capture_source, '') <> '$CENTRAL_IMPORT'""",
+            MapSqlParameterSource()
+                .addValue("from", Timestamp.from(from.minusDays(1).atStartOfDay(ALMATY).toInstant()))
+                .addValue("until", Timestamp.from(to.plusDays(2).atStartOfDay(ALMATY).toInstant())),
+            // DOCS.ID repeats across profiles, so the match is by profile and DOCS.ID together.
+            RowCallbackHandler { rs -> ownKeys.getOrPut(rs.getLong(1)) { HashSet() } += rs.getLong(2) },
+        )
+        val rows = StandardNCoverageMath.tills(from, to, docs) { profile, doc -> ownKeys[profile]?.contains(doc) == true }
+        val range = MapSqlParameterSource().addValue("from", Date.valueOf(from)).addValue("to", Date.valueOf(to))
+        jdbc.update("DELETE FROM standardn_daily_tills WHERE day BETWEEN :from AND :to", range)
+        if (rows.isNotEmpty()) {
+            jdbc.batchUpdate(
+                """INSERT INTO standardn_daily_tills (day, profile_id, ws_id, receipts, epharm_receipts)
+                   VALUES (:day, :profile, :ws, :receipts, :ep)""",
+                rows.map {
+                    MapSqlParameterSource()
+                        .addValue("day", Date.valueOf(it.day)).addValue("profile", it.profileId)
+                        .addValue("ws", it.wsId).addValue("receipts", it.receipts).addValue("ep", it.epharmReceipts)
+                }.toTypedArray(),
+            )
+        }
+    }
+
+    /** The first day with stored tills, or null before tills were first read. */
+    fun firstStoredTillDay(): LocalDate? =
+        jdbc.queryForObject("SELECT min(day) FROM standardn_daily_tills", MapSqlParameterSource(), Date::class.java)
+            ?.toLocalDate()
+
+    /**
+     * Tills of [day] (default: the last finished day with tills, else the last one) and those ePharm got nothing from,
+     * busiest first.
+     */
+    @Transactional(readOnly = true)
+    fun tills(day: LocalDate?, today: LocalDate): StandardNTillsDto {
+        val picked = day ?: jdbc.queryForObject(
+            """SELECT coalesce(max(day) FILTER (WHERE day < :today), max(day)) FROM standardn_daily_tills""",
+            MapSqlParameterSource().addValue("today", Date.valueOf(today)), Date::class.java,
+        )?.toLocalDate() ?: return StandardNTillsDto(null, 0, 0, emptyList())
+        val params = MapSqlParameterSource().addValue("day", Date.valueOf(picked))
+        val totals = jdbc.queryForList(
+            "SELECT count(*) AS n, count(*) FILTER (WHERE epharm_receipts > 0) AS c FROM standardn_daily_tills WHERE day = :day",
+            params,
+        ).first()
+        val without = jdbc.query(
+            """SELECT t.profile_id, t.ws_id, t.receipts,
+                      (SELECT string_agg(p.name, ' / ' ORDER BY p.name)
+                       FROM pharmacies p WHERE p.standardn_profile_id = t.profile_id AND p.active) AS pharmacy,
+                      (SELECT min(p.city) FROM pharmacies p WHERE p.standardn_profile_id = t.profile_id AND p.active) AS city,
+                      EXISTS (SELECT 1 FROM standardn_daily_tills o
+                              WHERE o.day = t.day AND o.profile_id = t.profile_id AND o.epharm_receipts > 0) AS other
+               FROM standardn_daily_tills t
+               WHERE t.day = :day AND t.epharm_receipts = 0
+               ORDER BY t.receipts DESC, t.profile_id, t.ws_id""",
+            params,
+        ) { rs, _ ->
+            StandardNTillGapDto(
+                profileId = rs.getLong(1),
+                wsId = rs.getLong(2),
+                receipts = rs.getInt(3),
+                pharmacy = rs.getString(4),
+                city = rs.getString(5),
+                otherTillCovered = rs.getBoolean(6),
+            )
+        }
+        return StandardNTillsDto(
+            day = picked,
+            tills = (totals["n"] as Number).toInt(),
+            coveredTills = (totals["c"] as Number).toInt(),
+            without = without,
+        )
     }
 
     /** The first day with stored Standard-N sellers, or null before the first read. */
@@ -136,13 +246,20 @@ class StandardNCoverageService(private val jdbc: NamedParameterJdbcTemplate) {
                 }.toTypedArray(),
             )
         }
+        jdbc.update(
+            """UPDATE standardn_daily_coverage c SET sn_tills = t.n, covered_tills = t.covered
+               FROM (SELECT day, count(*) AS n, count(*) FILTER (WHERE epharm_receipts > 0) AS covered
+                     FROM standardn_daily_tills WHERE day BETWEEN :from AND :to GROUP BY day) t
+               WHERE c.day = t.day""",
+            range,
+        )
     }
 
     /** Stored coverage rows of [from]..[to], in order. */
     @Transactional(readOnly = true)
     fun between(from: LocalDate, to: LocalDate): List<StandardNCoverageDayDto> = jdbc.query(
         """SELECT day, sn_pharmacies, covered_pharmacies, sn_receipts, epharm_receipts, sn_sellers, recognized,
-                  sn_sellers_30d, recognized_30d, complete
+                  sn_sellers_30d, recognized_30d, complete, sn_tills, covered_tills
            FROM standardn_daily_coverage WHERE day BETWEEN :from AND :to ORDER BY day""",
         MapSqlParameterSource().addValue("from", Date.valueOf(from)).addValue("to", Date.valueOf(to)),
     ) { rs, _ ->
@@ -157,6 +274,8 @@ class StandardNCoverageService(private val jdbc: NamedParameterJdbcTemplate) {
             snSellers30d = rs.getInt(8),
             recognized30d = rs.getInt(9),
             complete = rs.getBoolean(10),
+            snTills = rs.getInt(11),
+            coveredTills = rs.getInt(12),
         )
     }
 
@@ -172,7 +291,24 @@ class StandardNCoverageService(private val jdbc: NamedParameterJdbcTemplate) {
 }
 
 /** The arithmetic of the coverage rows, apart from the database so that it can be tested on plain data. */
+/** One till of one day: its Standard-N receipts and how many of them ePharm got from the till. */
+internal data class TillDay(val day: LocalDate, val profileId: Long, val wsId: Long, val receipts: Int, val epharmReceipts: Int)
+
 internal object StandardNCoverageMath {
+    /** Receipts per day, profile and till of [from]..[to]; [ownReceipt] says whether ePharm got that DOCS.ID itself. */
+    fun tills(
+        from: LocalDate,
+        to: LocalDate,
+        docs: List<StandardNTillDoc>,
+        ownReceipt: (profile: Long, doc: Long) -> Boolean,
+    ): List<TillDay> =
+        docs.filter { !it.day.isBefore(from) && !it.day.isAfter(to) }
+            .groupBy { Triple(it.day, it.profileId, it.wsId) }
+            .map { (key, same) ->
+                TillDay(key.first, key.second, key.third, same.size, same.count { ownReceipt(it.profileId, it.docId) })
+            }
+            .sortedWith(compareBy({ it.day }, { it.profileId }, { it.wsId }))
+
     fun days(
         from: LocalDate,
         to: LocalDate,
