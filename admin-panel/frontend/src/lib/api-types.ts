@@ -872,6 +872,8 @@ export interface PharmacistReportRowDto {
   promoAmount: number
   shown: number
   accepted: number
+  /** Sasha, 10.12.2026: bonuses earned in those days, whole tenge (credited to the balance as earned). */
+  bonus: number
 }
 
 export type PharmacistEventKind = 'all' | 'shown' | 'accepted' | 'sales' | 'promo'

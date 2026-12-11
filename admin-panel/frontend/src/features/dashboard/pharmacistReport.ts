@@ -12,6 +12,8 @@ export const REPORT_COLUMNS = [
   'promoAmount',
   'shown',
   'accepted',
+  // 10.12.2026, Sasha: «сюда колонку сколько заработала бонусов».
+  'bonus',
 ] as const
 export type ReportColumn = (typeof REPORT_COLUMNS)[number]
 export type ReportSortKey = ReportColumn | 'name'
@@ -31,8 +33,8 @@ export function sortReport(rows: PharmacistReportRowDto[], sort: ReportSort): Ph
   })
 }
 
-/** Only pharmacists with a receipt or a tip in the chosen days: the rest would be a row of zeros. */
-export const hasWork = (row: PharmacistReportRowDto) => row.receipts > 0 || row.shown > 0
+/** Only pharmacists with a receipt, a tip or a bonus in the chosen days: the rest would be a row of zeros. */
+export const hasWork = (row: PharmacistReportRowDto) => row.receipts > 0 || row.shown > 0 || row.bonus !== 0
 
 export function searchReport(rows: PharmacistReportRowDto[], search: string) {
   const needle = search.trim().toLowerCase()
@@ -58,6 +60,7 @@ export function reportTotals(rows: PharmacistReportRowDto[]): ReportTotals {
     promoAmount: sum('promoAmount'),
     shown: sum('shown'),
     accepted: sum('accepted'),
+    bonus: sum('bonus'),
   }
 }
 

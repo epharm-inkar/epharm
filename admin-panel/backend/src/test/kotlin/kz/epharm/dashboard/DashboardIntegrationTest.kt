@@ -959,6 +959,32 @@ class DashboardIntegrationTest {
         substitution("rep_t3", "", "rs9", "p_other", shownAt = noon)
         val day = noon.atZone(AnalyticsPeriod.ALMATY).toLocalDate()
         listOf(0L, 1L, 10L, 40L).forEach { salesDaily.compute(day.minusDays(it), "k") }
+        // Her wallet: in the period a premium, its correction, a tip bonus, a payout and a hand correction; one more
+        // premium ten days before. Only earnings of the period count: 1 000 - 200 + 300.
+        val wallet = listOf(
+            Triple("sales_premium", 1_000L to 1_000L, noon),
+            Triple("sales_premium_correction", -200L to -200L, noon.plusSeconds(60)),
+            Triple("receipt_bonus", 300L to 300L, noon.minusSeconds(daySeconds)),
+            Triple("payout_reservation", -1_100L to 0L, noon.plusSeconds(120)),
+            Triple("admin_adjustment", 500L to 0L, noon.plusSeconds(180)),
+            Triple("sales_premium", 700L to 700L, noon.minusSeconds(10 * daySeconds)),
+        )
+        var balance = 0L
+        wallet.sortedBy { it.third }.forEachIndexed { i, (source, money, at) ->
+            balance += money.first
+            jdbcTemplate.update(
+                "INSERT INTO pharmacist_wallet_entries (id, pharmacist_id, source, source_id, amount_kzt, earned_delta_kzt, " +
+                    "context_key, balance_after_kzt, created_at) VALUES (?, 'rep_anna', ?, ?, ?, ?, 'test', ?, ?)",
+                java.util.UUID.randomUUID(), source, "rep_w$i", money.first, money.second, balance, Timestamp.from(at),
+            )
+        }
+        // Earned in the period but sold and shown nothing: he still has a row.
+        reportPerson("rep_boris", "Борис")
+        jdbcTemplate.update(
+            "INSERT INTO pharmacist_wallet_entries (id, pharmacist_id, source, source_id, amount_kzt, earned_delta_kzt, " +
+                "context_key, balance_after_kzt, created_at) VALUES (?, 'rep_boris', 'training_bonus', 'rep_wb', 400, 400, 'test', 400, ?)",
+            java.util.UUID.randomUUID(), Timestamp.from(noon),
+        )
     }
 
     @Test
@@ -983,6 +1009,9 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$anna.promoAmount").value(4_500))
             .andExpect(jsonPath("$anna.shown").value(2))
             .andExpect(jsonPath("$anna.accepted").value(1))
+            .andExpect(jsonPath("$anna.bonus").value(1_100))
+            .andExpect(jsonPath("$.rows[?(@.id == 'rep_boris')].bonus").value(400))
+            .andExpect(jsonPath("$.rows[?(@.id == 'rep_boris')].receipts").value(0))
             .andExpect(jsonPath("$.unknown.receipts").value(1))
             .andExpect(jsonPath("$.unknown.amount").value(900))
             .andExpect(jsonPath("$.unknown.shown").value(1))
@@ -1011,6 +1040,7 @@ class DashboardIntegrationTest {
             val anna = (1..sheet.lastRowNum).mapNotNull { sheet.getRow(it) }.first { it.getCell(0).stringCellValue == "Анна" }
             assertEquals(5_700.0, anna.getCell(5).numericCellValue)
             assertEquals(1.0, anna.getCell(9).numericCellValue)
+            assertEquals(1_100.0, anna.getCell(10).numericCellValue)
         }
         mockMvc.perform(get("/api/admin/dashboard/pharmacist-report.xlsx")).andExpect(status().isUnauthorized)
     }

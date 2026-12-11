@@ -11,15 +11,19 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import org.junit.jupiter.api.Test
 
 class PharmacistReportWorkbookTest {
-    private fun row(id: String, name: String, amount: Long, receipts: Int = 1, shown: Int = 0) = PharmacistReportRowDto(
-        id = id, name = name, pharmacyName = "Аптека $name", city = "Алматы", activeDays = 3, receipts = receipts,
-        packs = 2.5, amount = amount, promoPacks = 1.0, promoAmount = amount / 2, shown = shown, accepted = shown / 2,
-    )
+    private fun row(id: String, name: String, amount: Long, receipts: Int = 1, shown: Int = 0, bonus: Long = 0) =
+        PharmacistReportRowDto(
+            id = id, name = name, pharmacyName = "Аптека $name", city = "Алматы", activeDays = 3, receipts = receipts,
+            packs = 2.5, amount = amount, promoPacks = 1.0, promoAmount = amount / 2, shown = shown, accepted = shown / 2,
+            bonus = bonus,
+        )
 
     private val report = PharmacistReportDto(
         from = "2026-11-04", to = "2026-12-03", activeFrom = "2026-11-04", activeTo = "2026-12-03", missingDays = 2,
         rows = listOf(
-            row("a", "Анна", 5_000, shown = 4),
+            row("a", "Анна", 5_000, shown = 4, bonus = 1_200),
+            // Only a bonus in those days (the premium of an earlier sale): she is in the report too.
+            row("g", "Галина", 0, receipts = 0, shown = 0, bonus = 300),
             row("b", "=Борис", 12_000),
             row("z", "Зарина", 0, receipts = 0, shown = 0),
             row("v", "Вера", 0, receipts = 0, shown = 6),
@@ -38,15 +42,22 @@ class PharmacistReportWorkbookTest {
             assertEquals("Активных дней за последние 30", header[3])
             assertEquals("Продал на сумму, ₸", header[5])
             assertTrue(header[9].startsWith("Принято рекомендаций (засчитываем, если товар в том же чеке"))
-            // Zarina has neither a receipt nor a tip: a row of zeros stays out, as on the page.
-            assertEquals(listOf("=Борис", "Анна", "Вера"), (1..3).map { sheet.getRow(it).getCell(0).stringCellValue })
+            assertEquals("Заработал бонусов, ₸", header[10])
+            // Zarina has neither a receipt, a tip nor a bonus: a row of zeros stays out, as on the page.
+            assertEquals(
+                listOf("=Борис", "Анна", "Вера", "Галина"),
+                (1..4).map { sheet.getRow(it).getCell(0).stringCellValue },
+            )
+            assertEquals(1_200.0, sheet.getRow(2).getCell(10).numericCellValue)
+            assertEquals("#,##0\" ₸\"", sheet.getRow(2).getCell(10).cellStyle.dataFormatString)
             assertTrue(sheet.getRow(1).getCell(0).cellStyle.quotePrefixed, "a formula-like name stays text")
             assertEquals(12_000.0, sheet.getRow(1).getCell(5).numericCellValue)
-            assertEquals(null, sheet.getRow(4) as Any?)
-            val total = sheet.getRow(5)
-            assertEquals("Итого, фармацевтов: 3", total.getCell(0).stringCellValue)
+            assertEquals(null, sheet.getRow(5) as Any?)
+            val total = sheet.getRow(6)
+            assertEquals("Итого, фармацевтов: 4", total.getCell(0).stringCellValue)
             assertEquals(17_000.0, total.getCell(5).numericCellValue)
-            assertEquals(7.5, total.getCell(4).numericCellValue)
+            assertEquals(10.0, total.getCell(4).numericCellValue)
+            assertEquals(1_500.0, total.getCell(10).numericCellValue)
             assertEquals(10.0, total.getCell(8).numericCellValue)
             assertTrue(book.getFontAt(total.getCell(5).cellStyle.fontIndex).bold)
             assertEquals("#,##0\" ₸\"", sheet.getRow(1).getCell(5).cellStyle.dataFormatString)
@@ -63,6 +74,7 @@ class PharmacistReportWorkbookTest {
             assertTrue("04.11.2026 - 03.12.2026" in text) { text }
             assertTrue("не готово дней: 2" in text) { text }
             assertTrue("чеков 3 на 900 ₸" in text) { text }
+            assertTrue("Выплаты и ручные правки баланса не входят" in text) { text }
         }
     }
 

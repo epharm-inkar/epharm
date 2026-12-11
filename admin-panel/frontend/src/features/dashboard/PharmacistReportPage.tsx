@@ -175,6 +175,7 @@ export default function PharmacistReportPage() {
         <li>{t('prep.ruleActive', { from: ruDay(data.activeFrom), to: ruDay(data.activeTo) })}</li>
         <li>{t('prep.ruleAccepted')}</li>
         <li>{t('prep.ruleSales')}</li>
+        <li>{t('prep.ruleBonus')}</li>
         {(data.unknown.receipts > 0 || data.unknown.shown > 0) && (
           <li data-testid="prep-unknown">
             {t('prep.unknown', {

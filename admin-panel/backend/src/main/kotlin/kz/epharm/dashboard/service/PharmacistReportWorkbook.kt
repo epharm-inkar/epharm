@@ -18,7 +18,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook
 
 /**
  * The report by pharmacist as Excel (Sasha, 04.12.2026): the same rows, columns and «Итого» as the page, the largest
- * turnover first, and a second sheet that says the period and how each figure is counted.
+ * turnover first, and a second sheet that says the period and how each figure is counted. 10.12.2026: the bonuses
+ * each pharmacist earned in those days stand last.
  */
 object PharmacistReportWorkbook {
     private const val SHEET = "Отчёт"
@@ -27,22 +28,23 @@ object PharmacistReportWorkbook {
         "Фармацевт", "Аптека", "Город", "Активных дней за последние 30", "Продал, штук", "Продал на сумму, ₸",
         "Продал промо, штук", "Продал промо на сумму, ₸", "Показано наших рекомендаций",
         "Принято рекомендаций (засчитываем, если товар в том же чеке; лимита времени нет)",
+        "Заработал бонусов, ₸",
     )
     private const val FIRST_NUMBER = 3
-    private val MONEY = setOf(5, 7)
+    private val MONEY = setOf(5, 7, 10)
     private val PACKS = setOf(4, 6)
-    private val WIDTHS = listOf(30, 30, 14, 14, 12, 16, 12, 16, 16, 24)
+    private val WIDTHS = listOf(30, 30, 14, 14, 12, 16, 12, 16, 16, 24, 14)
     private val DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     private val STAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
 
     fun filename(report: PharmacistReportDto): String = "pharmacist-report-${report.from}-${report.to}.xlsx"
 
     fun render(report: PharmacistReportDto): ByteArray {
-        val rows = report.rows.filter { it.receipts > 0 || it.shown > 0 }
+        val rows = report.rows.filter(::hasWork)
             .sortedWith(compareByDescending<PharmacistReportRowDto> { it.amount }.thenBy { it.name }.thenBy { it.id })
         val data = ReportSheet(SHEET, COLUMNS, rows.map {
             listOf(it.name, it.pharmacyName, it.city, it.activeDays, it.packs, it.amount, it.promoPacks, it.promoAmount,
-                it.shown, it.accepted)
+                it.shown, it.accepted, it.bonus)
         })
         return ReportWorkbook.render(listOf(data, rules(report, rows.size))) { book ->
             decorate(book, book.getSheet(SHEET), rows)
@@ -58,12 +60,13 @@ object PharmacistReportWorkbook {
         val unknown = report.unknown
         val lines = listOfNotNull(
             "Период" to "${day(report.from)} - ${day(report.to)}",
-            "Фармацевтов в отчёте" to "$people: у кого за период был чек или показ рекомендации",
+            "Фармацевтов в отчёте" to "$people: у кого за период был чек, показ рекомендации или заработанный бонус",
             "Активный день" to "Была продажа, показ рекомендации или вход в кабинет. Считаются 30 дней до конца периода: " +
                 "${day(report.activeFrom)} - ${day(report.activeTo)}",
             "Принятая рекомендация" to "Рекомендованный товар оказался в том же чеке, где её показали. Лимита по времени нет, " +
                 "следующий чек уже не считается",
             "Продажи" to "Чеки, которые дошли до ePharm, без возвратов. Промо: товары активных промо в админке",
+            "Заработал бонусов" to BONUS_RULE,
             ("Без продавца" to "В строки не вошли: чеков ${num(unknown.receipts.toLong())} на ${num(unknown.amount)} ₸, " +
                 "показов ${num(unknown.shown.toLong())}, принято ${num(unknown.accepted.toLong())}")
                 .takeIf { unknown.receipts > 0 || unknown.shown > 0 },
@@ -113,7 +116,7 @@ object PharmacistReportWorkbook {
         val label = style("General", bold = true).apply(totalFill)
         val sums = listOf(
             rows.sumOf { it.packs }, rows.sumOf { it.amount }, rows.sumOf { it.promoPacks }, rows.sumOf { it.promoAmount },
-            rows.sumOf { it.shown }, rows.sumOf { it.accepted },
+            rows.sumOf { it.shown }, rows.sumOf { it.accepted }, rows.sumOf { it.bonus },
         )
         total.createCell(0).apply { setCellValue("Итого, фармацевтов: ${rows.size}"); cellStyle = label }
         (1..FIRST_NUMBER).forEach { total.createCell(it).cellStyle = label }
@@ -129,6 +132,12 @@ object PharmacistReportWorkbook {
             }
         }
     }
+
+    /** As on the page: a row of zeros stays out. */
+    private fun hasWork(row: PharmacistReportRowDto) = row.receipts > 0 || row.shown > 0 || row.bonus != 0L
+
+    private const val BONUS_RULE = "Сколько бонусов зачислено на баланс фармацевта в эти дни: премия за продажи " +
+        "(за вычетом возвратов), бонусы за рекомендации, обучение и задания. Выплаты и ручные правки баланса не входят"
 
     private fun day(value: String): String = LocalDate.parse(value).format(DAY)
     private fun num(value: Long): String = String.format(Locale.ROOT, "%,d", value).replace(',', ' ')

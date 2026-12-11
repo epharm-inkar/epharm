@@ -34,7 +34,7 @@ interface Props {
   onOpen: (id: string) => void
 }
 
-const MONEY: readonly ReportColumn[] = ['amount', 'promoAmount']
+const MONEY: readonly ReportColumn[] = ['amount', 'promoAmount', 'bonus']
 const cellText = (row: Record<ReportColumn, number>, column: ReportColumn) =>
   MONEY.includes(column) ? formatKzt(Math.round(row[column])) : qtyRu(row[column])
 
@@ -78,6 +78,9 @@ function WideTable({ rows, totals, from, sort, onSort, period, openId, onOpen }:
         {t(`prep.col.${by}`)}
         {by === 'accepted' && (
           <span className="block text-[11px] font-medium tracking-normal text-ink-500">{t('prep.acceptedTime')}</span>
+        )}
+        {by === 'bonus' && (
+          <span className="block text-[11px] font-medium tracking-normal text-ink-500">{t('prep.bonusNote')}</span>
         )}
       </button>
     </th>
@@ -187,13 +190,14 @@ function NarrowList({ rows, totals, from, sort, onSort, period, openId, onOpen }
         />
       </label>
       <dl
-        className="hairline mb-1 grid grid-cols-2 gap-x-4 gap-y-2 rounded-md border bg-paper-hover p-3 text-[13px] sm:grid-cols-4"
+        className="hairline mb-1 grid grid-cols-2 gap-x-4 gap-y-2 rounded-md border bg-paper-hover p-3 text-[13px] sm:grid-cols-5"
         data-testid="prep-total"
       >
         <Figure label={t('prep.total', { n: formatNum(totals.people) })} value={formatKzt(Math.round(totals.amount))} note={t('prep.pcs', { n: qtyRu(totals.packs) })} />
         <Figure label={t('prep.cardPromo')} value={formatKzt(Math.round(totals.promoAmount))} note={t('prep.pcs', { n: qtyRu(totals.promoPacks) })} />
         <Figure label={t('prep.cardShownTotal')} value={formatNum(totals.shown)} />
         <Figure label={t('prep.cardAcceptedTotal')} value={formatNum(totals.accepted)} />
+        <Figure label={t('prep.col.bonus')} value={formatKzt(totals.bonus)} />
       </dl>
       <ul className="divide-y divide-ink-100" data-testid="prep-list">
         {rows.map((row, i) => {
@@ -215,7 +219,7 @@ function NarrowList({ rows, totals, from, sort, onSort, period, openId, onOpen }
                   {open ? <IconChevDown size={18} /> : <IconChevRight size={18} />}
                 </span>
               </button>
-              <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 pl-8 text-[13px] sm:grid-cols-4">
+              <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 pl-8 text-[13px] sm:grid-cols-5">
                 <Figure label={t('prep.cardActive')} value={t('prep.daysOf30', { n: formatNum(row.activeDays) })} />
                 <Figure
                   label={t('prep.cardSold')}
@@ -233,6 +237,7 @@ function NarrowList({ rows, totals, from, sort, onSort, period, openId, onOpen }
                   note={t('prep.cardAccepted', { n: formatNum(row.accepted) })}
                   strong={row.accepted > 0}
                 />
+                <Figure label={t('prep.col.bonus')} value={formatKzt(row.bonus)} />
               </dl>
               {open && (
                 <div className="mt-3 rounded-md bg-paper-hover">
