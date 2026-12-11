@@ -1,6 +1,7 @@
 package kz.epharm.coverage
 
 import java.sql.Date
+import java.sql.ResultSet
 import java.sql.SQLException
 import java.time.LocalDate
 import java.util.Properties
@@ -25,6 +26,20 @@ fun interface StandardNSalesSource {
     fun sellers(from: LocalDate, to: LocalDate): List<StandardNDaySeller>
 }
 
+/** One sale receipt (DOC_TYPE 3) of a Standard-N profile, with the workstation (till) it was sold at. */
+data class StandardNTillDoc(
+    val day: LocalDate,
+    val profileId: Long,
+    val wsId: Long,
+    val docId: Long,
+)
+
+/** Which till sold each receipt at INKAR cash desks, from the central Standard-N database. Read only. */
+fun interface StandardNTillsSource {
+    /** Every sale receipt of the days [from]..[to] with its till (SESSIONS.WS_ID). Failure: [StandardNSourceException]. */
+    fun tillDocs(from: LocalDate, to: LocalDate): List<StandardNTillDoc>
+}
+
 /** Same switch and read-only credentials as the pharmacist directory; same query as `tools/sn-daily.py`. */
 @Component
 class FirebirdStandardNSalesSource(
@@ -35,10 +50,31 @@ class FirebirdStandardNSalesSource(
     @Value("\${app.standardn-directory.database:C:\\Standart-N\\base_g\\ZTRADE_G.FDB}") private val database: String,
     @Value("\${app.standardn-directory.user:}") private val user: String,
     @Value("\${app.standardn-directory.password:}") private val password: String,
-) : StandardNSalesSource {
+) : StandardNSalesSource, StandardNTillsSource {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    override fun sellers(from: LocalDate, to: LocalDate): List<StandardNDaySeller> {
+    override fun sellers(from: LocalDate, to: LocalDate): List<StandardNDaySeller> =
+        read(SELLERS_SQL, from, to) { rs ->
+            StandardNDaySeller(
+                day = rs.getDate(1).toLocalDate(),
+                profileId = rs.getLong(2),
+                userId = rs.getLong(3),
+                iin = rs.getString(4)?.trim()?.ifEmpty { null },
+                receipts = rs.getInt(5),
+            )
+        }
+
+    override fun tillDocs(from: LocalDate, to: LocalDate): List<StandardNTillDoc> =
+        read(TILL_DOCS_SQL, from, to) { rs ->
+            StandardNTillDoc(
+                day = rs.getDate(1).toLocalDate(),
+                profileId = rs.getLong(2),
+                wsId = rs.getLong(3),
+                docId = rs.getLong(4),
+            )
+        }
+
+    private fun <T> read(sql: String, from: LocalDate, to: LocalDate, row: (ResultSet) -> T): List<T> {
         if (!enabled || user.isBlank() || password.isBlank()) {
             throw StandardNSourceException("Standard-N read-only access is not configured")
         }
@@ -56,21 +92,13 @@ class FirebirdStandardNSalesSource(
         }
         return try {
             connection.use { c ->
-                c.prepareStatement(SELLERS_SQL).use { statement ->
+                c.prepareStatement(sql).use { statement ->
                     statement.queryTimeout = QUERY_TIMEOUT_SECONDS
                     statement.setDate(1, Date.valueOf(from))
                     statement.setDate(2, Date.valueOf(to.plusDays(1)))
                     statement.executeQuery().use { rs ->
-                        val out = ArrayList<StandardNDaySeller>()
-                        while (rs.next()) {
-                            out += StandardNDaySeller(
-                                day = rs.getDate(1).toLocalDate(),
-                                profileId = rs.getLong(2),
-                                userId = rs.getLong(3),
-                                iin = rs.getString(4)?.trim()?.ifEmpty { null },
-                                receipts = rs.getInt(5),
-                            )
-                        }
+                        val out = ArrayList<T>()
+                        while (rs.next()) out += row(rs)
                         out
                     }
                 }
@@ -93,6 +121,16 @@ class FirebirdStandardNSalesSource(
             join SESSIONS s on s.ID = x.A and s.G${'$'}PROFILE_ID = x.P
             left join USERS u on u.ID = s.USER_ID and u.G${'$'}PROFILE_ID = s.G${'$'}PROFILE_ID
             group by 1, 2, 3, 4
+        """
+
+        // Every sale receipt with the till (workstation) of the session that printed it; tested on prod 11.12.2026:
+        // about 40 000 rows a day, 23 s for a day with the container start. WORKSTATIONS is not joined: in the central
+        // database it does not match by profile, so its names came back empty.
+        const val TILL_DOCS_SQL = """
+            select cast(d.DOCDATE as date), d.G${'$'}PROFILE_ID, s.WS_ID, d.ID
+            from DOCS d
+            join SESSIONS s on s.ID = d.AUDIT_ID and s.G${'$'}PROFILE_ID = d.G${'$'}PROFILE_ID
+            where d.DOCDATE >= ? and d.DOCDATE < ? and d.DOC_TYPE = 3 and s.WS_ID is not null
         """
     }
 }

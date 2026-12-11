@@ -830,6 +830,63 @@ class DashboardIntegrationTest {
     }
 
     @Test
+    fun `standardn tills count every till that sold and list those ePharm got nothing from`() {
+        val today = LocalDate.now(AnalyticsPeriod.ALMATY)
+        val y = today.minusDays(1)
+        listOf("standardn_daily_sellers", "standardn_daily_coverage", "standardn_daily_tills").forEach {
+            jdbcTemplate.update("DELETE FROM $it")
+        }
+        jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 201, standardn_profile_source = 'manual' WHERE id = 'ph_hi'")
+        jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 202, standardn_profile_source = 'manual' WHERE id = 'ph_lo'")
+        standardNCoverage.storeSellers(
+            y, today,
+            listOf(
+                kz.epharm.coverage.StandardNDaySeller(y, 201, 1, null, 3),
+                kz.epharm.coverage.StandardNDaySeller(y, 202, 2, null, 1),
+            ),
+        )
+        fun doc(profile: Long, ws: Long, id: Long) = kz.epharm.coverage.StandardNTillDoc(y, profile, ws, id)
+        fun sale(id: String, pharmacy: String, docId: Long, capture: String) = jdbcTemplate.update(
+            "INSERT INTO pos_sales (id, pharmacist_id, pharmacy_id, total_amount, items, printed_at, pharmacist_source, " +
+                "capture_source, source_document_id) VALUES (?, '', ?, 1000, '[]'::jsonb, ?, 'posm_internal', ?, ?)",
+            id, pharmacy, Timestamp.from(y.atTime(12, 0).atZone(AnalyticsPeriod.ALMATY).toInstant()), capture, docId,
+        )
+        sale("till_s1", "ph_hi", 500, "standardn-print-log")       // till 1 of pharmacy 201 sent its receipt
+        sale("till_s2", "ph_hi", 600, "standardn-central-import")  // till 2: only the server moved it, the till is bare
+        sale("till_s3", "ph_lo", 500, "standardn-central-import")  // same DOCS.ID in another profile: not till 1's
+        standardNCoverage.storeTills(
+            y, y,
+            listOf(
+                doc(201, 1, 500), doc(201, 1, 501),
+                doc(201, 2, 600), doc(201, 2, 601), doc(201, 2, 602),
+                doc(202, 7, 500),
+            ),
+        )
+        standardNCoverage.recompute(y, today, today)
+
+        mockMvc.perform(
+            get("/api/admin/dashboard/standardn-coverage").header("Authorization", bearer)
+                .param("from", y.toString()).param("to", today.toString()),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].date").value(y.toString()))
+            .andExpect(jsonPath("$[0].snTills").value(3))
+            .andExpect(jsonPath("$[0].coveredTills").value(1))
+        mockMvc.perform(get("/api/admin/dashboard/standardn-tills").header("Authorization", bearer))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.day").value(y.toString()))
+            .andExpect(jsonPath("$.tills").value(3))
+            .andExpect(jsonPath("$.coveredTills").value(1))
+            .andExpect(jsonPath("$.without.length()").value(2))
+            .andExpect(jsonPath("$.without[0].profileId").value(201))
+            .andExpect(jsonPath("$.without[0].wsId").value(2))
+            .andExpect(jsonPath("$.without[0].receipts").value(3))
+            .andExpect(jsonPath("$.without[0].otherTillCovered").value(true))
+            .andExpect(jsonPath("$.without[1].profileId").value(202))
+            .andExpect(jsonPath("$.without[1].otherTillCovered").value(false))
+        mockMvc.perform(get("/api/admin/dashboard/standardn-tills")).andExpect(status().isUnauthorized)
+    }
+
+    @Test
     fun `tills needs a signed-in admin`() {
         mockMvc.perform(get("/api/admin/dashboard/tills")).andExpect(status().isUnauthorized)
     }

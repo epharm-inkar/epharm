@@ -28,4 +28,13 @@ class StandardNCoverageController(
         val period = AnalyticsPeriod.of(from, to, windowDays, clock)
         return coverage.between(period.from, period.to)
     }
+
+    /**
+     * Tills of one Almaty day (default: the last finished day): how many sold in Standard-N, how many ePharm covered,
+     * and the list of tills it got no receipts from (owner 11.12.2026: покрытие по кассам, чтобы было честным).
+     */
+    @GetMapping("/standardn-tills")
+    fun tills(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) day: LocalDate?,
+    ): StandardNTillsDto = coverage.tills(day, LocalDate.now(clock.withZone(StandardNCoverageService.ALMATY)))
 }
