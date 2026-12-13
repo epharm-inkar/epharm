@@ -26,12 +26,17 @@ fun interface StandardNSalesSource {
     fun sellers(from: LocalDate, to: LocalDate): List<StandardNDaySeller>
 }
 
-/** One sale receipt (DOC_TYPE 3) of a Standard-N profile, with the workstation (till) it was sold at. */
+/**
+ * One sale receipt (DOC_TYPE 3) of a Standard-N profile, with the workstation (till) it was sold at and the session's
+ * user with the IIN Standard-N keeps for them (null when the receipt has none).
+ */
 data class StandardNTillDoc(
     val day: LocalDate,
     val profileId: Long,
     val wsId: Long,
     val docId: Long,
+    val userId: Long? = null,
+    val iin: String? = null,
 )
 
 /** Which till sold each receipt at INKAR cash desks, from the central Standard-N database. Read only. */
@@ -71,6 +76,8 @@ class FirebirdStandardNSalesSource(
                 profileId = rs.getLong(2),
                 wsId = rs.getLong(3),
                 docId = rs.getLong(4),
+                userId = rs.getLong(5).takeUnless { rs.wasNull() },
+                iin = rs.getString(6)?.trim()?.ifEmpty { null },
             )
         }
 
@@ -123,13 +130,15 @@ class FirebirdStandardNSalesSource(
             group by 1, 2, 3, 4
         """
 
-        // Every sale receipt with the till (workstation) of the session that printed it; tested on prod 11.12.2026:
+        // Every sale receipt with the till (workstation) and user of the session that printed it, and the user's IIN as in
+        // SELLERS_SQL; tested on prod 11.12.2026 without the user:
         // about 40 000 rows a day, 23 s for a day with the container start. WORKSTATIONS is not joined: in the central
         // database it does not match by profile, so its names came back empty.
         const val TILL_DOCS_SQL = """
-            select cast(d.DOCDATE as date), d.G${'$'}PROFILE_ID, s.WS_ID, d.ID
+            select cast(d.DOCDATE as date), d.G${'$'}PROFILE_ID, s.WS_ID, d.ID, s.USER_ID, u.INN
             from DOCS d
             join SESSIONS s on s.ID = d.AUDIT_ID and s.G${'$'}PROFILE_ID = d.G${'$'}PROFILE_ID
+            left join USERS u on u.ID = s.USER_ID and u.G${'$'}PROFILE_ID = s.G${'$'}PROFILE_ID
             where d.DOCDATE >= ? and d.DOCDATE < ? and d.DOC_TYPE = 3 and s.WS_ID is not null
         """
     }

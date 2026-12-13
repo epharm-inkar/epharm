@@ -63,11 +63,14 @@ class StandardNCoverageJob(
     }
 
     /**
-     * Reads which till sold each receipt: the last [TILLS_HISTORY_DAYS] days on the first run, then yesterday and today.
+     * Reads which till and user sold each receipt: the last [TILLS_HISTORY_DAYS] days on the first run, then yesterday and
+     * today.
      * A failed till read leaves pharmacies and sellers counted; it returns null and the next tick tries again.
      */
     private fun readTills(today: LocalDate): LocalDate? {
-        val from = if (coverage.firstStoredTillDay() == null) today.minusDays(TILLS_HISTORY_DAYS) else today.minusDays(RECENT_DAYS)
+        // The per-seller match (13.12.2026) is filled from the same read: the first run after it re-reads the history too.
+        val history = coverage.firstStoredTillDay() == null || coverage.firstStoredSellerReceiptDay() == null
+        val from = if (history) today.minusDays(TILLS_HISTORY_DAYS) else today.minusDays(RECENT_DAYS)
         return try {
             var piece = from
             while (!piece.isAfter(today)) {

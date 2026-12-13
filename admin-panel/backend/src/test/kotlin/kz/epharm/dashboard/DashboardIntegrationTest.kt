@@ -778,8 +778,8 @@ class DashboardIntegrationTest {
     fun `standardn coverage counts pharmacies and people that sold in Standard-N, not every card`() {
         val today = LocalDate.now(AnalyticsPeriod.ALMATY)
         val y = today.minusDays(1)
-        jdbcTemplate.update("DELETE FROM standardn_daily_sellers")
-        jdbcTemplate.update("DELETE FROM standardn_daily_coverage")
+        listOf("standardn_daily_sellers", "standardn_daily_coverage", "standardn_daily_tills", "standardn_daily_seller_receipts")
+            .forEach { jdbcTemplate.update("DELETE FROM $it") }
         jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 101, standardn_profile_source = 'manual' WHERE id = 'ph_hi'")
         jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 102, standardn_profile_source = 'manual' WHERE id = 'ph_lo'")
         fun person(id: String, iin: String) = jdbcTemplate.update(
@@ -833,9 +833,8 @@ class DashboardIntegrationTest {
     fun `standardn tills count every till that sold and list those ePharm got nothing from`() {
         val today = LocalDate.now(AnalyticsPeriod.ALMATY)
         val y = today.minusDays(1)
-        listOf("standardn_daily_sellers", "standardn_daily_coverage", "standardn_daily_tills").forEach {
-            jdbcTemplate.update("DELETE FROM $it")
-        }
+        listOf("standardn_daily_sellers", "standardn_daily_coverage", "standardn_daily_tills", "standardn_daily_seller_receipts")
+            .forEach { jdbcTemplate.update("DELETE FROM $it") }
         jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 201, standardn_profile_source = 'manual' WHERE id = 'ph_hi'")
         jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 202, standardn_profile_source = 'manual' WHERE id = 'ph_lo'")
         standardNCoverage.storeSellers(
@@ -884,6 +883,76 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$.without[1].profileId").value(202))
             .andExpect(jsonPath("$.without[1].otherTillCovered").value(false))
         mockMvc.perform(get("/api/admin/dashboard/standardn-tills")).andExpect(status().isUnauthorized)
+    }
+
+    @Test
+    fun `standardn sellers are matched receipt by receipt, on the Standard-N shift day`() {
+        // 12.12.2026: a shift opened on the 12th and still open on the 13th dates the 13th's receipts on the 12th in
+        // Standard-N, while ePharm prints them on the 13th. Matched by day, such sellers looked unknown.
+        val today = LocalDate.now(AnalyticsPeriod.ALMATY)
+        val y = today.minusDays(1)
+        listOf("standardn_daily_sellers", "standardn_daily_coverage", "standardn_daily_tills", "standardn_daily_seller_receipts")
+            .forEach { jdbcTemplate.update("DELETE FROM $it") }
+        jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 301, standardn_profile_source = 'manual' WHERE id = 'ph_hi'")
+        jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 302, standardn_profile_source = 'manual' WHERE id = 'ph_lo'")
+        fun person(id: String, iin: String) = jdbcTemplate.update(
+            "INSERT INTO pharmacists(id, name, iin, phone, tier, status) VALUES (?, 'TEST', ?, ?, 'Silver', 'active') ON CONFLICT DO NOTHING",
+            id, iin, "+7${iin.takeLast(10)}",
+        )
+        person("ph_rr_a", "900101300041")
+        person("ph_rr_b", "900101300042")
+        person("ph_rr_c", "900101300043")
+        standardNCoverage.storeSellers(
+            y, today,
+            listOf(
+                kz.epharm.coverage.StandardNDaySeller(y, 301, 1, "900101300041", 2),
+                kz.epharm.coverage.StandardNDaySeller(y, 301, 2, "900101300042", 1),
+                kz.epharm.coverage.StandardNDaySeller(y, 302, 3, "900101300043", 1),
+            ),
+        )
+        fun sale(id: String, person: String, pharmacy: String, docId: Long, on: LocalDate) = jdbcTemplate.update(
+            "INSERT INTO pos_sales (id, pharmacist_id, pharmacy_id, total_amount, items, printed_at, pharmacist_source, " +
+                "capture_source, source_document_id) VALUES (?, ?, ?, 1000, '[]'::jsonb, ?, 'posm_internal', " +
+                "'standardn-print-log', ?)",
+            id, person, pharmacy, Timestamp.from(on.atTime(9, 0).atZone(AnalyticsPeriod.ALMATY).toInstant()), docId,
+        )
+        sale("rr_s1", "ph_rr_a", "ph_hi", 700, today) // A's receipt of yesterday's shift, printed this morning
+        sale("rr_s2", "ph_rr_b", "ph_hi", 702, y)     // B's receipt, printed the same day
+        sale("rr_s3", "ph_rr_a", "ph_lo", 800, y)     // C's receipt put on A: C is not recognised
+        fun doc(profile: Long, id: Long, user: Long, iin: String) =
+            kz.epharm.coverage.StandardNTillDoc(y, profile, 1, id, user, iin)
+        standardNCoverage.storeTills(
+            y, y,
+            listOf(
+                doc(301, 700, 1, "900101300041"), doc(301, 701, 1, "900101300041"), // 701 never reached ePharm
+                doc(301, 702, 2, "900101300042"),
+                doc(302, 800, 3, "900101300043"),
+            ),
+        )
+        standardNCoverage.recompute(y, today, today)
+
+        mockMvc.perform(
+            get("/api/admin/dashboard/standardn-coverage").header("Authorization", bearer)
+                .param("from", y.toString()).param("to", y.toString()),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].date").value(y.toString()))
+            .andExpect(jsonPath("$[0].snPharmacies").value(2))
+            .andExpect(jsonPath("$[0].coveredPharmacies").value(2))
+            .andExpect(jsonPath("$[0].snReceipts").value(4))
+            .andExpect(jsonPath("$[0].epharmReceipts").value(3))
+            .andExpect(jsonPath("$[0].snSellers").value(3))
+            .andExpect(jsonPath("$[0].recognized").value(2))
+            .andExpect(jsonPath("$[0].recognized30d").value(2))
+            .andExpect(jsonPath("$[0].snTills").value(2))
+            .andExpect(jsonPath("$[0].coveredTills").value(2))
+        assertEquals(
+            listOf(1, 1, 0), // A: 700 yes, 701 never arrived; B: 702; C: 800 went to A
+            listOf(1L, 2L, 3L).map {
+                jdbcTemplate.queryForObject(
+                    "SELECT own_name_receipts FROM standardn_daily_seller_receipts WHERE user_id = ?", Int::class.java, it,
+                )
+            },
+        )
     }
 
     @Test
