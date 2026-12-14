@@ -84,15 +84,16 @@ class HelperController(
         @RequestBody request: HelperSignalUpdateRequest,
     ): HelperSignalDto {
         access.require(principal)
-        val actor = principal?.name?.ifBlank { principal.email } ?: ""
-        return signals.update(id, request, actor)
+        return signals.update(id, request, actorOf(principal))
     }
 
     @PutMapping("/ai")
     fun setAi(@AuthenticationPrincipal principal: AdminPrincipal?, @RequestBody request: HelperAiKeyRequest): HelperAiStatusDto {
         access.require(principal)
-        return keys.set(request, principal?.name?.ifBlank { principal.email } ?: "")
+        return keys.set(request, actorOf(principal))
     }
+
+    private fun actorOf(principal: AdminPrincipal?): String = principal?.let { it.name.ifBlank { it.email } }.orEmpty()
 
     @DeleteMapping("/ai")
     fun disableAi(@AuthenticationPrincipal principal: AdminPrincipal?): HelperAiStatusDto {

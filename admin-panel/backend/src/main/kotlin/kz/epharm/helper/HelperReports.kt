@@ -44,7 +44,7 @@ class HelperReports(
         val scope = directory.scope(role, id, places)
         val key = "${scope.key}|$days|$to"
         val cached = cache[key] ?: build(scope, days, to, places).also {
-            if (cache.size > MAX_CACHED) cache.keys.filter { k -> !k.endsWith("|$to") }.forEach(cache::remove)
+            if (cache.size > MAX_CACHED) cache.keys.filter { k -> !k.endsWith("|$to") }.forEach { k -> cache.remove(k) }
             cache[key] = it
         }
         return withSignals(cached, scope)
@@ -144,7 +144,7 @@ class HelperReports(
     private fun core(to: LocalDate): HelperCore {
         cores[to]?.let { return it }
         val built = assortment.core(to)
-        cores.keys.filter { it != to }.forEach(cores::remove)
+        cores.keys.filter { it != to }.forEach { day -> cores.remove(day) }
         cores[to] = built
         return built
     }

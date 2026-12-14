@@ -58,8 +58,8 @@ object HelperFacts {
             "sales" to mapOf(
                 "amount" to money(t.amount), "growth" to signed(pct(t.amount, t.amountBefore)),
                 "receipts" to t.receipts, "receipts_growth" to signed(pct(t.receipts, t.receiptsBefore)),
-                "avg_check" to money(if (t.receipts > 0) t.amount / t.receipts else 0),
-                "avg_check_before" to money(if (t.receiptsBefore > 0) t.amountBefore / t.receiptsBefore else 0),
+                "avg_check" to money(if (t.receipts > 0) t.amount / t.receipts else 0L),
+                "avg_check_before" to money(if (t.receiptsBefore > 0) t.amountBefore / t.receiptsBefore else 0L),
             ),
             "promo" to mapOf(
                 "amount" to money(t.promoAmount), "growth" to signed(pct(t.promoAmount, t.promoAmountBefore)),
@@ -101,8 +101,8 @@ object HelperFacts {
         val total = t.amount.coerceAtLeast(1)
         val growth = pct(t.amount, t.amountBefore)
         if (growth != null) {
-            val check = if (t.receipts > 0) t.amount / t.receipts else 0
-            val checkBefore = if (t.receiptsBefore > 0) t.amountBefore / t.receiptsBefore else 0
+            val check = if (t.receipts > 0) t.amount / t.receipts else 0L
+            val checkBefore = if (t.receiptsBefore > 0) t.amountBefore / t.receiptsBefore else 0L
             val why = when {
                 abs(pct(t.receipts, t.receiptsBefore) ?: 0.0) >= abs(pct(check, checkBefore) ?: 0.0) ->
                     "за счёт числа чеков (${signed(pct(t.receipts, t.receiptsBefore))})"
