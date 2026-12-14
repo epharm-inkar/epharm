@@ -96,9 +96,9 @@ class SalesReportIntegrationTest {
             "INSERT INTO promos (id, title, status, brand, barcode, barcodes, tiers) VALUES " +
                 "('pr_sales_1', 'Promo sales', 'active', 'Brand', '7771', CAST('[\"7771\"]' AS jsonb), CAST('[{\"bonus\": 100}]' AS jsonb))",
         )
-        chains.save(ChainEntity(id = "ch_sales", name = "Сеть", color = "#2A2BE2", points = 0))
-        pharmacies.save(PharmacyEntity(id = "ph_alm", name = "Аптека Алматы", chainId = "ch_sales", chainName = "Сеть", city = "Алматы"))
-        pharmacies.save(PharmacyEntity(id = "ph_ast", name = "Аптека Астана", chainId = "ch_sales", chainName = "Сеть", city = "Астана"))
+        chains.saveAndFlush(ChainEntity(id = "ch_sales", name = "Сеть", color = "#2A2BE2", points = 0))
+        pharmacies.saveAndFlush(PharmacyEntity(id = "ph_alm", name = "Аптека Алматы", chainId = "ch_sales", chainName = "Сеть", city = "Алматы"))
+        pharmacies.saveAndFlush(PharmacyEntity(id = "ph_ast", name = "Аптека Астана", chainId = "ch_sales", chainName = "Сеть", city = "Астана"))
         jdbc.update("UPDATE pharmacies SET standardn_profile_id = 990101, standardn_profile_source = 'manual' WHERE id = 'ph_alm'")
         jdbc.update("INSERT INTO pharmacy_divisions (standardn_profile_id, division, director) VALUES (990101, 4, 'Директор')")
         jdbc.update(
