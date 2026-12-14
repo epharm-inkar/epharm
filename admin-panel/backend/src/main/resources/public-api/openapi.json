@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "ePharm API для дашбордов",
-    "version": "1.0.0",
-    "description": "Только чтение. Продажи аптек по чекам касс, продажи промо-товаров и продажи по подсказкам ePharm: по дням, аптекам, городам, дивизионам и фармацевтам. Номеров телефонов, ИИН и самих чеков API не отдаёт.\n\n**Ключ.** Каждый запрос к данным передаёт ключ в заголовке `X-Api-Key`. Ключ задаёт руководитель в админке ePharm: Настройки → «API для дашбордов». Новый ключ сразу заменяет старый.\n\n**Как считаются цифры.**\n- Продажи (`amount`): сумма чеков касс без возвратов, ₸.\n- Промо (`promoAmount`): строки чеков с товарами активных промо-кампаний, ₸. Набор промо-товаров берётся сегодняшний для обоих периодов, поэтому прирост сравнивает одни и те же товары.\n- По подсказкам (`tipSold`, `tipAmount`): товары, которые касса предложила подсказкой ePharm и которые купили, по цене предложения, по дню показа подсказки.\n- Прирост (`...GrowthPct`): к стольким же дням прямо перед выбранными, в процентах; null, если тогда продаж не было.\n- Суммы считаются заранее по дням (обновление: сегодня каждые 10 минут, вчера каждый час). Если какие-то дни ещё считаются, это видно в `missingDays`."
+    "version": "1.1.0",
+    "description": "Только чтение. Продажи аптек по чекам касс, продажи промо-товаров и продажи по подсказкам ePharm: по дням, аптекам, городам, дивизионам и фармацевтам. Номеров телефонов, ИИН и самих чеков API не отдаёт.\n\n**Ключ.** Каждый запрос к данным передаёт ключ в заголовке `X-Api-Key`. Ключ задаёт руководитель в админке ePharm: Настройки → «API для дашбордов». Новый ключ сразу заменяет старый.\n\n**Как считаются цифры.**\n- Продажи (`amount`): сумма чеков касс без возвратов, ₸.\n- Промо (`promoAmount`): строки чеков с товарами активных промо-кампаний, ₸. Набор промо-товаров берётся сегодняшний для обоих периодов, поэтому прирост сравнивает одни и те же товары.\n- По подсказкам (`tipSold`, `tipAmount`): товары, которые касса предложила подсказкой ePharm и которые купили, по цене предложения, по дню показа подсказки.\n- Прирост (`...GrowthPct`): к стольким же дням прямо перед выбранными, в процентах; null, если тогда продаж не было.\n- Суммы считаются заранее по дням (обновление: сегодня каждые 10 минут, вчера каждый час). Если какие-то дни ещё считаются, это видно в `missingDays`.\n\n**Все продажи из Стандарт-Н (`/standardn/...`).** Методы выше считают только чеки касс, где стоит ePharm. Методы `/standardn/...` отдают все продажи всех аптек INKAR из центральной базы Стандарт-Н: по товарам, производителям, категориям и поставщикам (дистрибьюторам), по аптекам, городам, дивизионам и кассирам. Сервер забирает их раз в сутки: вчерашний день утром, и ещё раз на следующий день, чтобы учесть поздние чеки. Хранятся последние 92 дня. Сегодняшнего дня там нет."
   },
   "servers": [
     {
@@ -206,6 +206,479 @@
                   "items": {
                     "$ref": "#/components/schemas/Pharmacy"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет ключа или ключ неверный",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API выключено: ключ не задан в Настройках ePharm, или отчёт сейчас занят (повторите через минуту)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/standardn/sales": {
+      "get": {
+        "summary": "Все продажи Стандарт-Н по товарам, поставщикам и аптекам",
+        "description": "Все чеки всех аптек INKAR из центральной базы Стандарт-Н, а не только касс с ePharm. Строка = одно сочетание выбранных разрезов. Суммы: продажи минус возвраты, ₸; количество в упаковках. Порядок: по сумме, от большей.\n\nРазрезы `by` (через запятую, в любом сочетании): `day` (день), `pharmacy` (профиль Стандарт-Н, карточка ePharm, название), `city`, `division`, `product` (товар, его код WARES.ID и название), `manufacturer` (производитель), `category` (категория товара), `supplier` (поставщик партии, то есть дистрибьютор). Например `by=supplier,city` или `by=day,pharmacy,product,supplier`.",
+        "operationId": "standardnSales",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-11-15"
+            },
+            "description": "Первый день периода (день смены Стандарт-Н), включительно. Без from: 30 дней до to."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-12-13"
+            },
+            "description": "Последний день периода, включительно. Без to: вчера (сегодняшний день ещё не закрыт и не загружен)."
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "supplier",
+              "example": "supplier,city"
+            },
+            "description": "Разрезы через запятую: day, pharmacy, city, division, product, manufacturer, category, supplier"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10000,
+              "minimum": 1,
+              "maximum": 50000
+            },
+            "description": "Сколько строк отдать (не больше 50 000)."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "description": "Сколько строк пропустить: следующая страница = offset + limit, пока offset < total."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Строки и сведения о периоде",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardNRows"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный параметр (дата, разрез by, limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет ключа или ключ неверный",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API выключено: ключ не задан в Настройках ePharm, или отчёт сейчас занят (повторите через минуту)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/standardn/totals": {
+      "get": {
+        "summary": "Итоги Стандарт-Н и сколько из них видит ePharm",
+        "description": "Чеки, продажи и возвраты всех аптек по Стандарт-Н, рядом то, что пришло в ePharm с его касс за те же дни и аптеки (`epharm_amount`, `epharm_share_pct`). Разрезы `by`: day, pharmacy, city, division (через запятую); пустой: один итог.",
+        "operationId": "standardnTotals",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-11-15"
+            },
+            "description": "Первый день периода (день смены Стандарт-Н), включительно. Без from: 30 дней до to."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-12-13"
+            },
+            "description": "Последний день периода, включительно. Без to: вчера (сегодняшний день ещё не закрыт и не загружен)."
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "day",
+              "example": "day,city"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Строки итогов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardNRows"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный параметр (дата, разрез by, limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет ключа или ключ неверный",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API выключено: ключ не задан в Настройках ePharm, или отчёт сейчас занят (повторите через минуту)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/standardn/sellers": {
+      "get": {
+        "summary": "Продажи Стандарт-Н по кассирам",
+        "description": "Чеки и сумма каждого пользователя кассы Стандарт-Н в каждой аптеке (`daily=true`: ещё и по дням). `pharmacist_id`: карточка фармацевта в ePharm, если ИИН совпал. ИИН API не отдаёт.",
+        "operationId": "standardnSellers",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-11-15"
+            },
+            "description": "Первый день периода (день смены Стандарт-Н), включительно. Без from: 30 дней до to."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-12-13"
+            },
+            "description": "Последний день периода, включительно. Без to: вчера (сегодняшний день ещё не закрыт и не загружен)."
+          },
+          {
+            "name": "daily",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10000,
+              "minimum": 1,
+              "maximum": 50000
+            },
+            "description": "Сколько строк отдать (не больше 50 000)."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "description": "Сколько строк пропустить: следующая страница = offset + limit, пока offset < total."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Строки по кассирам",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardNRows"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный параметр (дата, разрез by, limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет ключа или ключ неверный",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API выключено: ключ не задан в Настройках ePharm, или отчёт сейчас занят (повторите через минуту)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/standardn/products": {
+      "get": {
+        "summary": "Справочник товаров Стандарт-Н",
+        "description": "Товары, на которые ссылаются продажи: наш `product_id`, код Стандарт-Н (WARES.ID), название, производитель, категория, АТХ.",
+        "operationId": "standardnProducts",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50000,
+              "minimum": 1,
+              "maximum": 50000
+            },
+            "description": "Сколько строк отдать (не больше 50 000)."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "description": "Сколько строк пропустить: следующая страница = offset + limit, пока offset < total."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Товары",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StandardNProduct"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный параметр (дата, разрез by, limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет ключа или ключ неверный",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API выключено: ключ не задан в Настройках ePharm, или отчёт сейчас занят (повторите через минуту)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/standardn/suppliers": {
+      "get": {
+        "summary": "Справочник поставщиков (дистрибьюторов)",
+        "description": "Поставщики так, как Стандарт-Н пишет их в партии товара (PARTS.SAGENT). Пустое название: поставщик в партии не указан.",
+        "operationId": "standardnSuppliers",
+        "responses": {
+          "200": {
+            "description": "Поставщики",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StandardNSupplier"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный параметр (дата, разрез by, limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет ключа или ключ неверный",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API выключено: ключ не задан в Настройках ePharm, или отчёт сейчас занят (повторите через минуту)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/standardn/days": {
+      "get": {
+        "summary": "Какие дни Стандарт-Н загружены",
+        "description": "Первый и последний загруженный день, сколько дней и сколько из них окончательные, время последнего чтения.",
+        "operationId": "standardnDays",
+        "responses": {
+          "200": {
+            "description": "Загруженные дни",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardNDays"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный параметр (дата, разрез by, limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -490,6 +963,246 @@
             "items": {
               "$ref": "#/components/schemas/SalesDayRow"
             }
+          }
+        }
+      },
+      "StandardNRow": {
+        "type": "object",
+        "description": "Плоская строка: есть только поля выбранных разрезов и числа своего метода.",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "День смены Стандарт-Н"
+          },
+          "profile_id": {
+            "type": "integer",
+            "description": "Код аптеки (профиля) в Стандарт-Н"
+          },
+          "pharmacy_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Карточка аптеки в ePharm; null, если не связана"
+          },
+          "pharmacy_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Название аптеки (из ePharm, иначе из Стандарт-Н)"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true,
+            "description": "Город"
+          },
+          "division": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Дивизион INKAR"
+          },
+          "product_id": {
+            "type": "integer",
+            "description": "Наш код товара (0: строка без партии)"
+          },
+          "ware_uuid": {
+            "type": "string",
+            "nullable": true,
+            "description": "Код товара в Стандарт-Н (WARES.ID)"
+          },
+          "product_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Название товара"
+          },
+          "manufacturer": {
+            "type": "string",
+            "nullable": true,
+            "description": "Производитель"
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "description": "Категория товара"
+          },
+          "supplier": {
+            "type": "string",
+            "nullable": true,
+            "description": "Поставщик (дистрибьютор) партии"
+          },
+          "seller_user_id": {
+            "type": "integer",
+            "description": "Пользователь кассы Стандарт-Н (0: не указан)"
+          },
+          "seller_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Имя пользователя кассы"
+          },
+          "pharmacist_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Карточка фармацевта ePharm, если ИИН совпал"
+          },
+          "lines": {
+            "type": "integer",
+            "description": "Строк чеков (продажи)"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Упаковок: продано минус возвращено"
+          },
+          "amount": {
+            "type": "number",
+            "description": "₸. В sales: продажи минус возвраты; в totals и sellers: продажи, возвраты отдельно"
+          },
+          "receipts": {
+            "type": "integer",
+            "description": "Чеков продажи"
+          },
+          "returns": {
+            "type": "integer",
+            "description": "Чеков возврата"
+          },
+          "returns_amount": {
+            "type": "number",
+            "description": "Сумма возвратов, ₸"
+          },
+          "epharm_receipts": {
+            "type": "integer",
+            "description": "Чеков, которые пришли в ePharm с его касс"
+          },
+          "epharm_amount": {
+            "type": "number",
+            "description": "Сумма этих чеков, ₸"
+          },
+          "epharm_share_pct": {
+            "type": "number",
+            "nullable": true,
+            "description": "Доля ePharm в продажах Стандарт-Н, %"
+          }
+        }
+      },
+      "StandardNRows": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "groupBy": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "day",
+                "pharmacy",
+                "city",
+                "division",
+                "product",
+                "manufacturer",
+                "category",
+                "supplier"
+              ]
+            }
+          },
+          "missingDays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Дни периода, которых нет на сервере (старше 92 дней, сегодня или ещё не загружены)"
+          },
+          "total": {
+            "type": "integer",
+            "description": "Всего строк (для постраничной выборки)"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandardNRow"
+            }
+          }
+        }
+      },
+      "StandardNProduct": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "description": "Наш код товара (0: строка без партии)"
+          },
+          "ware_uuid": {
+            "type": "string",
+            "nullable": true,
+            "description": "Код товара в Стандарт-Н (WARES.ID)"
+          },
+          "product_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Название товара"
+          },
+          "manufacturer": {
+            "type": "string",
+            "nullable": true,
+            "description": "Производитель"
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "description": "Категория товара"
+          },
+          "atc": {
+            "type": "string",
+            "nullable": true,
+            "description": "Код АТХ"
+          }
+        }
+      },
+      "StandardNSupplier": {
+        "type": "object",
+        "properties": {
+          "supplier_id": {
+            "type": "integer"
+          },
+          "supplier": {
+            "type": "string"
+          }
+        }
+      },
+      "StandardNDays": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "days": {
+            "type": "integer"
+          },
+          "finalDays": {
+            "type": "integer",
+            "description": "Дни, перечитанные после следующего дня (поздние чеки учтены)"
+          },
+          "lastReadAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       }

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.core.io.ClassPathResource
+import kz.epharm.snsales.SnSalesPublicController
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 
@@ -73,7 +74,14 @@ class PublicApiContractTest {
             .mapNotNull { it.getAnnotation(GetMapping::class.java)?.value?.single() }
             .filter { it != "/openapi.json" && it != "/docs" }
             .toSet()
-        assertEquals(routes, spec.paths.keys)
+        // The whole Standard-N sales (INK-527) live under the same base, in their own controller.
+        val snBase = SnSalesPublicController::class.java.getAnnotation(RequestMapping::class.java).value.single()
+        assertEquals("/api/public/v1/standardn", snBase)
+        val snRoutes = SnSalesPublicController::class.java.declaredMethods
+            .mapNotNull { it.getAnnotation(GetMapping::class.java)?.value?.single() }
+            .map { "/standardn$it" }
+            .toSet()
+        assertEquals(routes + snRoutes, spec.paths.keys)
         spec.paths.values.forEach { item ->
             item.get.responses.forEach { (_, response) ->
                 response.content?.values?.forEach { media ->
