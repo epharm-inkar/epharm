@@ -201,7 +201,7 @@ class SnSalesIntegrationTest {
 
         // Totals by pharmacy: Standard-N 7 000 net at 990201 against ePharm's own 5 000; 990202 has no ePharm card.
         mockMvc.perform(
-            get("/api/public/v1/standardn/totals").header("X-Api-Key", KEY).param("from", d).param("to", d).param("by", "pharmacy,division"),
+            get("/api/public/v1/standardn/totals").header("X-Api-Key", KEY).param("from", d).param("to", d).param("by", "pharmacy,division,city"),
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.rows[0].profile_id").value(990201))
