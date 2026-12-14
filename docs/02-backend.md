@@ -1472,3 +1472,25 @@ the authenticated device (per-device `X-Posm-Key`; the retired fleet key gets 40
   `epharm-receipts` is anonymous-readable through `/s3` and is refused for this. `TillCommandCleanup`
   (`POSM_COMMANDS_CLEANUP_CRON`, hourly) expires elapsed commands and removes archives older than 14 days;
   `artifact_bytes` stays for history.
+
+## Sales report and the read-only API for dashboards (INK-527, 14.12.2026)
+
+Sasha asked for a report on sales effectiveness by city and division with growth, and the owner asked for an API so
+people can build their own dashboards (Yandex DataLens, Google Sheets, Power BI) instead of an MCP.
+
+- `GET /api/admin/dashboard/sales?from&to` (`SalesReportQuery`): one cell per pharmacist and pharmacy with the chosen
+  days and as many days right before them: receipts, sales, promo, tips sold and their offer prices. Read from
+  `pharmacist_sales_daily` and `promo_sales_daily` (never from receipts); a pharmacy's promo not explained by known
+  sellers goes to its unknown-seller cell. Tips follow the Analytics rule: `outcome = 'accepted' OR sold_at IS NOT NULL`,
+  `expected_amount`, by the day shown. Admin tab «Продажи» (`/dashboard/sales`) adds the cells up in the browser.
+- `/api/public/v1` (`kz.epharm.publicapi`): `GET /sales/summary?by=total|city|division|pharmacy|pharmacist`,
+  `GET /sales/daily?by=pharmacy|pharmacist` (pharmacist rows at most 93 days per request), `GET /pharmacies`. Every data
+  route needs the header `X-Api-Key`; no key set: 503 `PUBLIC_API_DISABLED`, wrong or missing key: 401. Aggregates only,
+  no phones, IINs or receipts. Requests share `ReportGate` with the admin reports.
+- The key is set, replaced or switched off in Settings → «API для дашбордов» by `HQ_HEAD`/`SYSTEM_ADMIN`
+  (`/api/admin/public-api/key`). Table `public_api_keys` (V142) keeps one row: SHA-256 of the key, its last four characters,
+  who set it and when, the last request (written at most once a minute). Rules: 24–200 printable ASCII characters
+  without spaces, at least 10 different ones.
+- The description is a hand-written OpenAPI 3.0.3 file `resources/public-api/openapi.json` (springdoc stays off in prod:
+  it would publish the whole admin map); `/api/public/v1/docs` is Swagger UI 5.36.0 from jsDelivr pinned by SRI hashes.
+  `PublicApiContractTest` checks that the file parses and lists exactly the routes of `PublicApiController`.

@@ -56,6 +56,14 @@ const ADMIN_NAVIGATION: readonly AdminNavigationModule[] = [
     items: [
       section('dashboard'),
       {
+        // Sasha, 14.12.2026: how all sales, promo and promo by tips grow or fall, by city and division.
+        id: 'sales_report',
+        section: 'dashboard',
+        labelKey: 'nav.sales_report',
+        path: '/dashboard/sales',
+        available: true,
+      },
+      {
         id: 'pharmacist_report',
         section: 'dashboard',
         labelKey: 'nav.pharmacist_report',
@@ -164,6 +172,7 @@ export function activeNavigationItem(
 ): boolean {
   if (item.trainingTab) return active === 'lms' && item.trainingTab === trainingTab
   if (item.id === 'campaign_reports') return pathname.startsWith('/dashboard/reports')
+  if (item.id === 'sales_report') return pathname.startsWith('/dashboard/sales')
   if (item.id === 'pharmacist_report') return pathname.startsWith('/dashboard/pharmacists')
   if (item.id === 'promo_report') return pathname.startsWith('/dashboard/promo-products')
   return (
@@ -172,6 +181,7 @@ export function activeNavigationItem(
     !(
       active === 'dashboard' &&
       (pathname.startsWith('/dashboard/reports') ||
+        pathname.startsWith('/dashboard/sales') ||
         pathname.startsWith('/dashboard/pharmacists') ||
         pathname.startsWith('/dashboard/promo-products'))
     )

@@ -57,4 +57,7 @@ enum class ErrorCode {
     // The Standard-N user at a till is not a known person yet: no IIN in the central directory and no confirmed
     // self-reported claim. The till (1.0.101) answers with a form for IIN and full name; older tills show the message.
     STANDARDN_USER_UNKNOWN,
+
+    // The read-only API for dashboards has no key set in Settings, so it answers nobody.
+    PUBLIC_API_DISABLED,
 }

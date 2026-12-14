@@ -1,0 +1,498 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ePharm API для дашбордов",
+    "version": "1.0.0",
+    "description": "Только чтение. Продажи аптек по чекам касс, продажи промо-товаров и продажи по подсказкам ePharm: по дням, аптекам, городам, дивизионам и фармацевтам. Номеров телефонов, ИИН и самих чеков API не отдаёт.\n\n**Ключ.** Каждый запрос к данным передаёт ключ в заголовке `X-Api-Key`. Ключ задаёт руководитель в админке ePharm: Настройки → «API для дашбордов». Новый ключ сразу заменяет старый.\n\n**Как считаются цифры.**\n- Продажи (`amount`): сумма чеков касс без возвратов, ₸.\n- Промо (`promoAmount`): строки чеков с товарами активных промо-кампаний, ₸. Набор промо-товаров берётся сегодняшний для обоих периодов, поэтому прирост сравнивает одни и те же товары.\n- По подсказкам (`tipSold`, `tipAmount`): товары, которые касса предложила подсказкой ePharm и которые купили, по цене предложения, по дню показа подсказки.\n- Прирост (`...GrowthPct`): к стольким же дням прямо перед выбранными, в процентах; null, если тогда продаж не было.\n- Суммы считаются заранее по дням (обновление: сегодня каждые 10 минут, вчера каждый час). Если какие-то дни ещё считаются, это видно в `missingDays`."
+  },
+  "servers": [
+    {
+      "url": "https://epharm.inkar.kz/api/public/v1"
+    }
+  ],
+  "security": [
+    {
+      "ApiKey": []
+    }
+  ],
+  "paths": {
+    "/sales/summary": {
+      "get": {
+        "summary": "Продажи за период с приростом к прошлому периоду",
+        "description": "Одна строка на город, дивизион, аптеку или фармацевта (параметр by). Удобно для графиков «по городам» и «по дивизионам».",
+        "operationId": "salesSummary",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-11-15"
+            },
+            "description": "Первый день периода (по времени Алматы), включительно. Без from и to: последние 90 дней."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-12-14"
+            },
+            "description": "Последний день периода, включительно. Не позже сегодняшнего; период не длиннее 366 дней."
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "total",
+                "city",
+                "division",
+                "pharmacy",
+                "pharmacist"
+              ],
+              "default": "city"
+            },
+            "description": "Как сложить строки: total (одна строка на всю сеть), city, division, pharmacy, pharmacist."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Строки с цифрами периода и прошлого периода",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный параметр (дата, by, слишком длинный период)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет ключа или ключ неверный",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API выключено: ключ не задан в Настройках ePharm, или отчёт сейчас занят (повторите через минуту)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sales/daily": {
+      "get": {
+        "summary": "Продажи по дням",
+        "description": "Одна строка на день и аптеку (by=pharmacy) или на день, фармацевта и аптеку (by=pharmacist; не больше 93 дней за запрос).",
+        "operationId": "salesDaily",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-11-15"
+            },
+            "description": "Первый день периода (по времени Алматы), включительно. Без from и to: последние 90 дней."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-12-14"
+            },
+            "description": "Последний день периода, включительно. Не позже сегодняшнего; период не длиннее 366 дней."
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pharmacy",
+                "pharmacist"
+              ],
+              "default": "pharmacy"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Строки по дням",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDaily"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный параметр (дата, by, слишком длинный период)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет ключа или ключ неверный",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API выключено: ключ не задан в Настройках ePharm, или отчёт сейчас занят (повторите через минуту)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pharmacies": {
+      "get": {
+        "summary": "Справочник аптек: город, дивизион, директор дивизиона",
+        "operationId": "pharmacies",
+        "responses": {
+          "200": {
+            "description": "Все аптеки",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Pharmacy"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нет ключа или ключ неверный",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "API выключено: ключ не задан в Настройках ePharm, или отчёт сейчас занят (повторите через минуту)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Api-Key"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "UNAUTHORIZED"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Pharmacy": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "city",
+          "director"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string",
+            "description": "Пусто, если город неизвестен"
+          },
+          "division": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Номер дивизиона; null, если аптеки нет в таблице дивизионов"
+          },
+          "director": {
+            "type": "string",
+            "description": "Директор дивизиона"
+          }
+        }
+      },
+      "SalesSummaryRow": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Код строки: город, номер дивизиона, id аптеки или фармацевта; пусто, если не определено"
+          },
+          "name": {
+            "type": "string",
+            "example": "Алматы"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "division": {
+            "type": "integer",
+            "nullable": true
+          },
+          "pharmacies": {
+            "type": "integer",
+            "description": "Сколько аптек в строке"
+          },
+          "receipts": {
+            "type": "integer",
+            "description": "Чеков за период"
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Продажи за период, ₸"
+          },
+          "promoAmount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Продажи промо-товаров, ₸"
+          },
+          "tipSold": {
+            "type": "integer",
+            "description": "Продано товаров по подсказкам"
+          },
+          "tipAmount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Продажи по подсказкам, ₸"
+          },
+          "receiptsBefore": {
+            "type": "integer"
+          },
+          "amountBefore": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Продажи за прошлый период, ₸"
+          },
+          "promoAmountBefore": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Промо за прошлый период, ₸"
+          },
+          "tipSoldBefore": {
+            "type": "integer"
+          },
+          "tipAmountBefore": {
+            "type": "integer",
+            "format": "int64",
+            "description": "По подсказкам за прошлый период, ₸"
+          },
+          "amountGrowthPct": {
+            "type": "number",
+            "nullable": true,
+            "description": "Прирост продаж, %"
+          },
+          "promoAmountGrowthPct": {
+            "type": "number",
+            "nullable": true,
+            "description": "Прирост промо, %"
+          },
+          "tipAmountGrowthPct": {
+            "type": "number",
+            "nullable": true,
+            "description": "Прирост продаж по подсказкам, %"
+          }
+        }
+      },
+      "SalesSummary": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "previousFrom": {
+            "type": "string",
+            "format": "date",
+            "description": "Начало прошлого периода (столько же дней прямо перед from)"
+          },
+          "previousTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "groupBy": {
+            "type": "string",
+            "enum": [
+              "total",
+              "city",
+              "division",
+              "pharmacy",
+              "pharmacist"
+            ]
+          },
+          "missingDays": {
+            "type": "integer",
+            "description": "Дни периода, которые ещё считаются"
+          },
+          "previousMissingDays": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesSummaryRow"
+            }
+          }
+        }
+      },
+      "SalesDayRow": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "pharmacyId": {
+            "type": "string"
+          },
+          "pharmacyName": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "division": {
+            "type": "integer",
+            "nullable": true
+          },
+          "pharmacistId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Только при by=pharmacist; null, если продавец не определён"
+          },
+          "pharmacistName": {
+            "type": "string",
+            "nullable": true
+          },
+          "receipts": {
+            "type": "integer"
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Продажи за день, ₸"
+          },
+          "promoAmount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Промо за день, ₸. При by=pharmacist только чеки с известным продавцом"
+          },
+          "tipSold": {
+            "type": "integer"
+          },
+          "tipAmount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "По подсказкам за день, ₸"
+          }
+        }
+      },
+      "SalesDaily": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "groupBy": {
+            "type": "string",
+            "enum": [
+              "pharmacy",
+              "pharmacist"
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesDayRow"
+            }
+          }
+        }
+      }
+    }
+  }
+}
