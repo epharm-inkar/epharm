@@ -129,6 +129,12 @@ app:
     # standardn-directory credentials above, on together with the directory.
     enabled: ${STANDARDN_COVERAGE_ENABLED:${STANDARDN_DIRECTORY_ENABLED:false}}
     since: '${STANDARDN_COVERAGE_SINCE:2026-10-21}'
+  standardn-sales:
+    # The whole sales of every pharmacy with the supplier of each batch, for the public API (INK-527, owner 14.12.2026:
+    # «раз в день подтягивать… за последние три месяца»). One day per tick, about 20 s of reading; on with the directory.
+    enabled: ${STANDARDN_SALES_ENABLED:${STANDARDN_DIRECTORY_ENABLED:false}}
+    keep-days: ${STANDARDN_SALES_KEEP_DAYS:92}
+    tick-ms: ${STANDARDN_SALES_TICK_MS:300000}
   finance:
     sales-premium:
       job:

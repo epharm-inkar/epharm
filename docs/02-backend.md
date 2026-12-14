@@ -1494,3 +1494,22 @@ people can build their own dashboards (Yandex DataLens, Google Sheets, Power BI)
 - The description is a hand-written OpenAPI 3.0.3 file `resources/public-api/openapi.json` (springdoc stays off in prod:
   it would publish the whole admin map); `/api/public/v1/docs` is Swagger UI 5.36.0 from jsDelivr pinned by SRI hashes.
   `PublicApiContractTest` checks that the file parses and lists exactly the routes of `PublicApiController`.
+
+### The whole Standard-N sales in the API (INK-527, 14.12.2026)
+
+The routes above see only the receipts of tills with ePharm (15.11–14.12.2026: 2.41 bn ₸ of the 3.83 bn ₸ Standard-N
+sold, 63%). Owner: «апи было прямо полноценным, стопроцентным… раз в день подтягивать… в сжатом виде… за три месяца».
+
+- `SnSalesJob` (`kz.epharm.snsales`, on with `STANDARDN_DIRECTORY_ENABLED`, own switch `STANDARDN_SALES_ENABLED`) reads
+  one Standard-N day per tick (every 5 minutes, about 20 s on the central database): first a day read as «yesterday» once
+  more (late receipts, then `final`), then yesterday, then missing history newest first, for `STANDARDN_SALES_KEEP_DAYS`
+  (92) days; today is never read. Closed database at night: the tick is skipped. Products (`WARES` + `WARE_ATTRIBUTE`)
+  and profiles (`G$PROFILES`) are refreshed with the first read of the day.
+- Storage (V143) is compact: `sn_sales_day` has one row per day and profile with parallel arrays (product, supplier,
+  lines, quantity in thousandths, sum in tiyn) compressed with lz4, sales minus returns (DOC_TYPE 3 and 9). The
+  supplier is `PARTS.SAGENT` of the batch (filled on nearly every line). `sn_sales_sellers`: receipts and returns by
+  cash-desk user. A day is replaced as a whole, so a repeated read never doubles.
+- `/api/public/v1/standardn/`: `sales?by=` any of day, pharmacy, city, division, product, manufacturer, category,
+  supplier (paged with `limit` ≤ 50 000 and `offset`); `totals?by=day|pharmacy|city|division` with ePharm's own
+  receipts and share next to Standard-N; `sellers` (ePharm card when the IIN matches; IINs never leave); `products`,
+  `suppliers`, `days`. `PublicApiContractTest` checks both controllers against the OpenAPI file.
