@@ -51,45 +51,45 @@ object HelperFacts {
         val promoShare = { now: Long, total: Long -> if (total <= 0) null else (now * 1000.0 / total).roundToInt() / 10.0 }
         val lowPromo = pharmacies.filter { it.figures.amount > 0 }
             .sortedBy { it.figures.promoAmount.toDouble() / it.figures.amount }.take(3)
-        return mapOf(
+        return mapOf<String, Any?>(
             "view" to "${r.scope.title} (${r.scope.subtitle}), аптек: ${r.scope.pharmacies}",
             "period" to "${r.from}..${r.to} (${r.days} дн.) против ${r.previousFrom}..${r.previousTo}",
             "comparison_complete" to r.complete,
-            "sales" to mapOf(
+            "sales" to mapOf<String, Any?>(
                 "amount" to money(t.amount), "growth" to signed(pct(t.amount, t.amountBefore)),
                 "receipts" to t.receipts, "receipts_growth" to signed(pct(t.receipts, t.receiptsBefore)),
                 "avg_check" to money(if (t.receipts > 0) t.amount / t.receipts else 0L),
                 "avg_check_before" to money(if (t.receiptsBefore > 0) t.amountBefore / t.receiptsBefore else 0L),
             ),
-            "promo" to mapOf(
+            "promo" to mapOf<String, Any?>(
                 "amount" to money(t.promoAmount), "growth" to signed(pct(t.promoAmount, t.promoAmountBefore)),
                 "share_of_sales_pct" to promoShare(t.promoAmount, t.amount),
                 "share_before_pct" to promoShare(t.promoAmountBefore, t.amountBefore),
-                "top_products" to r.promoProducts.take(5).map { mapOf("name" to it.name, "amount" to money(it.amount), "growth" to signed(pct(it.amount, it.amountBefore))) },
+                "top_products" to r.promoProducts.take(5).map { mapOf<String, Any?>("name" to it.name, "amount" to money(it.amount), "growth" to signed(pct(it.amount, it.amountBefore))) },
                 "lowest_share_pharmacies" to if (pharmacies.size > 1) lowPromo.map {
-                    mapOf("pharmacy" to label(it), "manager" to it.manager, "share_pct" to promoShare(it.figures.promoAmount, it.figures.amount))
+                    mapOf<String, Any?>("pharmacy" to label(it), "manager" to it.manager, "share_pct" to promoShare(it.figures.promoAmount, it.figures.amount))
                 } else emptyList(),
             ),
             "pharmacies_falling_most" to if (pharmacies.size > 1) drops.map {
-                mapOf(
+                mapOf<String, Any?>(
                     "pharmacy" to label(it), "manager" to it.manager, "amount" to money(it.figures.amount),
                     "change" to money(it.figures.amount - it.figures.amountBefore), "growth" to signed(pct(it.figures.amount, it.figures.amountBefore)),
                     "receipts_growth" to signed(pct(it.figures.receipts, it.figures.receiptsBefore)),
                 )
             } else emptyList(),
             "pharmacies_growing_most" to if (pharmacies.size > 1) growth.map {
-                mapOf("pharmacy" to label(it), "change" to money(it.figures.amount - it.figures.amountBefore), "growth" to signed(pct(it.figures.amount, it.figures.amountBefore)))
+                mapOf<String, Any?>("pharmacy" to label(it), "change" to money(it.figures.amount - it.figures.amountBefore), "growth" to signed(pct(it.figures.amount, it.figures.amountBefore)))
             } else emptyList(),
-            "products_growing" to r.risers.take(5).map { mapOf("name" to it.name, "maker" to it.manufacturer, "change" to money(it.amount - it.amountBefore), "now" to money(it.amount)) },
-            "products_falling" to r.fallers.take(5).map { mapOf("name" to it.name, "maker" to it.manufacturer, "change" to money(it.amount - it.amountBefore), "now" to money(it.amount)) },
+            "products_growing" to r.risers.take(5).map { mapOf<String, Any?>("name" to it.name, "maker" to it.manufacturer, "change" to money(it.amount - it.amountBefore), "now" to money(it.amount)) },
+            "products_falling" to r.fallers.take(5).map { mapOf<String, Any?>("name" to it.name, "maker" to it.manufacturer, "change" to money(it.amount - it.amountBefore), "now" to money(it.amount)) },
             "assortment_gaps" to r.gaps.missing.take(5).map {
-                mapOf("name" to it.name, "missing_in" to "${it.pharmacies} из ${it.of} аптек", "one_pharmacy_sells_weekly" to money(it.weeklyPerPharmacy))
+                mapOf<String, Any?>("name" to it.name, "missing_in" to "${it.pharmacies} из ${it.of} аптек", "one_pharmacy_sells_weekly" to money(it.weeklyPerPharmacy))
             },
             "stopped_selling_last_week" to r.gaps.stopped.take(5).map {
-                mapOf("name" to it.name, "pharmacies" to "${it.pharmacies} из ${it.of}", "one_pharmacy_sold_weekly" to money(it.weeklyPerPharmacy))
+                mapOf<String, Any?>("name" to it.name, "pharmacies" to "${it.pharmacies} из ${it.of}", "one_pharmacy_sold_weekly" to money(it.weeklyPerPharmacy))
             },
             "complaints_open" to r.signals.filter { it.status != "resolved" }.take(6).map {
-                mapOf("place" to it.place, "topic" to it.topic, "since" to it.receivedAt.take(10), "status" to it.status)
+                mapOf<String, Any?>("place" to it.place, "topic" to it.topic, "since" to it.receivedAt.take(10), "status" to it.status)
             },
         )
     }

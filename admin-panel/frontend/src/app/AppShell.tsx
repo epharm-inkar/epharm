@@ -12,7 +12,7 @@ import { useUiStore } from './store'
 import { SECTION_ROUTES } from './routes'
 import { adminNavigationForRole } from './adminNavigation'
 import { ModuleTabs } from '@/layout/ModuleTabs'
-import { useHelperAccess } from '@/features/helper/helperApi'
+import { helperMenuFor } from '@/features/helper/helperAccess'
 import { useAdministrativeCapabilities } from './useAdministrativeCapabilities'
 import {
   canAccessSection,
@@ -44,7 +44,6 @@ export function AppShell() {
     canViewMerchStaffAccess,
     canViewLedger,
   } = useAdministrativeCapabilities()
-  const canViewHelper = useHelperAccess().data?.allowed === true
 
   const {
     authedUser,
@@ -62,6 +61,7 @@ export function AppShell() {
     setActiveRole,
     logout,
   } = useUiStore()
+  const canViewHelper = helperMenuFor(authedUser?.email)
 
   // Sync active section with current pathname.
   const activeSection = useMemo<SectionId>(() => {

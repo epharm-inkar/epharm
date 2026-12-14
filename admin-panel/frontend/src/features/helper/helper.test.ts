@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { adminNavigationForRole } from '@/app/adminNavigation'
 import { growth, money, plural, signed, tone } from './format'
+import { helperMenuFor } from './helperAccess'
 import { squarify } from './treemap'
 
 describe('helper format', () => {
@@ -59,5 +60,12 @@ describe('helper navigation', () => {
     expect(ids(true)).toContain('helper')
     expect(ids(false)).not.toContain('helper')
     expect(adminNavigationForRole('HQ_HEAD', { helper: false }).map((m) => m.id)).not.toContain('helper')
+  })
+
+  it('offers the menu item to the shared HQ account only', () => {
+    expect(helperMenuFor('admin@epharm.kz')).toBe(true)
+    expect(helperMenuFor(' Admin@ePharm.kz ')).toBe(true)
+    expect(helperMenuFor('lms@epharm.kz')).toBe(false)
+    expect(helperMenuFor(undefined)).toBe(false)
   })
 })
