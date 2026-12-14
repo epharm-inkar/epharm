@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional
 class SalesReportQuery(
     private val jdbc: NamedParameterJdbcTemplate,
     @Value("\${app.analytics.window-days:90}") private val windowDays: Long,
+    private val network: SalesNetworkQuery,
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
@@ -55,6 +56,8 @@ class SalesReportQuery(
             daily = daily(period),
             sellers = PharmacyPlaces.sellers(jdbc, cells.map { it.sellerId }.filter { it.isNotBlank() }.toSet()),
             pharmacies = PharmacyPlaces.pharmacies(jdbc, cells.map { it.pharmacyId }.filter { it.isNotBlank() }.toSet()),
+            network = network.network(period),
+            coverage = network.coverage(period),
         )
     }
 

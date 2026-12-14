@@ -1037,6 +1037,31 @@ export interface SalesReportDto {
   daily: SalesDayDto[]
   sellers: { id: string; name: string }[]
   pharmacies: SubstitutionPharmacyDto[]
+  /** The whole network from Standard-N (every till), without today; null while no day of it is loaded. */
+  network?: SalesNetworkDto | null
+  /** Share of the Standard-N receipts that reached ePharm, %, in the chosen days and the days before. */
+  coverage?: { nowPct: number | null; beforePct: number | null }
+}
+
+export interface SalesNetworkFiguresDto {
+  receipts: number
+  amount: number
+  promoAmount: number
+}
+
+export interface SalesNetworkDto {
+  from: string
+  to: string
+  previousFrom: string
+  previousTo: string
+  days: number
+  heldDays: number
+  previousHeldDays: number
+  /** Both periods fully loaded: only then is a growth honest. */
+  complete: boolean
+  cells: { pharmacyId: string; now: SalesNetworkFiguresDto; before: SalesNetworkFiguresDto }[]
+  daily: { date: string; receipts: number; amount: number; promoAmount: number }[]
+  pharmacies: SubstitutionPharmacyDto[]
 }
 
 /** Settings → «API для дашбордов»: never the key itself, only its last four characters. */
