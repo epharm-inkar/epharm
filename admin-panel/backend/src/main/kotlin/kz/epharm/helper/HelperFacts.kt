@@ -68,7 +68,7 @@ object HelperFacts {
                 "top_products" to r.promoProducts.take(5).map { mapOf<String, Any?>("name" to it.name, "amount" to money(it.amount), "growth" to signed(pct(it.amount, it.amountBefore))) },
                 "lowest_share_pharmacies" to if (pharmacies.size > 1) lowPromo.map {
                     mapOf<String, Any?>("pharmacy" to label(it), "manager" to it.manager, "share_pct" to promoShare(it.figures.promoAmount, it.figures.amount))
-                } else emptyList(),
+                } else emptyList<Map<String, Any?>>(),
             ),
             "pharmacies_falling_most" to if (pharmacies.size > 1) drops.map {
                 mapOf<String, Any?>(
@@ -76,10 +76,10 @@ object HelperFacts {
                     "change" to money(it.figures.amount - it.figures.amountBefore), "growth" to signed(pct(it.figures.amount, it.figures.amountBefore)),
                     "receipts_growth" to signed(pct(it.figures.receipts, it.figures.receiptsBefore)),
                 )
-            } else emptyList(),
+            } else emptyList<Map<String, Any?>>(),
             "pharmacies_growing_most" to if (pharmacies.size > 1) growth.map {
                 mapOf<String, Any?>("pharmacy" to label(it), "change" to money(it.figures.amount - it.figures.amountBefore), "growth" to signed(pct(it.figures.amount, it.figures.amountBefore)))
-            } else emptyList(),
+            } else emptyList<Map<String, Any?>>(),
             "products_growing" to r.risers.take(5).map { mapOf<String, Any?>("name" to it.name, "maker" to it.manufacturer, "change" to money(it.amount - it.amountBefore), "now" to money(it.amount)) },
             "products_falling" to r.fallers.take(5).map { mapOf<String, Any?>("name" to it.name, "maker" to it.manufacturer, "change" to money(it.amount - it.amountBefore), "now" to money(it.amount)) },
             "assortment_gaps" to r.gaps.missing.take(5).map {
