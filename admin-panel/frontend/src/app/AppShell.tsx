@@ -12,6 +12,7 @@ import { useUiStore } from './store'
 import { SECTION_ROUTES } from './routes'
 import { adminNavigationForRole } from './adminNavigation'
 import { ModuleTabs } from '@/layout/ModuleTabs'
+import { useHelperAccess } from '@/features/helper/helperApi'
 import { useAdministrativeCapabilities } from './useAdministrativeCapabilities'
 import {
   canAccessSection,
@@ -43,6 +44,7 @@ export function AppShell() {
     canViewMerchStaffAccess,
     canViewLedger,
   } = useAdministrativeCapabilities()
+  const canViewHelper = useHelperAccess().data?.allowed === true
 
   const {
     authedUser,
@@ -81,6 +83,8 @@ export function AppShell() {
   const activeLabel =
     location.pathname === '/account'
       ? t('account.title')
+      : location.pathname.startsWith('/helper')
+        ? t('nav.helper')
       : location.pathname.startsWith('/merch/staff-access')
         ? 'Общие коды отключены'
         : activeSection === 'lms' && authedUser && isTrainingWorkspaceRole(authedUser.role)
@@ -121,6 +125,7 @@ export function AppShell() {
         tasks: canViewMerchTasks,
         staffAccess: canViewMerchStaffAccess,
         ledger: canViewLedger,
+        helper: canViewHelper,
       }).some((module) => module.items.some((item) => item.available && item.path === path))
     ) {
       setMobileSidebarLocation(null)
@@ -257,6 +262,7 @@ export function AppShell() {
           canViewMerchTasks={canViewMerchTasks}
           canViewMerchStaffAccess={canViewMerchStaffAccess}
           canViewLedger={canViewLedger}
+          canViewHelper={canViewHelper}
         />
         <div ref={contentRef} className="flex min-w-0 flex-1 flex-col">
           <Topbar
@@ -280,6 +286,7 @@ export function AppShell() {
                 tasks: canViewMerchTasks,
                 staffAccess: canViewMerchStaffAccess,
                 ledger: canViewLedger,
+                helper: canViewHelper,
               })}
               active={activeSection}
               activeTrainingTab={activeTrainingTab}
@@ -316,6 +323,7 @@ export function AppShell() {
             canViewMerchTasks={canViewMerchTasks}
             canViewMerchStaffAccess={canViewMerchStaffAccess}
             canViewLedger={canViewLedger}
+            canViewHelper={canViewHelper}
           />
         )}
       </div>

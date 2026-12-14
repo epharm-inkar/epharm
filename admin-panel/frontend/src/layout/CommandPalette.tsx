@@ -23,6 +23,8 @@ interface CommandPaletteProps {
   canViewMerchTasks?: boolean
   canViewMerchStaffAccess?: boolean
   canViewLedger?: boolean
+  /** The assistant demo (INK-542): the server allows it to the shared HQ account only. */
+  canViewHelper?: boolean
 }
 
 interface Item {
@@ -48,6 +50,7 @@ export function CommandPalette({
   canViewMerchTasks = false,
   canViewMerchStaffAccess = false,
   canViewLedger = false,
+  canViewHelper = false,
 }: CommandPaletteProps) {
   const t = useT()
   const [q, setQ] = useState('')
@@ -68,6 +71,7 @@ export function CommandPalette({
     tasks: canViewMerchTasks,
     staffAccess: canViewMerchStaffAccess,
     ledger: canViewLedger,
+    helper: canViewHelper,
   }).flatMap((module) =>
     module.items
       .filter((item) => item.available && item.path)

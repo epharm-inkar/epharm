@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { Sparkles } from 'lucide-react'
 import type { AdminRole } from '@/lib/api-types'
 import { SECTIONS, type SectionId } from '@/mocks/fixtures'
 import {
@@ -15,6 +16,7 @@ import { SECTION_ROUTES } from './routes'
 import { TRAINING_NAVIGATION, trainingPath, type TrainingTab } from './trainingNavigation'
 
 export type AdminModuleId =
+  | 'helper'
   | 'analytics'
   | 'motivation'
   | 'training'
@@ -48,6 +50,12 @@ const section = (id: SectionId): AdminNavigationItem => ({
 
 /** Existing route identities stay unchanged; grouping never grants server permissions. */
 const ADMIN_NAVIGATION: readonly AdminNavigationModule[] = [
+  {
+    // INK-542 (owner, 14.12.2026): the assistant demo, only for the shared HQ account; the server decides who.
+    id: 'helper',
+    Icon: Sparkles,
+    items: [{ id: 'helper', section: 'dashboard', labelKey: 'nav.helper', path: '/helper', available: true }],
+  },
   {
     id: 'analytics',
     Icon: IconDashboard,
@@ -131,6 +139,7 @@ export interface MerchNavigationCapabilities {
   tasks?: boolean
   staffAccess?: boolean
   ledger?: boolean
+  helper?: boolean
 }
 export function adminNavigationForRole(
   role: AdminRole,
@@ -142,6 +151,7 @@ export function adminNavigationForRole(
     ...module,
     items: module.items.flatMap((item) => {
       if (item.section === 'ledger') return caps.ledger ? [item] : []
+      if (item.id === 'helper') return caps.helper ? [item] : []
       if (item.section?.startsWith('merch_')) {
         const permitted =
           item.section === 'merch_inventory'
@@ -171,12 +181,14 @@ export function activeNavigationItem(
   pathname: string,
 ): boolean {
   if (item.trainingTab) return active === 'lms' && item.trainingTab === trainingTab
+  if (item.id === 'helper') return pathname.startsWith('/helper')
   if (item.id === 'campaign_reports') return pathname.startsWith('/dashboard/reports')
   if (item.id === 'sales_report') return pathname.startsWith('/dashboard/sales')
   if (item.id === 'pharmacist_report') return pathname.startsWith('/dashboard/pharmacists')
   if (item.id === 'promo_report') return pathname.startsWith('/dashboard/promo-products')
   return (
     item.section === active &&
+    !pathname.startsWith('/helper') &&
     !(item.section === 'merch_tasks' && pathname.startsWith('/merch/staff-access')) &&
     !(
       active === 'dashboard' &&

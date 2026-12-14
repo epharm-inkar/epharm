@@ -3,6 +3,8 @@
 
 export const salesRu: Record<string, string> = {
   'nav.sales_report': 'Продажи',
+  'nav.helper': 'Помощник',
+  'module.helper': 'Помощник',
   'sales.title': 'Продажи',
   'sales.subtitle':
     'Как растут или падают продажи: все чеки, промо-товары и промо по подсказкам ePharm, по городам, дивизионам, аптекам и фармацевтам.',
@@ -92,6 +94,8 @@ export const salesRu: Record<string, string> = {
 
 export const salesKk: Record<string, string> = {
   'nav.sales_report': 'Сатылымдар',
+  'nav.helper': 'Көмекші',
+  'module.helper': 'Көмекші',
   'sales.title': 'Сатылымдар',
   'sales.subtitle':
     'Сатылымдар қалай өсіп не төмендеп жатыр: барлық чектер, промо-тауарлар және ePharm кеңестері бойынша промо, қалалар, дивизиондар, дәріханалар және фармацевтер бойынша.',
