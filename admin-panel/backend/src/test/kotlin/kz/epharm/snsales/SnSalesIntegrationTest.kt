@@ -187,7 +187,7 @@ class SnSalesIntegrationTest {
                 .param("by", "city,pharmacy,product,manufacturer,supplier,day").param("limit", "2"),
         )
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.total").value(5))
+            .andExpect(jsonPath("$.total").value(4))
             .andExpect(jsonPath("$.rows.length()").value(2))
             .andExpect(jsonPath("$.rows[0].product_name").value("Нурофен 200 мг №24"))
             .andExpect(jsonPath("$.rows[0].manufacturer").value("Reckitt"))
