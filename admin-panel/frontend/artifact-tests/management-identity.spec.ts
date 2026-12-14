@@ -52,6 +52,9 @@ test('HQ explicitly verifies a person and binds source/pharmacist records withou
       return route.abort()
     }
     if (!path.startsWith('/api/')) return route.continue()
+    // Settings also shows whether the dashboard API key is set (INK-527): only a flag, never the key.
+    if (path === '/api/admin/public-api/key' && request.method() === 'GET')
+      return route.fulfill({ json: { enabled: false } })
     if (!path.startsWith('/api/admin/access/')) {
       blocked.push(path)
       return route.abort()

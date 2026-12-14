@@ -8,6 +8,7 @@
 // добавляется следующими батчами с теми же ключами.
 
 import { identityClaimsKk, identityClaimsRu } from './identityClaimsDict'
+import { salesKk, salesRu } from './salesDict'
 
 export type Lang = 'ru' | 'kk'
 
@@ -1951,6 +1952,7 @@ export const ru: Dict = {
   'scr.profilePharmaciesSaved': 'Индивидуальный плейлист назначен аптекам: {count}',
   // «ИИН указали сами» (26.11.2026)
   ...identityClaimsRu,
+  ...salesRu,
 }
 
 export const kk: Dict = {
@@ -3880,6 +3882,7 @@ export const kk: Dict = {
   'scr.profilePharmaciesSaved': 'Жеке плейлист дәріханаларға тағайындалды: {count}',
   // «ИИН указали сами» (26.11.2026)
   ...identityClaimsKk,
+  ...salesKk,
 }
 
 export const dict: Record<Lang, Dict> = { ru, kk }

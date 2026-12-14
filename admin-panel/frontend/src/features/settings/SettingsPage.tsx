@@ -9,6 +9,7 @@ import { roleLabel } from '@/mocks/fixtures'
 import { useT } from '@/i18n'
 import { useNavigate } from 'react-router-dom'
 import AccessManagement from './AccessManagement'
+import PublicApiKey from './PublicApiKey'
 
 export default function SettingsPage() {
   const navigate = useNavigate()
@@ -65,6 +66,9 @@ export default function SettingsPage() {
       {(authedUser?.role === 'HQ_HEAD' || authedUser?.role === 'SYSTEM_ADMIN') && (
         <AccessManagement key={authedUser.id} />
       )}
+
+      {/* The key of the read-only API for dashboards (owner, 14.12.2026): the same roles the server allows. */}
+      {(authedUser?.role === 'HQ_HEAD' || authedUser?.role === 'SYSTEM_ADMIN') && <PublicApiKey />}
 
       <div className="text-[12px] text-ink-400">
         <IconShield size={12} className="mr-1 inline-block" /> {t('settings.note')}

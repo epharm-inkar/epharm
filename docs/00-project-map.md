@@ -90,6 +90,7 @@ opt-in серверный адаптер — `auth/access/` (права, кат�
 | `receipts`/`reconcile`                            | чеки мобилки + модерация бонусов                                                                                          |
 | `dashboard`                                       | сводка + журнал показов/продаж (RecommendationAnalytics)                                                                  |
 | `reporting`                                       | HQ-only JSON/PDF одной кампании: ACK, подтверждённые продажи, 0–120 с, методика                                           |
+| `publicapi`                                       | API для дашбордов только на чтение `/api/public/v1` (ключ `X-Api-Key` из Настроек, хранится SHA-256, V142), Swagger `/api/public/v1/docs` |
 | `pharmacies`/`pharmacists`/`finance`/`lms`/`exam` | справочники, обучение (включая live-комнаты) и разделы админки                                                            |
 | `shared`                                          | SecurityConfig, ошибки (`AppException`/`ErrorCode`), `PhoneUtil`, ProdBootstrap                                           |
 

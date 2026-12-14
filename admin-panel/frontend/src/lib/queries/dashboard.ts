@@ -10,6 +10,7 @@ import type {
   PharmacistReportDto,
   PromoProductsReportDto,
   RecommendationAnalyticsDto,
+  SalesReportDto,
   StandardNCoverageDayDto,
   StandardNTillsDto,
   SubstitutionSellersDto,
@@ -29,6 +30,7 @@ const dashboardKeys = {
   standardN: (period?: PeriodParams) =>
     [...dashboardKeys.all, 'standardn-coverage', period?.from ?? '', period?.to ?? ''] as const,
   standardNTills: () => [...dashboardKeys.all, 'standardn-tills'] as const,
+  sales: (period: PeriodParams) => [...dashboardKeys.all, 'sales', period.from, period.to] as const,
   substitutions: (period: PeriodParams) =>
     [...dashboardKeys.all, 'substitutions', period.from, period.to] as const,
   pharmacistReport: (period: PeriodParams) =>
@@ -110,6 +112,19 @@ export function useSubstitutionSellers(period: PeriodParams) {
         .then((r) => r.data),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
+  })
+}
+
+/** «Эффективность продаж»: each pharmacist in each pharmacy, the period and as many days before it. */
+export function useSalesReport(period: PeriodParams) {
+  return useQuery<SalesReportDto>({
+    queryKey: dashboardKeys.sales(period),
+    queryFn: () =>
+      api
+        .get<SalesReportDto>('/api/admin/dashboard/sales', { params: { from: period.from, to: period.to } })
+        .then((r) => r.data),
+    placeholderData: keepPreviousData,
+    refetchInterval: 120_000,
   })
 }
 

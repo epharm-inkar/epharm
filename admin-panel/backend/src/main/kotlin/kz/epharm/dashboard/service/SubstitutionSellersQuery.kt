@@ -4,8 +4,6 @@ import java.sql.Timestamp
 import java.time.Clock
 import java.time.LocalDate
 import kz.epharm.dashboard.dto.SubstitutionCellDto
-import kz.epharm.dashboard.dto.SubstitutionPharmacyDto
-import kz.epharm.dashboard.dto.SubstitutionSellerDto
 import kz.epharm.dashboard.dto.SubstitutionSellersDto
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
@@ -46,30 +44,9 @@ class SubstitutionSellersQuery(
             done = cells.sumOf { it.done },
             amount = cells.sumOf { it.amount },
             cells = cells,
-            sellers = sellers(cells.map { it.sellerId }.filter { it.isNotBlank() }.toSet()),
-            pharmacies = pharmacies(cells.map { it.pharmacyId }.toSet()),
+            sellers = PharmacyPlaces.sellers(jdbc, cells.map { it.sellerId }.filter { it.isNotBlank() }.toSet()),
+            pharmacies = PharmacyPlaces.pharmacies(jdbc, cells.map { it.pharmacyId }.toSet()),
         )
-    }
-
-    private fun sellers(ids: Set<String>): List<SubstitutionSellerDto> {
-        if (ids.isEmpty()) return emptyList()
-        return jdbc.query(
-            "SELECT id, name FROM pharmacists WHERE id IN (:ids) ORDER BY name, id",
-            MapSqlParameterSource("ids", ids),
-        ) { rs, _ -> SubstitutionSellerDto(rs.getString("id"), rs.getString("name")) }
-    }
-
-    private fun pharmacies(ids: Set<String>): List<SubstitutionPharmacyDto> {
-        if (ids.isEmpty()) return emptyList()
-        return jdbc.query(PHARMACIES, MapSqlParameterSource("ids", ids)) { rs, _ ->
-            SubstitutionPharmacyDto(
-                id = rs.getString("id"),
-                name = rs.getString("name"),
-                city = rs.getString("city"),
-                division = rs.getObject("division")?.let { (it as Number).toInt() },
-                director = rs.getString("director"),
-            )
-        }
     }
 
     private companion object {
@@ -89,14 +66,6 @@ class SubstitutionSellersQuery(
             FROM tips
             GROUP BY 1, 2
             ORDER BY 1, 2
-        """
-        const val PHARMACIES = """
-            SELECT p.id, p.name, CASE WHEN p.city = '—' THEN '' ELSE p.city END AS city,
-                   d.division, COALESCE(d.director, '') AS director
-            FROM pharmacies p
-            LEFT JOIN pharmacy_divisions d ON d.standardn_profile_id = p.standardn_profile_id
-            WHERE p.id IN (:ids)
-            ORDER BY p.name, p.id
         """
     }
 }

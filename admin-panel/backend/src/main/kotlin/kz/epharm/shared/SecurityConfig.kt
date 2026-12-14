@@ -131,6 +131,9 @@ class SecurityConfig(
                         // Task capability is checked per object; it never establishes a pharmacist identity.
                         "/api/public/merch/tasks/**",
                         "/api/public/merch/tasks",
+                        // Read-only API for dashboards: every data route checks the key of Settings itself
+                        // (X-Api-Key, PublicApiKeyService); the description and its docs page are open.
+                        "/api/public/v1/**",
                     ).permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/admin/auth/password").hasAnyRole(*ADMIN_ROLES)
                     // Профиль и logout нужны любой роли HQ-консоли.

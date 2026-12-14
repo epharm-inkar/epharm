@@ -7,7 +7,7 @@
       "repo": "sabirovv17/epharm",
       "revision": "b946592549db9eab8d108c6c5bdbd7022915a655",
       "ui": ["admin-panel/frontend/src/features/dashboard/DashboardPage.tsx"],
-      "api": ["GET /api/admin/dashboard/summary", "GET /api/admin/dashboard/tills", "GET /api/admin/dashboard/standardn-coverage", "GET /api/admin/dashboard/standardn-tills", "GET /api/admin/dashboard/substitutions", "GET /api/admin/dashboard/pharmacist-report", "GET /api/admin/dashboard/pharmacist-report/events", "GET /api/admin/dashboard/pharmacist-report.xlsx", "GET /api/admin/dashboard/promo-products"],
+      "api": ["GET /api/admin/dashboard/summary", "GET /api/admin/dashboard/tills", "GET /api/admin/dashboard/standardn-coverage", "GET /api/admin/dashboard/standardn-tills", "GET /api/admin/dashboard/substitutions", "GET /api/admin/dashboard/pharmacist-report", "GET /api/admin/dashboard/pharmacist-report/events", "GET /api/admin/dashboard/pharmacist-report.xlsx", "GET /api/admin/dashboard/promo-products", "GET /api/admin/dashboard/sales"],
       "jobs": [],
       "data": ["recommendation_events", "pos_sales", "pharmacies", "pharmacists"],
       "files": [
@@ -17687,6 +17687,62 @@
     ],
     "risks": [
       "V092 ещё не применена; семантическая дедупликация переупакованных ZIP не заявляется; DB rollback локально не проверен"
+    ],
+    "owner": "ePharm post-deploy integration owner"
+  },
+  {
+    "id": "H01.05",
+    "group": "H01",
+    "name": "API для дашбордов: продажи, промо и подсказки по местам и дням",
+    "source": {
+      "repo": "epharm-inkar/epharm",
+      "revision": "feat/ink-527-sales-analytics (INK-527, 14.12.2026)",
+      "ui": [],
+      "api": ["GET /api/public/v1/sales/summary", "GET /api/public/v1/sales/daily", "GET /api/public/v1/pharmacies", "GET /api/public/v1/openapi.json", "GET /api/public/v1/docs"],
+      "jobs": [],
+      "data": ["pharmacist_sales_daily", "promo_sales_daily", "recommendation_events", "pharmacies", "pharmacy_divisions", "public_api_keys"],
+      "files": ["admin-panel/backend/src/main/kotlin/kz/epharm/publicapi/PublicApiController.kt", "admin-panel/backend/src/main/resources/public-api/openapi.json"]
+    },
+    "target": {
+      "section": "Аналитика",
+      "subsection": "API для дашбордов",
+      "actions": ["Чтение агрегатов продаж внешними дашбордами по ключу X-Api-Key"],
+      "scope": "Только чтение и только агрегаты; без ключа в Настройках API отвечает 503, без верного ключа 401"
+    },
+    "state": "source_confirmed",
+    "acceptance": [
+      "SalesReportIntegrationTest и PublicApiContractTest: ключ, 401/503, суммы по городам и дивизионам, описание OpenAPI совпадает с маршрутами"
+    ],
+    "risks": [
+      "Ключ один на всех потребителей; смена ключа сразу отключает старые дашборды"
+    ],
+    "owner": "ePharm post-deploy integration owner"
+  },
+  {
+    "id": "H14.31",
+    "group": "H14",
+    "name": "Ключ API для дашбордов: задать, сменить, выключить",
+    "source": {
+      "repo": "epharm-inkar/epharm",
+      "revision": "feat/ink-527-sales-analytics (INK-527, 14.12.2026)",
+      "ui": ["admin-panel/frontend/src/features/settings/PublicApiKey.tsx"],
+      "api": ["GET /api/admin/public-api/key", "PUT /api/admin/public-api/key", "DELETE /api/admin/public-api/key"],
+      "jobs": [],
+      "data": ["public_api_keys"],
+      "files": ["admin-panel/backend/src/main/kotlin/kz/epharm/publicapi/PublicApiKeyAdminController.kt", "admin-panel/backend/src/main/kotlin/kz/epharm/publicapi/PublicApiKeyService.kt"]
+    },
+    "target": {
+      "section": "Управление",
+      "subsection": "Настройки",
+      "actions": ["Задать, сменить или выключить ключ API для дашбордов"],
+      "scope": "Только HQ_HEAD и SYSTEM_ADMIN; хранится SHA-256 ключа и четыре последних символа"
+    },
+    "state": "source_confirmed",
+    "acceptance": [
+      "SalesReportIntegrationTest: BRAND_MANAGER получает 403, короткий и кириллический ключ отклоняются, ключ не возвращается в ответе"
+    ],
+    "risks": [
+      "Потерянный ключ не восстановить: только задать новый"
     ],
     "owner": "ePharm post-deploy integration owner"
   }

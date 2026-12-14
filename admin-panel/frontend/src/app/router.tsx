@@ -20,6 +20,7 @@ const MerchClaim = lazy(() => import('@/features/merch/MerchClaimPage'))
 const Dashboard = lazy(() => import('@/features/dashboard/DashboardPage'))
 const PharmacistReport = lazy(() => import('@/features/dashboard/PharmacistReportPage'))
 const PromoProductsReport = lazy(() => import('@/features/dashboard/PromoProductsPage'))
+const SalesReport = lazy(() => import('@/features/dashboard/SalesReportPage'))
 const CampaignReports = lazy(() => import('@/features/reports/CampaignReportsPage'))
 const Promo = lazy(() => import('@/features/promo/PromoPage'))
 const PromoDetail = lazy(() => import('@/features/promo/PromoDetailPage'))
@@ -109,6 +110,7 @@ export function AppRouter() {
         <Route element={<AppShell />}>
           <Route path="/account" element={withSuspense(<AccountProfile />)} />
           <Route path="/dashboard" element={protectedPage('dashboard', <Dashboard />)} />
+          <Route path="/dashboard/sales" element={protectedPage('dashboard', <SalesReport />)} />
           <Route
             path="/dashboard/pharmacists"
             element={protectedPage('dashboard', <PharmacistReport />)}

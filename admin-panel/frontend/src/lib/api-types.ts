@@ -996,6 +996,58 @@ export interface SubstitutionPharmacyDto {
   director: string
 }
 
+/** One pharmacist in one pharmacy: what they sold in a period (GET /api/admin/dashboard/sales). */
+export interface SalesFiguresDto {
+  receipts: number
+  /** Every receipt, refunds excluded, ₸. */
+  amount: number
+  /** Receipt lines of the active promo products, ₸. */
+  promoAmount: number
+  /** Products sold by an ePharm tip and their offer prices, ₸. */
+  tipSold: number
+  tipAmount: number
+}
+
+export interface SalesCellDto {
+  /** Blank: receipts whose seller is unknown. */
+  sellerId: string
+  pharmacyId: string
+  now: SalesFiguresDto
+  /** As many days right before the chosen ones. */
+  before: SalesFiguresDto
+}
+
+export interface SalesDayDto {
+  date: string
+  receipts: number
+  amount: number
+  promoAmount: number
+  tipAmount: number
+}
+
+/** «Эффективность продаж» (Sasha, 14.12.2026): sales, promo and promo by tips, with the days before, by place. */
+export interface SalesReportDto {
+  from: string
+  to: string
+  previousFrom: string
+  previousTo: string
+  missingDays: number
+  previousMissingDays: number
+  cells: SalesCellDto[]
+  daily: SalesDayDto[]
+  sellers: { id: string; name: string }[]
+  pharmacies: SubstitutionPharmacyDto[]
+}
+
+/** Settings → «API для дашбордов»: never the key itself, only its last four characters. */
+export interface PublicApiKeyStatusDto {
+  enabled: boolean
+  keyEnding?: string | null
+  setBy?: string | null
+  setAt?: string | null
+  lastUsedAt?: string | null
+}
+
 /** One Almaty day of the period (YYYY-MM-DD); days without tips come as zeros. */
 export interface HintDayDto {
   date: string
