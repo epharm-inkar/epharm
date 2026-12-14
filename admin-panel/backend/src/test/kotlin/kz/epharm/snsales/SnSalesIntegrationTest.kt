@@ -141,7 +141,7 @@ class SnSalesIntegrationTest {
     }
 
     @Test
-    fun `the job reads yesterday, then the history, then rests; a closed database changes nothing`() {
+    fun `the job reads yesterday, then the history, then rests, and a closed database changes nothing`() {
         feed.down = true
         job.tick()
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM sn_sales_days", Int::class.java))
