@@ -77,7 +77,7 @@ class SnSalesStore(private val jdbc: NamedParameterJdbcTemplate) {
         }
         return uuids.chunked(BATCH).flatMap { chunk ->
             jdbc.query("SELECT id, ware_uuid FROM sn_products WHERE ware_uuid IN (:u)", MapSqlParameterSource("u", chunk)) { rs, _ ->
-                rs.getString("ware_uuid") to rs.getInt("id")
+                rs.getString("ware_uuid").trim() to rs.getInt("id")
             }
         }.toMap()
     }

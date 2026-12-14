@@ -9,7 +9,7 @@
 
 CREATE TABLE sn_products (
     id           SERIAL       PRIMARY KEY,
-    ware_uuid    CHAR(36)     NOT NULL UNIQUE,
+    ware_uuid    VARCHAR(64)  NOT NULL UNIQUE,
     name         TEXT         NOT NULL DEFAULT '',
     manufacturer TEXT         NOT NULL DEFAULT '',
     category     TEXT         NOT NULL DEFAULT '',
