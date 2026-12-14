@@ -1516,7 +1516,7 @@ sold, 63%). Owner: «апи было прямо полноценным, стоп
 - The «Продажи» tab counts on Standard-N (owner 14.12.2026: «Алматы +65%… ну это же неправда»). ePharm lost whole days
   in November (03–14.11 and 18–24.11 almost no receipts reached it), so its own growth read +54% while Standard-N sold
   +5.2%. `SalesNetworkQuery` adds `network` to `/api/admin/dashboard/sales`: sales, receipts and promo (matched by
-  `sn_products.barcodes`, V145, or by the name key) of every pharmacy, without today; the page shows a growth only when
+  `sn_products.barcodes`, V146, or by the name key) of every pharmacy, without today; the page shows a growth only when
   both periods are fully loaded. Tips and the list by pharmacist stay on ePharm and carry a growth only when ePharm saw
   ≥ 90% of the network's receipts in both periods (`coverage`, from `standardn_daily_coverage`).
 - `G$PROFILES.CITY` is a code (2001), not a name: `SnSalesQuery.PLACE` names it by the city most linked cards carry.
