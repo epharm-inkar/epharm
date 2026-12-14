@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { useUiStore } from '@/app/store'
 import SalesReportPage from './SalesReportPage'
-import { salesData } from './salesReport.fixture'
+import { networkData, reliableData, salesData } from './salesReport.fixture'
 
 const hooks = vi.hoisted(() => ({ useSalesReport: vi.fn() }))
 vi.mock('@/lib/queries/dashboard', () => hooks)
@@ -36,31 +36,57 @@ beforeEach(() => {
 })
 
 describe('SalesReportPage', () => {
-  it('shows the three figures with their growth and the days compared with', () => {
+  it('without Standard-N shows ePharm figures and no growth, and says why', () => {
     setQuery({ data: salesData() })
     page()
     const kpis = screen.getByTestId('sales-kpis')
     expect(kpis).toHaveTextContent('2 300')
-    expect(kpis).toHaveTextContent('было 2 000')
-    expect(kpis).toHaveTextContent('+15%')
-    expect(screen.getByTestId('sales-compare')).toHaveTextContent('01.12.2026')
+    expect(kpis).not.toHaveTextContent('+15%')
+    expect(kpis).toHaveTextContent('прирост не считаем')
+    expect(screen.getByTestId('sales-source')).toHaveTextContent('Данные Стандарт-Н за эти дни ещё не загружены')
   })
 
-  it('draws each city and then each division with its growth', async () => {
-    setQuery({ data: salesData() })
+  it('counts sales, promo and receipts on the whole network with an honest growth', () => {
+    setQuery({ data: networkData() })
+    page()
+    const kpis = screen.getByTestId('sales-kpis')
+    // 5 000 + 3 000 + 2 000 against 4 000 + 3 000 + 1 000: +25%; promo 1 500 against 1 300: +15,4%.
+    expect(kpis).toHaveTextContent('10 000')
+    expect(kpis).toHaveTextContent('было 8 000')
+    expect(kpis).toHaveTextContent('+25%')
+    expect(kpis).toHaveTextContent('+15,4%')
+    const source = screen.getByTestId('sales-source')
+    expect(source).toHaveTextContent('вся сеть по Стандарт-Н')
+    expect(source).toHaveTextContent('80%')
+    expect(source).toHaveTextContent('40%')
+    // ePharm saw 40% before and 80% now: the tips carry no growth.
+    expect(source).toHaveTextContent('Прирост по подсказкам и в таблице по фармацевтам не показываем')
+    const amount = screen.getByTestId('sales-chart-amount')
+    expect(within(amount).getByTestId('sales-chart-amount-Алматы')).toHaveTextContent('+14,3%')
+    expect(within(amount).getByTestId('sales-chart-amount-Астана')).toHaveTextContent('+100%')
+  })
+
+  it('shows no network growth while Standard-N is still loading', () => {
+    setQuery({ data: networkData(false) })
+    page()
+    expect(screen.getByTestId('sales-kpis')).toHaveTextContent('10 000')
+    expect(screen.getByTestId('sales-kpis')).not.toHaveTextContent('+25%')
+    expect(screen.getByTestId('sales-source')).toHaveTextContent('готово 8 из 12 дней')
+  })
+
+  it('draws each city and then each division; ePharm growth only when ePharm saw nearly every receipt', async () => {
+    setQuery({ data: reliableData() })
     page()
     const amount = screen.getByTestId('sales-chart-amount')
-    expect(within(amount).getByTestId('sales-chart-amount-Алматы')).toHaveTextContent('+13,3%')
+    expect(within(amount).getByTestId('sales-chart-amount-Алматы')).toHaveTextContent('1 700')
     expect(within(amount).getByTestId('sales-chart-amount-none')).toHaveTextContent('Город не указан')
-    expect(within(amount).getByTestId('sales-chart-amount-none')).toHaveTextContent('—')
     await userEvent.click(within(screen.getByTestId('sales-chart-by')).getByRole('button', { name: 'Дивизионы' }))
     expect(within(amount).getByTestId('sales-chart-amount-6')).toHaveTextContent('Дивизион 6')
-    expect(within(amount).getByTestId('sales-chart-amount-6')).toHaveTextContent('+20%')
     expect(within(screen.getByTestId('sales-chart-tipAmount')).getByTestId('sales-chart-tipAmount-10')).toHaveTextContent('+100%')
   })
 
   it('lists pharmacists, opens a division into pharmacies and sorts by a heading in three clicks', async () => {
-    setQuery({ data: salesData() })
+    setQuery({ data: reliableData() })
     page()
     expect(names()).toEqual(['Анна', 'Болат', 'Вера'])
     expect(screen.getByTestId('sales-total')).toHaveTextContent('2 300')

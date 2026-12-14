@@ -67,6 +67,7 @@ class SnSalesIntegrationTest {
     @Autowired private lateinit var keys: PublicApiKeyService
     @Autowired private lateinit var chains: ChainRepository
     @Autowired private lateinit var pharmacies: PharmacyRepository
+    @Autowired private lateinit var network: kz.epharm.dashboard.service.SalesNetworkQuery
 
     private val today: LocalDate = LocalDate.now(AnalyticsPeriod.ALMATY)
     private val yesterday: LocalDate = today.minusDays(1)
@@ -100,7 +101,7 @@ class SnSalesIntegrationTest {
 
         override fun products() = listOf(
             SnProduct("W-PARA", "Парацетамол 500 мг №10", "Химфарм", "Лекарственное средство", "N02BE01"),
-            SnProduct("W-NURO", "Нурофен 200 мг №24", "Reckitt", "Лекарственное средство", "M01AE01"),
+            SnProduct("W-NURO", "Нурофен 200 мг №24", "Reckitt", "Лекарственное средство", "M01AE01", listOf("4600000000017", "4600000000024")),
         )
 
         override fun profiles() = listOf(
@@ -230,5 +231,31 @@ class SnSalesIntegrationTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.days").value(1))
             .andExpect(jsonPath("$.to").value(d))
+    }
+
+    @Test
+    fun `the sales tab counts the whole network and promo by barcode, without today`() {
+        jdbc.update("UPDATE promos SET status = 'archived' WHERE status = 'active'")
+        jdbc.update("DELETE FROM promos WHERE id = 'pr_sn_nuro'")
+        jdbc.update(
+            "INSERT INTO promos (id, title, status, brand, barcode, barcodes, tiers) VALUES " +
+                "('pr_sn_nuro', 'Нурофен', 'active', 'Reckitt', '4600000000024', CAST('[\"4600000000024\"]' AS jsonb), CAST('[{\"bonus\": 100}]' AS jsonb))",
+        )
+        job.step()
+        val net = requireNotNull(network.network(AnalyticsPeriod(yesterday, today)))
+        assertEquals(yesterday.toString(), net.to)
+        assertEquals(1, net.heldDays)
+        assertEquals(false, net.complete)
+        val abaya = net.cells.single { it.pharmacyId == "ph_sn201" }
+        assertEquals(8000L, abaya.now.amount)
+        assertEquals(3, abaya.now.receipts)
+        assertEquals(5000L, abaya.now.promoAmount)
+        val sklad = net.cells.single { it.pharmacyId == "sn:990202" }
+        assertEquals(2100L, sklad.now.amount)
+        assertEquals(0L, sklad.now.promoAmount)
+        assertEquals("Астана", net.pharmacies.single { it.id == "sn:990202" }.city)
+        assertEquals(listOf(yesterday.toString()), net.daily.map { it.date })
+        assertEquals(10_100L, net.daily.single().amount)
+        jdbc.update("DELETE FROM promos WHERE id = 'pr_sn_nuro'")
     }
 }

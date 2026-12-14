@@ -24,13 +24,13 @@ class SnSalesStore(private val jdbc: NamedParameterJdbcTemplate) {
         products.distinctBy { it.wareUuid }.chunked(BATCH).forEach { chunk ->
             jdbc.batchUpdate(
                 """
-                INSERT INTO sn_products (ware_uuid, name, manufacturer, category, atc)
-                VALUES (:uuid, :name, :manufacturer, :category, :atc)
+                INSERT INTO sn_products (ware_uuid, name, manufacturer, category, atc, barcodes)
+                VALUES (:uuid, :name, :manufacturer, :category, :atc, CAST(:barcodes AS text[]))
                 ON CONFLICT (ware_uuid) DO UPDATE
                 SET name = EXCLUDED.name, manufacturer = EXCLUDED.manufacturer, category = EXCLUDED.category,
-                    atc = EXCLUDED.atc, updated_at = now()
-                WHERE (sn_products.name, sn_products.manufacturer, sn_products.category, sn_products.atc)
-                      IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.manufacturer, EXCLUDED.category, EXCLUDED.atc)
+                    atc = EXCLUDED.atc, barcodes = EXCLUDED.barcodes, updated_at = now()
+                WHERE (sn_products.name, sn_products.manufacturer, sn_products.category, sn_products.atc, sn_products.barcodes)
+                      IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.manufacturer, EXCLUDED.category, EXCLUDED.atc, EXCLUDED.barcodes)
                 """,
                 chunk.map {
                     MapSqlParameterSource()
@@ -39,6 +39,7 @@ class SnSalesStore(private val jdbc: NamedParameterJdbcTemplate) {
                         .addValue("manufacturer", it.manufacturer)
                         .addValue("category", it.category)
                         .addValue("atc", it.atc)
+                        .addValue("barcodes", textArray(it.barcodes))
                 }.toTypedArray(),
             )
         }
@@ -173,5 +174,9 @@ class SnSalesStore(private val jdbc: NamedParameterJdbcTemplate) {
         fun pgArray(values: IntArray): String = values.joinToString(",", "{", "}")
 
         fun pgArray(values: LongArray): String = values.joinToString(",", "{", "}")
+
+        /** A Postgres text[] literal; every element quoted, quotes and backslashes escaped. */
+        fun textArray(values: List<String>): String =
+            values.joinToString(",", "{", "}") { "\"" + it.replace("\\", "\\\\").replace("\"", "\\\"") + "\"" }
     }
 }

@@ -35,7 +35,14 @@ data class SnSellerGroup(
     val sum: BigDecimal,
 )
 
-data class SnProduct(val wareUuid: String, val name: String, val manufacturer: String, val category: String, val atc: String)
+data class SnProduct(
+    val wareUuid: String,
+    val name: String,
+    val manufacturer: String,
+    val category: String,
+    val atc: String,
+    val barcodes: List<String> = emptyList(),
+)
 
 data class SnProfile(val id: Long, val caption: String, val city: String, val status: Int?)
 
@@ -91,8 +98,13 @@ class FirebirdStandardNSalesFeed(
             manufacturer = rs.getString(3)?.trim().orEmpty(),
             category = rs.getString(4)?.trim().orEmpty(),
             atc = rs.getString(5)?.trim().orEmpty(),
+            barcodes = barcodes(rs.getString(6)),
         )
     }
+
+    /** WARES.BARCODE holds every barcode of a product in one string split by «_». */
+    private fun barcodes(raw: String?): List<String> =
+        raw.orEmpty().split('_').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
     override fun profiles(): List<SnProfile> = read(PROFILES_SQL, null) { rs ->
         SnProfile(
@@ -168,7 +180,7 @@ class FirebirdStandardNSalesFeed(
         """
 
         const val PRODUCTS_SQL = """
-            select w.ID, w.SNAME, a.SIZG_FULL, a.CATEGORY, a.CODE_ATC
+            select w.ID, w.SNAME, a.SIZG_FULL, a.CATEGORY, a.CODE_ATC, w.BARCODE
             from WARES w
             left join WARE_ATTRIBUTE a on a.WARE_ID = w.ID
         """

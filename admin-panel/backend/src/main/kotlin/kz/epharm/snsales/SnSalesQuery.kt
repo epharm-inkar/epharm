@@ -254,19 +254,30 @@ class SnSalesQuery(
         /** Reading a long period with products unpacks millions of elements: more time than a page gets. */
         private const val SLOW = "SET LOCAL statement_timeout = '60s'"
 
-        /** The pharmacy of each Standard-N profile: the ePharm card when one is linked, else Standard-N's own caption. */
-        private const val PLACE = """
+        /**
+         * The pharmacy of each Standard-N profile: the ePharm card when one is linked, else Standard-N's own caption.
+         * G$PROFILES.CITY is a code (2001); its name is the city most cards linked to profiles of that code carry.
+         */
+        const val PLACE = """
+            city_names AS (
+                SELECT sp.city AS code, mode() WITHIN GROUP (ORDER BY ph.city) AS name
+                FROM sn_profiles sp
+                JOIN pharmacies ph ON ph.standardn_profile_id = sp.id
+                WHERE ph.city NOT IN ('', '—')
+                GROUP BY sp.city
+            ),
             place AS (
                 SELECT sp.id AS profile_id, ph.id AS pharmacy_id,
                        COALESCE(NULLIF(ph.name, ''), sp.caption) AS pharmacy_name,
-                       COALESCE(NULLIF(NULLIF(ph.city, '—'), ''), sp.city) AS city,
-                       dv.division
+                       COALESCE(NULLIF(NULLIF(ph.city, '—'), ''), cn.name, NULLIF(sp.city, '')) AS city,
+                       dv.division, COALESCE(dv.director, '') AS director
                 FROM sn_profiles sp
                 LEFT JOIN (
                     SELECT DISTINCT ON (standardn_profile_id) id, name, city, standardn_profile_id
                     FROM pharmacies WHERE standardn_profile_id IS NOT NULL
                     ORDER BY standardn_profile_id, id
                 ) ph ON ph.standardn_profile_id = sp.id
+                LEFT JOIN city_names cn ON cn.code = sp.city
                 LEFT JOIN pharmacy_divisions dv ON dv.standardn_profile_id = sp.id
             )
         """

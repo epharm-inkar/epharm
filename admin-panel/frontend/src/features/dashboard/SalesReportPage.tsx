@@ -12,13 +12,23 @@ import { formatKzt, formatNum } from '@/mocks/fixtures'
 import type { SalesReportDto } from '@/lib/api-types'
 import { CoverageChart, COVERAGE_ACCENT, COVERAGE_SECONDARY, type CoveragePoint } from '@/features/pharmacists/CoverageChart'
 import { PeriodBar } from './PeriodBar'
-import { ruDay, useAnalyticsPeriod } from './analyticsPeriod'
+import { almatyToday, ruDay, useAnalyticsPeriod } from './analyticsPeriod'
 import { percentRu } from './pharmacistUsage'
 import { GrowthText } from './SalesGrowth'
 import { SalesList } from './SalesList'
 import { usePlaceTitle } from './placeTitle'
 import { SalesPlaceChart, type PlaceBar } from './SalesPlaceChart'
-import { growth, groupSales, promoShare, salesTotals, SALES_METRICS, type SalesMetric } from './salesReport'
+import {
+  epharmGrowthReliable,
+  groupNetwork,
+  groupSales,
+  growth,
+  networkTotals,
+  salesTotals,
+  withoutBefore,
+  SALES_METRICS,
+  type SalesMetric,
+} from './salesReport'
 
 type ChartPlace = 'city' | 'division'
 
@@ -69,13 +79,21 @@ export default function SalesReportPage() {
 
 function SalesBody({ data, fetching }: { data: SalesReportDto; fetching: boolean }) {
   const t = useT()
-  const sum = salesTotals(data, [])
+  const net = data.network ?? null
+  const netGrowth = net?.complete === true
+  const epharmOk = epharmGrowthReliable(data)
+  const own = salesTotals(data, [])
+  const whole = net ? networkTotals(net) : null
+  const amount = whole ? { now: whole.now.amount, before: whole.before.amount } : { now: own.now.amount, before: own.before.amount }
+  const promo = whole
+    ? { now: whole.now.promoAmount, before: whole.before.promoAmount }
+    : { now: own.now.promoAmount, before: own.before.promoAmount }
+  const receipts = whole ? { now: whole.now.receipts, before: whole.before.receipts } : { now: own.now.receipts, before: own.before.receipts }
+  const share = amount.now > 0 ? Math.round((promo.now * 1000) / amount.now) / 10 : null
   const missing = data.missingDays + data.previousMissingDays
   return (
     <>
-      <p className="text-[12px] text-ink-500" data-testid="sales-compare">
-        {t('sales.compare', { from: ruDay(data.previousFrom), to: ruDay(data.previousTo) })}
-      </p>
+      <SourceNote data={data} netGrowth={netGrowth} epharmOk={epharmOk} />
       {missing > 0 && (
         <p
           role="status"
@@ -88,56 +106,96 @@ function SalesBody({ data, fetching }: { data: SalesReportDto; fetching: boolean
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4" data-testid="sales-kpis">
         <Metric
           label={t('sales.mAmount')}
-          value={formatKzt(sum.now.amount)}
-          meta={<Was now={sum.now.amount} before={sum.before.amount} format={formatKzt} />}
+          value={formatKzt(amount.now)}
+          meta={<Was now={amount.now} before={amount.before} format={formatKzt} ok={netGrowth} />}
           accent="amber"
           icon={<IconBox size={16} />}
-          help={t('sales.hAmount')}
+          help={t(whole ? 'sales.hAmountNet' : 'sales.hAmount')}
         />
         <Metric
           label={t('sales.mPromo')}
-          value={formatKzt(sum.now.promoAmount)}
-          sub={promoShare(sum.now) === null ? undefined : t('sales.shareSub', { v: percentRu(promoShare(sum.now) ?? 0) })}
-          meta={<Was now={sum.now.promoAmount} before={sum.before.promoAmount} format={formatKzt} />}
+          value={formatKzt(promo.now)}
+          sub={share === null ? undefined : t('sales.shareSub', { v: percentRu(share) })}
+          meta={<Was now={promo.now} before={promo.before} format={formatKzt} ok={netGrowth} />}
           accent="green"
           icon={<IconCheck size={16} />}
-          help={t('sales.hPromo')}
+          help={t(whole ? 'sales.hPromoNet' : 'sales.hPromo')}
         />
         <Metric
           label={t('sales.mTips')}
-          value={formatKzt(sum.now.tipAmount)}
-          sub={t('sales.tipsSub', { n: formatNum(sum.now.tipSold) })}
-          meta={<Was now={sum.now.tipAmount} before={sum.before.tipAmount} format={formatKzt} />}
+          value={formatKzt(own.now.tipAmount)}
+          sub={t('sales.tipsSub', { n: formatNum(own.now.tipSold) })}
+          meta={<Was now={own.now.tipAmount} before={own.before.tipAmount} format={formatKzt} ok={epharmOk} />}
           accent="blue"
           icon={<IconReconcile size={16} />}
           help={t('sales.hTips')}
         />
         <Metric
           label={t('sales.mReceipts')}
-          value={formatNum(sum.now.receipts)}
-          sub={t('sales.sellersSub', { n: formatNum(sum.sellers) })}
-          meta={<Was now={sum.now.receipts} before={sum.before.receipts} format={formatNum} />}
+          value={formatNum(receipts.now)}
+          sub={t('sales.sellersSub', { n: formatNum(own.sellers) })}
+          meta={<Was now={receipts.now} before={receipts.before} format={formatNum} ok={netGrowth} />}
           accent="ink"
           icon={<IconPharmacy size={16} />}
-          help={t('sales.hReceipts')}
+          help={t(whole ? 'sales.hReceiptsNet' : 'sales.hReceipts')}
         />
       </div>
-      <PlaceCharts data={data} />
+      <PlaceCharts data={data} netGrowth={netGrowth} epharmOk={epharmOk} />
       <DayCharts data={data} />
-      <SalesList data={data} fetching={fetching} />
+      <SalesList data={epharmOk ? data : withoutBefore(data)} fetching={fetching} />
       <ul className="flex flex-col gap-1.5 text-[12px] leading-5 text-ink-500" data-testid="sales-rules">
-        <li>{t('sales.ruleAmount')}</li>
-        <li>{t('sales.rulePromo')}</li>
+        <li>{t(whole ? 'sales.ruleAmountNet' : 'sales.ruleAmount')}</li>
+        <li>{t(whole ? 'sales.rulePromoNet' : 'sales.rulePromo')}</li>
         <li>{t('sales.ruleTips')}</li>
+        <li>{t('sales.ruleList')}</li>
         <li>{t('sales.ruleGrowth')}</li>
       </ul>
     </>
   )
 }
 
-/** «было 1 481 948 374 ₸ ▲ +1,2%»: the days before and the growth, written as in the rest of the page. */
-function Was({ now, before, format }: { now: number; before: number; format: (v: number) => string }) {
+/** Where every figure comes from, and why a growth is missing: said on the page, not left for people to guess. */
+function SourceNote({ data, netGrowth, epharmOk }: { data: SalesReportDto; netGrowth: boolean; epharmOk: boolean }) {
   const t = useT()
+  const net = data.network ?? null
+  const cov = data.coverage
+  const lines: string[] = []
+  if (net) {
+    lines.push(t('sales.srcNet', { from: ruDay(net.from), to: ruDay(net.to), pf: ruDay(net.previousFrom), pt: ruDay(net.previousTo) }))
+    if (!netGrowth) {
+      lines.push(
+        t('sales.srcNetLoading', {
+          n: formatNum(net.heldDays + net.previousHeldDays),
+          d: formatNum(net.days * 2),
+        }),
+      )
+    }
+  } else {
+    lines.push(t('sales.srcNone'))
+  }
+  if (cov?.nowPct != null && cov?.beforePct != null) {
+    lines.push(t('sales.srcCoverage', { now: percentRu(cov.nowPct), before: percentRu(cov.beforePct) }))
+  }
+  if (!epharmOk) lines.push(t('sales.srcNoEpharmGrowth'))
+  return (
+    <div
+      role="note"
+      className={`hairline flex flex-col gap-1 rounded-md border px-4 py-2 text-[12px] leading-5 text-ink-700 ${
+        netGrowth ? 'bg-paper-hover' : 'bg-accent-warning/10 font-semibold'
+      }`}
+      data-testid="sales-source"
+    >
+      {lines.map((line) => (
+        <span key={line}>{line}</span>
+      ))}
+    </div>
+  )
+}
+
+/** «было 1 481 948 374 ₸ ▲ +1,2%»: the days before and the growth; no growth when the days before are not comparable. */
+function Was({ now, before, format, ok }: { now: number; before: number; format: (v: number) => string; ok: boolean }) {
+  const t = useT()
+  if (!ok) return <span>{t('sales.noGrowth')}</span>
   return (
     <span className="flex flex-wrap items-baseline gap-x-2">
       <span>{t('sales.was', { v: format(before) })}</span>
@@ -152,14 +210,27 @@ const METRIC_TITLE: Record<SalesMetric, string> = {
   tipAmount: 'sales.chTips',
 }
 
-/** Sasha's three charts by city or by division, each place with its growth. */
-function PlaceCharts({ data }: { data: SalesReportDto }) {
+/** Sasha's three charts by city or by division, each place with its growth when it is honest. */
+function PlaceCharts({ data, netGrowth, epharmOk }: { data: SalesReportDto; netGrowth: boolean; epharmOk: boolean }) {
   const t = useT()
   const titleOf = usePlaceTitle()
   const [place, setPlace] = useState<ChartPlace>('city')
-  const rows = groupSales(data, place, [])
-  const bars = (metric: SalesMetric): PlaceBar[] =>
-    rows.map((row) => ({ id: row.id, label: titleOf(place, row.name), now: row.now[metric], before: row.before[metric] }))
+  const net = data.network ?? null
+  const own = groupSales(data, place, [])
+  const netRows = net ? groupNetwork(net, place) : null
+  const bars = (metric: SalesMetric): PlaceBar[] => {
+    if (metric !== 'tipAmount' && netRows) {
+      const key = metric === 'amount' ? 'amount' : 'promoAmount'
+      return netRows.map((row) => ({
+        id: row.id,
+        label: titleOf(place, row.id),
+        now: row.now[key],
+        before: netGrowth ? row.before[key] : 0,
+      }))
+    }
+    const ok = metric === 'tipAmount' ? epharmOk : false
+    return own.map((row) => ({ id: row.id, label: titleOf(place, row.name), now: row.now[metric], before: ok ? row.before[metric] : 0 }))
+  }
   return (
     <section className="flex flex-col gap-3" data-testid="sales-places-charts">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -194,13 +265,19 @@ function PlaceCharts({ data }: { data: SalesReportDto }) {
   )
 }
 
-/** How the three figures went day by day: up or down at a glance. */
+/**
+ * How the three figures went day by day. Sales and promo of the whole network from Standard-N (today is not there:
+ * the day is not over); tips from ePharm, whose today is marked as not over yet.
+ */
 function DayCharts({ data }: { data: SalesReportDto }) {
   const t = useT()
-  const points: CoveragePoint[] = data.daily.map((day) => ({
-    date: day.date,
-    values: { amount: day.amount, promo: day.promoAmount, tips: day.tipAmount },
-  }))
+  const net = data.network ?? null
+  // Sales and promo: the Standard-N days (today is not among them); tips: ePharm's own days.
+  const sales: CoveragePoint[] = net
+    ? net.daily.map((d) => ({ date: d.date, values: { amount: d.amount, promo: d.promoAmount } }))
+    : data.daily.map((d) => ({ date: d.date, values: { amount: d.amount, promo: d.promoAmount } }))
+  const tips: CoveragePoint[] = data.daily.map((d) => ({ date: d.date, values: { tips: d.tipAmount } }))
+  const points = sales.length >= tips.length ? sales : tips
   if (points.length < 2) {
     return (
       <p className="card p-4 text-[13px] text-ink-500" data-testid="sales-few-days">
@@ -208,13 +285,19 @@ function DayCharts({ data }: { data: SalesReportDto }) {
       </p>
     )
   }
+  const today = almatyToday()
   return (
     <section className="flex flex-col gap-3" data-testid="sales-day-charts">
       <h2 className="text-[18px] font-extrabold text-ink-900">{t('sales.byDayTitle')}</h2>
+      {data.to >= today && (
+        <p className="text-[12px] text-ink-500" data-testid="sales-today-note">
+          {t(net ? 'sales.todayNet' : 'sales.todayOwn')}
+        </p>
+      )}
       <ChartCard title={t('sales.chDayAmount')}>
         <CoverageChart
           title={t('sales.chDayAmount')}
-          points={points}
+          points={sales}
           series={[{ key: 'amount', label: t('sales.sAmount'), color: COVERAGE_SECONDARY, format: formatKzt }]}
         />
       </ChartCard>
@@ -222,14 +305,14 @@ function DayCharts({ data }: { data: SalesReportDto }) {
         <ChartCard title={t('sales.chDayPromo')}>
           <CoverageChart
             title={t('sales.chDayPromo')}
-            points={points}
+            points={sales}
             series={[{ key: 'promo', label: t('sales.sPromo'), color: COVERAGE_ACCENT, format: formatKzt }]}
           />
         </ChartCard>
         <ChartCard title={t('sales.chDayTips')}>
           <CoverageChart
             title={t('sales.chDayTips')}
-            points={points}
+            points={tips}
             series={[{ key: 'tips', label: t('sales.sTips'), color: COVERAGE_ACCENT, format: formatKzt }]}
           />
         </ChartCard>

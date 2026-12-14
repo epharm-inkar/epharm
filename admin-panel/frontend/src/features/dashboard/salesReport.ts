@@ -2,7 +2,14 @@
 // growth of each to as many days right before. The server sends one cell per pharmacist and pharmacy; switching,
 // narrowing and sorting happen here without another request.
 
-import type { SalesCellDto, SalesFiguresDto, SalesReportDto, SubstitutionPharmacyDto } from '@/lib/api-types'
+import type {
+  SalesCellDto,
+  SalesFiguresDto,
+  SalesNetworkDto,
+  SalesNetworkFiguresDto,
+  SalesReportDto,
+  SubstitutionPharmacyDto,
+} from '@/lib/api-types'
 import { cycleSort, type ColumnSort } from '@/lib/tableSort'
 import { NEXT_DIMENSION, type Dimension, type Place, type PlaceFilter } from './substitutionGroups'
 
@@ -184,3 +191,58 @@ export function sortSales<T extends SalesRow & { title: string }>(rows: T[], sor
 /** Figures start from the largest, names from «А»; the third click on a column switches sorting off. */
 export const nextSalesSort = (sort: SalesSort, by: SalesSortKey): SalesSort =>
   cycleSort(sort, by, by === 'name' ? 'asc' : 'desc')
+
+// ── Honest growth (INK-527, owner 14.12.2026: «Алматы +65%… ну это же неправда») ────────────────────────────────────────
+// ePharm lost whole days of receipts in November, so a growth on its own receipts showed +54% while Standard-N sold +5%.
+// Sales, promo and receipts come from the whole network in Standard-N; a growth is shown only when both periods are
+// loaded there. ePharm's own figures (tips, the list by pharmacist) carry a growth only when ePharm saw nearly every
+// receipt of the network in both periods.
+
+/** ePharm saw at least this share of the network's receipts in each period. */
+export const RELIABLE_COVERAGE_PCT = 90
+/** And the share moved by no more than this between the periods. */
+export const RELIABLE_COVERAGE_GAP = 5
+
+export function epharmGrowthReliable(data: SalesReportDto): boolean {
+  const now = data.coverage?.nowPct ?? null
+  const before = data.coverage?.beforePct ?? null
+  if (now === null || before === null) return false
+  return now >= RELIABLE_COVERAGE_PCT && before >= RELIABLE_COVERAGE_PCT && Math.abs(now - before) <= RELIABLE_COVERAGE_GAP
+}
+
+/** The same report with the days before emptied: every growth turns into «—» instead of a wrong number. */
+export function withoutBefore(data: SalesReportDto): SalesReportDto {
+  return { ...data, cells: data.cells.map((c) => ({ ...c, before: EMPTY_FIGURES })) }
+}
+
+export interface NetworkTotals {
+  now: SalesNetworkFiguresDto
+  before: SalesNetworkFiguresDto
+}
+
+const EMPTY_NET: SalesNetworkFiguresDto = { receipts: 0, amount: 0, promoAmount: 0 }
+const addNet = (a: SalesNetworkFiguresDto, b: SalesNetworkFiguresDto): SalesNetworkFiguresDto => ({
+  receipts: a.receipts + b.receipts,
+  amount: a.amount + b.amount,
+  promoAmount: a.promoAmount + b.promoAmount,
+})
+
+export function networkTotals(net: SalesNetworkDto): NetworkTotals {
+  return net.cells.reduce(
+    (s, c) => ({ now: addNet(s.now, c.now), before: addNet(s.before, c.before) }),
+    { now: EMPTY_NET, before: EMPTY_NET },
+  )
+}
+
+/** The network cells added up by city or division; blank id: the place is unknown. */
+export function groupNetwork(net: SalesNetworkDto, place: 'city' | 'division'): (NetworkTotals & { id: string })[] {
+  const map = new Map(net.pharmacies.map((p) => [p.id, p]))
+  const groups = new Map<string, NetworkTotals>()
+  for (const cell of net.cells) {
+    const pharmacy = map.get(cell.pharmacyId) ?? UNKNOWN_PHARMACY
+    const id = place === 'city' ? pharmacy.city : pharmacy.division === null ? '' : String(pharmacy.division)
+    const sum = groups.get(id) ?? { now: EMPTY_NET, before: EMPTY_NET }
+    groups.set(id, { now: addNet(sum.now, cell.now), before: addNet(sum.before, cell.before) })
+  }
+  return [...groups].map(([id, sum]) => ({ id, ...sum }))
+}

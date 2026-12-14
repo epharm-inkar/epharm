@@ -19,6 +19,9 @@ data class SalesReportDto(
     val daily: List<SalesDayDto>,
     val sellers: List<SubstitutionSellerDto>,
     val pharmacies: List<SubstitutionPharmacyDto>,
+    /** Sales and promo of the whole network from Standard-N; null while no day of it is held. */
+    val network: SalesNetworkDto? = null,
+    val coverage: SalesCoverageDto = SalesCoverageDto(),
 )
 
 data class SalesCellDto(
@@ -55,3 +58,36 @@ data class SalesDayDto(
     val promoAmount: Long,
     val tipAmount: Long,
 )
+
+/**
+ * The same figures on the whole sales of every pharmacy in Standard-N (INK-527, 14.12.2026: the tab showed +65% in Almaty
+ * while Standard-N sold +3.5%, because receipts that reached ePharm were compared and ePharm lost whole days in November).
+ * Today is never in it (the day is not over); the previous days are as many as these, right before them.
+ */
+data class SalesNetworkDto(
+    val from: String,
+    val to: String,
+    val previousFrom: String,
+    val previousTo: String,
+    val days: Int,
+    /** Days of each period the server holds; growth is honest only when both are complete. */
+    val heldDays: Int,
+    val previousHeldDays: Int,
+    val complete: Boolean,
+    val cells: List<SalesNetworkCellDto>,
+    val daily: List<SalesNetworkDayDto>,
+    /** Every pharmacy of the cells: the ePharm card, or `sn:<profile>` with Standard-N's caption. */
+    val pharmacies: List<SubstitutionPharmacyDto>,
+)
+
+data class SalesNetworkFiguresDto(val receipts: Int = 0, val amount: Long = 0, val promoAmount: Long = 0) {
+    operator fun plus(o: SalesNetworkFiguresDto) =
+        SalesNetworkFiguresDto(receipts + o.receipts, amount + o.amount, promoAmount + o.promoAmount)
+}
+
+data class SalesNetworkCellDto(val pharmacyId: String, val now: SalesNetworkFiguresDto, val before: SalesNetworkFiguresDto)
+
+data class SalesNetworkDayDto(val date: String, val receipts: Int, val amount: Long, val promoAmount: Long)
+
+/** Share of the Standard-N receipts that reached ePharm from its tills, %, in the chosen days and the days before. */
+data class SalesCoverageDto(val nowPct: Double? = null, val beforePct: Double? = null)
