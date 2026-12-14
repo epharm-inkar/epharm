@@ -17799,5 +17799,66 @@
       "Потерянный ключ не восстановить: только задать новый"
     ],
     "owner": "ePharm post-deploy integration owner"
+  },
+  {
+    "id": "H01.07",
+    "group": "H01",
+    "name": "Помощник: отчёт и разбор ИИ для директора, дивизионов и менеджеров аптек (демо)",
+    "source": {
+      "repo": "epharm-inkar/epharm",
+      "revision": "feat/ink-542-helper (INK-542, 14.12.2026)",
+      "ui": [
+        "admin-panel/frontend/src/features/helper/HelperPage.tsx"
+      ],
+      "api": [
+        "GET /api/admin/helper/access",
+        "GET /api/admin/helper/people",
+        "GET /api/admin/helper/report",
+        "GET /api/admin/helper/brief",
+        "PATCH /api/admin/helper/signals/{id}",
+        "PUT /api/admin/helper/ai",
+        "DELETE /api/admin/helper/ai"
+      ],
+      "jobs": [
+        "HelperWarmup"
+      ],
+      "data": [
+        "sn_sales_day",
+        "sn_sales_days",
+        "sn_products",
+        "sn_profiles",
+        "pharmacy_divisions",
+        "pharmacy_managers",
+        "promos",
+        "helper_signals",
+        "helper_ai_settings",
+        "helper_briefs"
+      ],
+      "files": [
+        "admin-panel/backend/src/main/kotlin/kz/epharm/helper/HelperController.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/helper/HelperReports.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/helper/HelperBriefs.kt"
+      ]
+    },
+    "target": {
+      "section": "Аналитика",
+      "subsection": "Помощник",
+      "actions": [
+        "Смотреть сеть, дивизион, аптеки менеджера или одну аптеку",
+        "Читать разбор ИИ или правил",
+        "Отмечать жалобы в работе и решёнными",
+        "Подключить ключ ИИ"
+      ],
+      "scope": "Только учётки из app.helper.allowed-emails (по умолчанию общая admin@epharm.kz); остальным 403 и пункта меню нет"
+    },
+    "state": "source_confirmed",
+    "acceptance": [
+      "HelperIntegrationTest: доступ, срезы, рост и просадка, недостающие и пропавшие товары, промо, жалобы; HelperFactsTest: правила и разбор ответа ИИ"
+    ],
+    "risks": [
+      "Ключ ИИ шифруется секретом JWT: смена JWT_SECRET требует задать ключ заново",
+      "МАС и категории аптек из таблицы 04.11.2026: при смене таблицы нужна новая миграция"
+    ],
+    "owner": "ePharm post-deploy integration owner"
   }
 ]

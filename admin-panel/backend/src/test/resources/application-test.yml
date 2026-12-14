@@ -21,6 +21,10 @@ app:
     # The job writes outside the tests' rolled-back transactions and would wait for their rows.
     pharmacist-sales-initial-delay-ms: 86400000
   public-base-url: http://localhost
+  helper:
+    # The assistant demo (INK-542): its own test account; the warm-up would read sales under other tests.
+    allowed-emails: helper-head@epharm.test
+    warmup-enabled: false
   jwt:
     secret: test-secret-key-of-at-least-32-bytes-for-hs256-tests-only-please
     access-ttl-minutes: 15

@@ -41,6 +41,8 @@ interface SidebarProps {
   canViewMerchTasks?: boolean
   canViewMerchStaffAccess?: boolean
   canViewLedger?: boolean
+  /** The assistant demo (INK-542): the server allows it to the shared HQ account only. */
+  canViewHelper?: boolean
 }
 
 export function Sidebar({
@@ -62,6 +64,7 @@ export function Sidebar({
   canViewMerchTasks = false,
   canViewMerchStaffAccess = false,
   canViewLedger = false,
+  canViewHelper = false,
 }: SidebarProps) {
   const t = useT()
   const trainingWorkspace = isTrainingWorkspaceRole(user.role)
@@ -71,6 +74,7 @@ export function Sidebar({
     tasks: canViewMerchTasks,
     staffAccess: canViewMerchStaffAccess,
     ledger: canViewLedger,
+    helper: canViewHelper,
   })
   const pick = (item: AdminNavigationItem) => {
     if (!item.available) return

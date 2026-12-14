@@ -67,6 +67,16 @@ export default {
           burgundy: '#9F1329',
           ink: '#171A2F',
         },
+        // Помощник (INK-542): шкала прироста, от сильной просадки к сильному росту (карта аптек, плашки).
+        growth: {
+          down3: '#B83A2B',
+          down2: '#DE6F55',
+          down1: '#F3C4B4',
+          flat: '#E9E7E2',
+          up1: '#C7E8D3',
+          up2: '#5DB987',
+          up3: '#24865A',
+        },
         // Inline-blocks для red/amber surfaces из design-tokens-admin §2.5.
         surface: {
           danger: '#FEE2E2',

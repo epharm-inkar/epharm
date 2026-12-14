@@ -135,6 +135,11 @@ app:
     enabled: ${STANDARDN_SALES_ENABLED:${STANDARDN_DIRECTORY_ENABLED:false}}
     keep-days: ${STANDARDN_SALES_KEEP_DAYS:92}
     tick-ms: ${STANDARDN_SALES_TICK_MS:300000}
+  helper:
+    # The assistant for division heads and network managers (INK-542, owner 14.12.2026): a demo for the shared HQ account
+    # only. The AI key is set on its page; the warm-up counts the network and divisions once a day after Standard-N.
+    allowed-emails: ${HELPER_ALLOWED_EMAILS:admin@epharm.kz}
+    warmup-enabled: ${HELPER_WARMUP_ENABLED:true}
   finance:
     sales-premium:
       job:
