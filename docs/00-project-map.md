@@ -91,7 +91,7 @@ opt-in серверный адаптер — `auth/access/` (права, кат�
 | `dashboard`                                       | сводка + журнал показов/продаж (RecommendationAnalytics)                                                                  |
 | `reporting`                                       | HQ-only JSON/PDF одной кампании: ACK, подтверждённые продажи, 0–120 с, методика                                           |
 | `publicapi`                                       | API для дашбордов только на чтение `/api/public/v1` (ключ `X-Api-Key` из Настроек, хранится SHA-256, V142), Swagger `/api/public/v1/docs` |
-| `snsales`                                         | Все продажи Стандарт-Н раз в сутки, 92 дня, сжато (V143, `SnSalesJob`), API `/api/public/v1/standardn/*` по товарам, поставщикам, аптекам и кассирам |
+| `snsales`                                         | Все продажи Стандарт-Н раз в сутки, 92 дня, сжато (V144, `SnSalesJob`), API `/api/public/v1/standardn/*` по товарам, поставщикам, аптекам и кассирам |
 | `pharmacies`/`pharmacists`/`finance`/`lms`/`exam` | справочники, обучение (включая live-комнаты) и разделы админки                                                            |
 | `shared`                                          | SecurityConfig, ошибки (`AppException`/`ErrorCode`), `PhoneUtil`, ProdBootstrap                                           |
 

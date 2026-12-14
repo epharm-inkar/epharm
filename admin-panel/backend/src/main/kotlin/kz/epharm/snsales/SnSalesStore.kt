@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 
-/** Writes the Standard-N sales the job reads into the compact tables of V143. */
+/** Writes the Standard-N sales the job reads into the compact tables of V144. */
 @Repository
 class SnSalesStore(private val jdbc: NamedParameterJdbcTemplate) {
 

@@ -1505,7 +1505,7 @@ sold, 63%). Owner: «апи было прямо полноценным, стоп
   more (late receipts, then `final`), then yesterday, then missing history newest first, for `STANDARDN_SALES_KEEP_DAYS`
   (92) days; today is never read. Closed database at night: the tick is skipped. Products (`WARES` + `WARE_ATTRIBUTE`)
   and profiles (`G$PROFILES`) are refreshed with the first read of the day.
-- Storage (V143) is compact: `sn_sales_day` has one row per day and profile with parallel arrays (product, supplier,
+- Storage (V144) is compact: `sn_sales_day` has one row per day and profile with parallel arrays (product, supplier,
   lines, quantity in thousandths, sum in tiyn) compressed with lz4, sales minus returns (DOC_TYPE 3 and 9). The
   supplier is `PARTS.SAGENT` of the batch (filled on nearly every line). `sn_sales_sellers`: receipts and returns by
   cash-desk user. A day is replaced as a whole, so a repeated read never doubles.
