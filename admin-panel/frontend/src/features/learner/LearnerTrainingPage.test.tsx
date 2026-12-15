@@ -126,7 +126,7 @@ describe('learner training portal', () => {
 
     renderPortal('/learn/training')
     expect(await screen.findByRole('button', { name: 'Курсты бастау' })).toBeVisible()
-    expect(screen.getByText('03 қазан 2026 ж. дейін')).toBeVisible()
+    expect(screen.getByText('03 қазан 2026 ж. дейін өту керек')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Басты бет' }))
     expect(screen.getByRole('button', { name: 'Дәріхананың фотоесебі' })).toBeVisible()
     expect(screen.queryByText(/M10|Начать курс|Фотоотчёт аптеки/)).not.toBeInTheDocument()

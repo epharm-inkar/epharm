@@ -1642,7 +1642,9 @@ export default function LearnerTrainingPage() {
             </div>
           )}
           {error && <ErrorMessage id={PAGE_ERROR_ID} text={error} />}
-          {!loading && !selected && !taskId && portalSection === 'home' && <InstallAppCard className="mb-4" />}
+          {!loading && !selected && !taskId && portalSection === 'home' && (
+            <InstallAppCard className="mb-4" />
+          )}
           {!loading && !selected && !taskId && portalSection === 'home' && (
             <button
               className="btn btn-outline btn-md mb-4"
@@ -2470,7 +2472,9 @@ function ProfileView({
             </div>
           ) : balance ? (
             <>
-              <div className={`mt-2 text-3xl font-extrabold ${balance.preLaunch ? 'text-white/55' : ''}`}>
+              <div
+                className={`mt-2 text-3xl font-extrabold ${balance.preLaunch ? 'text-white/55' : ''}`}
+              >
                 {formatKzt(balance.balanceKzt)}
               </div>
               {balance.preLaunch ? <PreLaunchNote className="mt-4" /> : null}
@@ -3055,9 +3059,9 @@ function OverviewView({
                         {statusText(assignment.status)}
                       </span>
                       {assignment.dueAt && (
-                        <span className="flex items-center gap-1">
+                        <span className="flex items-center gap-1 font-bold text-red-700">
                           <CalendarDays size={13} />{' '}
-                          {t('До {date}', { date: formatDate(assignment.dueAt) })}
+                          {t('Пройти до {date}', { date: formatDate(assignment.dueAt) })}
                         </span>
                       )}
                       {availableNow(assignment) && firstLesson && (
@@ -3809,8 +3813,17 @@ function AssignmentView({
         </div>
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-ink-400">
           {assignment.dueAt && (
-            <span className="flex items-center gap-1.5">
-              <Clock3 size={14} /> {t('Срок: {date}', { date: formatDate(assignment.dueAt) })}
+            <span
+              className={
+                assignment.status === 'completed'
+                  ? 'flex items-center gap-1.5'
+                  : 'flex items-center gap-1.5 text-sm font-bold text-red-700'
+              }
+            >
+              <Clock3 size={14} />{' '}
+              {assignment.status === 'completed'
+                ? t('Срок: {date}', { date: formatDate(assignment.dueAt) })
+                : t('Пройти до {date}', { date: formatDate(assignment.dueAt) })}
             </span>
           )}
           {(assignment.pharmacyName || assignment.city) && (
