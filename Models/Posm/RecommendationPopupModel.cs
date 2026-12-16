@@ -68,21 +68,57 @@ namespace CustomerDisplay.Models.Posm
             new[] { r.TriggerBarcode, r.TriggerIpartId, r.TriggerSku, r.TriggerName }
                 .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim() ?? "";
 
-        /// <summary>At most <see cref="MaxPerKind"/> replacements and cross-sells per basket product, order kept.</summary>
+        /// <summary>
+        /// Shuffles offers with the same bonus, the same way for the whole receipt (owner 16.12.2026: «чтобы никто не
+        /// был обделён»). The till sets a new value for every receipt; the order inside one receipt never jumps.
+        /// </summary>
+        public static int TieSeed { get; set; }
+
+        /// <summary>
+        /// At most <see cref="MaxPerKind"/> replacements and cross-sells per basket product, the biggest bonus first
+        /// (owner 16.12.2026). Products keep the server's order (the scanned one first); equal bonuses are shuffled
+        /// by <see cref="TieSeed"/>.
+        /// </summary>
         public static List<Recommendation> LimitPerTrigger(IEnumerable<Recommendation>? source)
         {
-            var taken = new Dictionary<(string, bool), int>();
+            var all = (source ?? Array.Empty<Recommendation>()).Where(r => r != null).ToList();
+            var triggers = all.Select(TriggerKey).Distinct(StringComparer.Ordinal).ToList();
             var result = new List<Recommendation>();
-            foreach (var r in source ?? Array.Empty<Recommendation>())
+            foreach (var trigger in triggers)
             {
-                if (r == null) continue;
-                var key = (TriggerKey(r), r.IsSubstitution);
-                taken.TryGetValue(key, out var n);
-                if (n >= MaxPerKind) continue;
-                taken[key] = n + 1;
-                result.Add(r);
+                foreach (var substitution in new[] { true, false })
+                {
+                    result.AddRange(ByBonus(all.Where(r => r.IsSubstitution == substitution &&
+                        string.Equals(TriggerKey(r), trigger, StringComparison.Ordinal))).Take(MaxPerKind));
+                }
             }
             return result;
+        }
+
+        /// <summary>Biggest bonus first; equal bonuses in the receipt's shuffled order; stable otherwise.</summary>
+        public static IEnumerable<Recommendation> ByBonus(IEnumerable<Recommendation> source) =>
+            source.Select((r, i) => (r, i))
+                .OrderByDescending(x => Math.Max(0, x.r.Bonus))
+                .ThenBy(x => TieRank(OfferKey(x.r)))
+                .ThenBy(x => x.i)
+                .Select(x => x.r);
+
+        /// <summary>The offered product: barcode, then Standard-N part, then catalogue id or name.</summary>
+        public static string OfferKey(Recommendation r) =>
+            new[] { r.RecommendBarcode, r.RecommendSku, r.RecommendName }
+                .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim() ?? r.RuleId ?? "";
+
+        /// <summary>One offer of one basket product: what the pharmacist closed stays closed for this receipt.</summary>
+        public static string DismissKey(Recommendation r) => TriggerKey(r) + "\u001f" + OfferKey(r);
+
+        private static uint TieRank(string key)
+        {
+            unchecked
+            {
+                var hash = 2166136261u ^ (uint)TieSeed;
+                foreach (var ch in key) hash = (hash ^ ch) * 16777619u;
+                return hash;
+            }
         }
 
         public static RecommendationPopupModel Build(IEnumerable<Recommendation>? recommendations)

@@ -43,6 +43,32 @@ namespace CustomerDisplay
         public event Action<string>? DisplayCheckFailed;
         public event Action? Expired;
 
+        /// <summary>The pharmacist closed the popup with ×: its offers must not open again in this receipt (16.12.2026).</summary>
+        public event Action? DismissedByUser;
+
+        /// <summary>Where the popup stands, shared by every popup of this till run and kept in a file between runs.</summary>
+        private static PixelPoint? s_cornerOffset;
+        private static bool s_cornerOffsetLoaded;
+        private static PixelPoint? CornerOffset
+        {
+            get
+            {
+                if (!s_cornerOffsetLoaded)
+                {
+                    s_cornerOffset = PopupPositionStore.Load(PopupPositionStore.DefaultPath);
+                    s_cornerOffsetLoaded = true;
+                }
+                return s_cornerOffset;
+            }
+        }
+
+        /// <summary>How many offers fit without scrolling (owner 16.12.2026: «показывать только три первые»).</summary>
+        internal const int VisibleOfferRows = 3;
+        private const double DefaultOffersMaxHeight = 700;
+        private bool _dragging;
+        private NativeMethods.Point _dragStartCursor;
+        private NativeMethods.Rect _dragStartWindow;
+
         public RecommendationWindow(
             Recommendation rec,
             int autoCloseSec = 30,
@@ -77,6 +103,10 @@ namespace CustomerDisplay
             OffersScroll.PreviewMouseUp += OnOffersMiddleUp;
             OffersScroll.LostMouseCapture += (_, _) => StopAutoScroll();
             _autoScroll.Tick += OnAutoScrollTick;
+            HeaderBorder.MouseLeftButtonDown += OnHeaderMouseDown;
+            HeaderBorder.MouseMove += OnHeaderMouseMove;
+            HeaderBorder.MouseLeftButtonUp += (_, e) => { if (_dragging) { HeaderBorder.ReleaseMouseCapture(); e.Handled = true; } };
+            HeaderBorder.LostMouseCapture += (_, _) => EndDrag();
 
             if (autoCloseSec > 0)
             {
@@ -159,8 +189,8 @@ namespace CustomerDisplay
         private static List<Recommendation> LimitPerKind(IEnumerable<Recommendation> source)
         {
             var all = source.ToList();
-            return all.Where(r => r.IsSubstitution).Take(RecommendationPopupModelBuilder.MaxPerKind)
-                .Concat(all.Where(r => !r.IsSubstitution).Take(RecommendationPopupModelBuilder.MaxPerKind)).ToList();
+            return RecommendationPopupModelBuilder.ByBonus(all.Where(r => r.IsSubstitution)).Take(RecommendationPopupModelBuilder.MaxPerKind)
+                .Concat(RecommendationPopupModelBuilder.ByBonus(all.Where(r => !r.IsSubstitution)).Take(RecommendationPopupModelBuilder.MaxPerKind)).ToList();
         }
 
         /// <summary>
@@ -192,6 +222,39 @@ namespace CustomerDisplay
             if (_selectedTrigger == null || !keys.Contains(_selectedTrigger)) _selectedTrigger = keys.FirstOrDefault();
             Bind(RecommendationPopupModelBuilder.Build(VisibleRecommendations));
             RenderTabs(keys);
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(FitVisibleOffers));
+        }
+
+        /// <summary>
+        /// The list shows the first three offers and a strip of the fourth, the rest scroll (16.12.2026: the card
+        /// covered the receipt). Measured on the real rows, whose height depends on the name and the details.
+        /// </summary>
+        private void FitVisibleOffers()
+        {
+            try
+            {
+                var rows = new List<FrameworkElement>();
+                foreach (var list in new[] { SubstitutionList, CrossSellList })
+                {
+                    if (list.Visibility != Visibility.Visible) continue;
+                    for (var i = 0; i < list.Items.Count; i++)
+                        if (list.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement row) rows.Add(row);
+                }
+                if (rows.Count <= VisibleOfferRows)
+                {
+                    OffersScroll.MaxHeight = DefaultOffersMaxHeight;
+                    return;
+                }
+                var last = rows[VisibleOfferRows - 1];
+                var bottom = last.TransformToAncestor(OffersScroll).Transform(new Point(0, last.ActualHeight)).Y
+                             + OffersScroll.VerticalOffset;
+                // A strip of the next offer shows that the list goes on.
+                OffersScroll.MaxHeight = Math.Max(120, Math.Min(DefaultOffersMaxHeight, bottom + 22));
+            }
+            catch (InvalidOperationException)
+            {
+                OffersScroll.MaxHeight = DefaultOffersMaxHeight;
+            }
         }
 
         private void RenderTabs(IReadOnlyList<string> keys)
@@ -356,7 +419,7 @@ namespace CustomerDisplay
 
         private void OnTopmostGuardTick(object? sender, EventArgs e)
         {
-            if (!_contentRendered) return;
+            if (!_contentRendered || _dragging) return;
             TryAnnounceDisplayed();
         }
 
@@ -424,10 +487,14 @@ namespace CustomerDisplay
                 return false;
             }
 
-            var point = PopupWindowPlacement.TopRight(
-                new PixelRect(area.Left, area.Top, area.Width, area.Height),
-                before.Width,
-                before.Height);
+            // Bottom-right by default (16.12.2026: the top right holds the receipt total), or where it was dragged.
+            var point = _dragging
+                ? new PixelPoint(before.Left, before.Top)
+                : PopupWindowPlacement.FromCornerOffset(
+                    new PixelRect(area.Left, area.Top, area.Width, area.Height),
+                    before.Width,
+                    before.Height,
+                    CornerOffset);
             if (!NativeMethods.SetWindowPos(
                     _hwnd,
                     NativeMethods.HwndTopmost,
@@ -559,6 +626,10 @@ namespace CustomerDisplay
             [return: MarshalAs(UnmanagedType.Bool)]
             internal static extern bool IsWindowVisible(IntPtr hwnd);
 
+            [DllImport("user32.dll", SetLastError = true)]
+            [return: MarshalAs(UnmanagedType.Bool)]
+            internal static extern bool GetCursorPos(out Point point);
+
             [DllImport("user32.dll")]
             [return: MarshalAs(UnmanagedType.Bool)]
             internal static extern bool IsIconic(IntPtr hwnd);
@@ -584,6 +655,61 @@ namespace CustomerDisplay
                 out uint dpiY);
         }
 
-        private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
+        private void OnCloseClick(object sender, RoutedEventArgs e)
+        {
+            DismissedByUser?.Invoke();
+            Close();
+        }
+
+        // Drag by the dark header. Moved through Win32 like the rest of the placement, so the window never takes
+        // the keyboard (scanner) focus from Standard-N.
+        private void OnHeaderMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (_hwnd == IntPtr.Zero || e.OriginalSource is DependencyObject source && IsInsideButton(source)) return;
+            if (!NativeMethods.GetCursorPos(out _dragStartCursor) || !NativeMethods.GetWindowRect(_hwnd, out _dragStartWindow)) return;
+            if (!HeaderBorder.CaptureMouse()) return;
+            _dragging = true;
+            _autoClose?.Stop();
+            e.Handled = true;
+        }
+
+        private void OnHeaderMouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_dragging || !NativeMethods.GetCursorPos(out var cursor)) return;
+            var area = TargetScreen().WorkingArea;
+            var point = PopupWindowPlacement.Clamp(
+                new PixelRect(area.Left, area.Top, area.Width, area.Height),
+                _dragStartWindow.Width,
+                _dragStartWindow.Height,
+                _dragStartWindow.Left + cursor.X - _dragStartCursor.X,
+                _dragStartWindow.Top + cursor.Y - _dragStartCursor.Y);
+            NativeMethods.SetWindowPos(_hwnd, NativeMethods.HwndTopmost, point.X, point.Y, 0, 0,
+                NativeMethods.SwpNoSize | NativeMethods.SwpNoActivate);
+        }
+
+        private void EndDrag()
+        {
+            if (!_dragging) return;
+            _dragging = false;
+            _autoClose?.Start();
+            if (!NativeMethods.GetWindowRect(_hwnd, out var rect)) return;
+            var area = TargetScreen().WorkingArea;
+            var offset = PopupWindowPlacement.CornerOffset(
+                new PixelRect(area.Left, area.Top, area.Width, area.Height),
+                new PixelRect(rect.Left, rect.Top, rect.Width, rect.Height));
+            s_cornerOffset = offset;
+            s_cornerOffsetLoaded = true;
+            PopupPositionStore.Save(PopupPositionStore.DefaultPath, offset);
+        }
+
+        private bool IsInsideButton(DependencyObject source)
+        {
+            for (var node = source; node != null && !ReferenceEquals(node, HeaderBorder);
+                 node = node is System.Windows.Media.Visual
+                     ? System.Windows.Media.VisualTreeHelper.GetParent(node)
+                     : LogicalTreeHelper.GetParent(node))
+                if (node is System.Windows.Controls.Primitives.ButtonBase) return true;
+            return false;
+        }
     }
 }
