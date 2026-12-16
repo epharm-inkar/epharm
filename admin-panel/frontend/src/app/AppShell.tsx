@@ -129,6 +129,11 @@ export function AppShell() {
       }).some((module) => module.items.some((item) => item.available && item.path === path))
     ) {
       setMobileSidebarLocation(null)
+      // «Помощник» is a page of its own: it opens in a new tab and the admin stays where it was.
+      if (path === '/helper') {
+        window.open(path, '_blank', 'noopener')
+        return
+      }
       // «Аналитика» and the report by pharmacist read one period from the address: it stays when switching.
       const samePeriod = path.startsWith('/dashboard') && location.pathname.startsWith('/dashboard')
       navigate({ pathname: path, search: samePeriod ? location.search : '' })

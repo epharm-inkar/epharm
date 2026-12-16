@@ -39,6 +39,23 @@ export default defineConfig([
     },
   },
   {
+    // The assistant studio is its own module: no admin components, layout or stores may leak into it (INK-542).
+    files: ['src/helper-app/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^@/(?!lib/api$)|^\\.\\./\\.\\./',
+              message: 'helper-app is a separate module: use only @/lib/api and its own files',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Playwright names its fixture continuation callback `use`; it is not a React Hook.
     files: ['e2e/**/*.{ts,tsx}'],
     languageOptions: {

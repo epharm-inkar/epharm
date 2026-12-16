@@ -17808,7 +17808,7 @@
       "repo": "epharm-inkar/epharm",
       "revision": "feat/ink-542-helper (INK-542, 14.12.2026)",
       "ui": [
-        "admin-panel/frontend/src/features/helper/HelperPage.tsx"
+        "admin-panel/frontend/src/helper-app/HelperApp.tsx"
       ],
       "api": [
         "GET /api/admin/helper/access",

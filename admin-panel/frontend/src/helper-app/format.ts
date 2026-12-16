@@ -1,4 +1,4 @@
-// Numbers as people read them: «3,8 млн ₸», «+12,5%». Pure, tested in format.test.ts.
+// Numbers as people read them: «3,8 млн ₸», «+12,5%». Pure, tested in studio.test.ts.
 
 export function growth(now: number, before: number): number | null {
   if (!before || before <= 0) return null
@@ -52,4 +52,24 @@ export function plural(n: number, one: string, few: string, many: string): strin
 export function pharmacyLabel(p: { number: string; city: string; address: string; name: string }): string {
   const place = [p.city, p.address].filter(Boolean).join(', ')
   return place || p.name
+}
+
+/** Growth → a colour on the red-amber-green scale, saturated at ±20%. */
+export function growthColor(p: number | null): string {
+  if (p === null) return 'rgb(148 163 184)'
+  const t = Math.max(-1, Math.min(1, p / 20))
+  const red = [255, 92, 112]
+  const amber = [255, 196, 87]
+  const green = [52, 224, 161]
+  const [from, to, k] = t < 0 ? [amber, red, -t] : [amber, green, t]
+  const mix = from.map((c, i) => Math.round(c + (to[i] - c) * k))
+  return `rgb(${mix[0]} ${mix[1]} ${mix[2]})`
+}
+
+export function compact(n: number): string {
+  const abs = Math.abs(n)
+  if (abs >= 1e9) return `${one(n / 1e9)} млрд`
+  if (abs >= 1e6) return `${one(n / 1e6)} млн`
+  if (abs >= 1e3) return `${one(n / 1e3)} тыс.`
+  return String(Math.round(n))
 }

@@ -1,9 +1,8 @@
-// The assistant for the head of the network, division heads and pharmacy network managers (INK-542, demo).
-// Mirrors kz.epharm.helper.HelperDtos.
+// Data of the assistant studio (INK-542): the real sales report from /api/admin/helper.
+// Mirrors kz.epharm.helper.HelperDtos. Complaints and listening on the studio are demo examples (demo.ts).
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import { useUiStore } from '@/app/store'
 
 export type HelperRole = 'director' | 'division' | 'manager' | 'pharmacy'
 
@@ -154,7 +153,7 @@ export interface HelperView {
 }
 
 const keys = {
-  access: (user?: string) => ['helper', 'access', user ?? ''] as const,
+  access: ['helper', 'access'] as const,
   people: ['helper', 'people'] as const,
   report: (v: HelperView) => ['helper', 'report', v.role, v.id ?? '', v.days] as const,
   brief: (v: HelperView) => ['helper', 'brief', v.role, v.id ?? '', v.days] as const,
@@ -164,11 +163,9 @@ const params = (v: HelperView) => ({ role: v.role, id: v.id ?? undefined, days: 
 
 /** Whether this account sees the assistant: the server decides (only the shared HQ account for the demo). */
 export function useHelperAccess() {
-  const user = useUiStore((s) => s.authedUser)
   return useQuery<HelperAccess>({
-    queryKey: keys.access(user?.id),
+    queryKey: keys.access,
     queryFn: ({ signal }) => api.get<HelperAccess>('/api/admin/helper/access', { signal }).then((r) => r.data),
-    enabled: !!user,
     staleTime: 5 * 60_000,
     retry: false,
   })
@@ -199,22 +196,6 @@ export function useHelperBrief(view: HelperView) {
       api.get<HelperBrief>('/api/admin/helper/brief', { params: params(view), timeout: 180_000 }).then((r) => r.data),
     staleTime: 10 * 60_000,
     retry: false,
-  })
-}
-
-export function useUpdateSignal() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: { id: string; status: SignalStatus; note?: string }) =>
-      api
-        .patch<HelperSignal>(`/api/admin/helper/signals/${encodeURIComponent(body.id)}`, {
-          status: body.status,
-          note: body.note ?? '',
-        })
-        .then((r) => r.data),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['helper', 'report'] })
-    },
   })
 }
 

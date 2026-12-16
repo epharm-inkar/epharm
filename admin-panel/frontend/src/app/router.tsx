@@ -21,7 +21,7 @@ const Dashboard = lazy(() => import('@/features/dashboard/DashboardPage'))
 const PharmacistReport = lazy(() => import('@/features/dashboard/PharmacistReportPage'))
 const PromoProductsReport = lazy(() => import('@/features/dashboard/PromoProductsPage'))
 const SalesReport = lazy(() => import('@/features/dashboard/SalesReportPage'))
-const Helper = lazy(() => import('@/features/helper/HelperPage'))
+const HelperApp = lazy(() => import('@/helper-app/HelperApp'))
 const CampaignReports = lazy(() => import('@/features/reports/CampaignReportsPage'))
 const Promo = lazy(() => import('@/features/promo/PromoPage'))
 const PromoDetail = lazy(() => import('@/features/promo/PromoDetailPage'))
@@ -108,11 +108,12 @@ export function AppRouter() {
 
       {/* Private — всё за RequireAuth → AppShell с Sidebar + Topbar */}
       <Route element={<RequireAuth />}>
+        {/* «Помощник» is a page of its own, without the admin shell (INK-542). */}
+        <Route path="/helper" element={withSuspense(<HelperApp />)} />
         <Route element={<AppShell />}>
           <Route path="/account" element={withSuspense(<AccountProfile />)} />
           <Route path="/dashboard" element={protectedPage('dashboard', <Dashboard />)} />
           <Route path="/dashboard/sales" element={protectedPage('dashboard', <SalesReport />)} />
-          <Route path="/helper" element={protectedPage('dashboard', <Helper />)} />
           <Route
             path="/dashboard/pharmacists"
             element={protectedPage('dashboard', <PharmacistReport />)}
