@@ -425,6 +425,8 @@ namespace CustomerDisplay
 
         private void OnClosed(object? sender, EventArgs e)
         {
+            // A popup closed while it is being dragged must not restart its auto-close timer in EndDrag.
+            _dragging = false;
             _topmostGuard.Stop();
             _autoClose?.Stop();
             _autoScroll.Stop();
