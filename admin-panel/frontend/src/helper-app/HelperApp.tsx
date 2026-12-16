@@ -4,37 +4,36 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import './studio.css'
-import { useHelperAccess, useHelperBrief, useHelperPeople, useHelperReport, type HelperPharmacy, type HelperRole } from './api'
+import { useHelperAccess, useHelperBrief, useHelperPeople, useHelperReport, type HelperRole } from './api'
 import { AiKeyForm, Modal, RolePicker } from './Chrome'
-import { telegramText } from './digest'
+import { periodText } from './period'
 import { demoListening, demoReviews } from './demo'
 import type { Group, Section, View } from './model'
 import { Listening } from './screens/Listening'
-import { Network } from './screens/Network'
 import { Products } from './screens/Products'
-import { Today } from './screens/Today'
+import { Sales } from './screens/Sales'
 import { Voice } from './screens/Voice'
 
 const SECTIONS: { id: Section; title: string; short: string; icon: string }[] = [
-  { id: 'today', title: 'Сегодня', short: 'Сегодня', icon: '◉' },
-  { id: 'network', title: 'Дивизионы', short: 'Сеть', icon: '▦' },
+  { id: 'sales', title: 'Продажи', short: 'Продажи', icon: '◉' },
   { id: 'products', title: 'Товары', short: 'Товары', icon: '◆' },
-  { id: 'voice', title: 'Голос клиента', short: 'Отзывы', icon: '★' },
-  { id: 'listening', title: 'Прослушка', short: 'Эфир', icon: '◖' },
+  { id: 'voice', title: 'Отзывы', short: 'Отзывы', icon: '★' },
+  { id: 'listening', title: 'Прослушка', short: 'Прослушка', icon: '◖' },
 ]
 const ROLES: HelperRole[] = ['director', 'division', 'manager', 'pharmacy']
 
 function readView(sp: URLSearchParams): { view: View; section: Section } {
   const role = (ROLES as string[]).includes(sp.get('role') ?? '') ? (sp.get('role') as HelperRole) : 'director'
   const id = role === 'director' ? null : sp.get('id')
-  const section = (SECTIONS.find((s) => s.id === sp.get('s'))?.id ?? 'today') as Section
+  const section = (SECTIONS.find((s) => s.id === sp.get('s'))?.id ?? 'sales') as Section
   return { view: { role: id || role === 'director' ? role : 'director', id, days: sp.get('days') === '28' ? 28 : 7 }, section }
 }
 
 export default function HelperApp() {
   const [sp, setSp] = useSearchParams()
   const { view, section } = readView(sp)
-  const [modal, setModal] = useState<'tg' | 'ai' | null>(null)
+  const [aiOpen, setAiOpen] = useState(false)
+  const setup = sp.get('setup') === '1'
   const access = useHelperAccess()
   const people = useHelperPeople()
   const report = useHelperReport(view)
@@ -44,17 +43,17 @@ export default function HelperApp() {
     (next: Partial<View> & { s?: Section }) => {
       const merged = { ...view, s: section, ...next }
       const q = new URLSearchParams()
-      if (merged.s !== 'today') q.set('s', merged.s)
+      if (merged.s !== 'sales') q.set('s', merged.s)
+      if (sp.get('setup')) q.set('setup', '1')
       if (merged.role !== 'director') q.set('role', merged.role)
       if (merged.id) q.set('id', merged.id)
       if (merged.days === 28) q.set('days', '28')
       setSp(q)
       document.querySelector('.hs')?.scrollTo({ top: 0, behavior: 'smooth' })
     },
-    [view, section, setSp],
+    [view, section, setSp, sp],
   )
   const openGroup = useCallback((g: Group) => set({ role: g.role, id: g.id }), [set])
-  const openPharmacy = useCallback((p: HelperPharmacy) => set({ role: 'pharmacy', id: String(p.profileId), s: 'today' }), [set])
 
   const data = report.data
   const seed = `${view.role}|${view.id ?? ''}`
@@ -100,7 +99,7 @@ export default function HelperApp() {
         <div>
           <h1 className="hs-h1">{SECTIONS.find((s) => s.id === section)?.title}</h1>
           <p className="hs-sub">
-            {data ? `${data.scope.title}${data.scope.subtitle ? ` · ${data.scope.subtitle}` : ''}` : 'Собираю данные…'}
+            {data ? `${data.scope.title} · ${periodText(data).sentence}` : 'Собираю данные…'}
             {section === 'voice' || section === 'listening' ? ' · пример, как это будет работать' : ''}
           </p>
         </div>
@@ -109,8 +108,7 @@ export default function HelperApp() {
             <button aria-pressed={view.days === 7} onClick={() => set({ days: 7 })}>7 дней</button>
             <button aria-pressed={view.days === 28} onClick={() => set({ days: 28 })}>28 дней</button>
           </div>
-          <button className="hs-chip" onClick={() => setModal('tg')} disabled={!data}>Как придёт в Telegram</button>
-          {access.data && !access.data.ai?.connected && <button className="hs-chip" onClick={() => setModal('ai')}>Подключить ИИ</button>}
+          {setup && <button className="hs-chip" onClick={() => setAiOpen(true)}>{access.data?.ai?.connected ? 'Ключ ИИ подключён' : 'Подключить ИИ'}</button>}
         </div>
       </div>
 
@@ -127,10 +125,7 @@ export default function HelperApp() {
         </div>
       ) : (
         <main style={{ opacity: stale ? 0.55 : 1, transition: 'opacity .3s' }} key={`${seed}|${view.days}|${section}`}>
-          {section === 'today' && (
-            <Today report={data} brief={brief.data} briefLoading={brief.isLoading} reviews={reviews} listening={listening} go={(s) => set({ s })} openGroup={openGroup} openPharmacy={openPharmacy} />
-          )}
-          {section === 'network' && <Network report={data} openGroup={openGroup} openPharmacy={openPharmacy} />}
+          {section === 'sales' && <Sales report={data} brief={brief.data} go={(s) => set({ s })} openGroup={openGroup} />}
           {section === 'products' && <Products report={data} />}
           {section === 'voice' && <Voice initial={reviews} />}
           {section === 'listening' && <Listening data={listening} />}
@@ -139,20 +134,9 @@ export default function HelperApp() {
 
       <Tabs section={section} go={(id) => set({ s: id })} fresh={reviews.some((r) => r.status === 'new')} bottom />
 
-      {modal === 'tg' && data && (
-        <Modal title="Утренняя рассылка в Telegram" onClose={() => setModal(null)}>
-          <div style={{ background: 'linear-gradient(160deg,#0f1a26,#17212b)', borderRadius: 22, padding: 16 }}>
-            <div className="hs-muted" style={{ fontSize: 12, marginBottom: 8 }}>Помощник ePharm · бот · 09:00</div>
-            <div className="hs-tg">{telegramText(data, brief.data)}</div>
-          </div>
-          <p className="hs-muted" style={{ fontSize: 13, marginBottom: 0 }}>
-            Каждое утро каждому руководителю своя сводка: директору по сети, дивизионеру по дивизиону, МАС по его аптекам. Так же уходит на почту.
-          </p>
-        </Modal>
-      )}
-      {modal === 'ai' && (
-        <Modal title="Подключить ИИ" onClose={() => setModal(null)}>
-          <AiKeyForm onDone={() => setModal(null)} />
+      {aiOpen && (
+        <Modal title="Подключить ИИ" onClose={() => setAiOpen(false)}>
+          <AiKeyForm onDone={() => setAiOpen(false)} />
         </Modal>
       )}
     </Studio>

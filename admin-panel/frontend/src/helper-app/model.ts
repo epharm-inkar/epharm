@@ -2,9 +2,10 @@
 
 import type { HelperPharmacy, HelperReport, HelperRole } from './api'
 import { growth } from './format'
-import type { Cluster, Star } from './viz/Constellation'
+import { cityPoint } from './geo'
+import type { MapCity } from './viz/KzMap'
 
-export type Section = 'today' | 'network' | 'products' | 'voice' | 'listening'
+export type Section = 'sales' | 'products' | 'voice' | 'listening'
 
 export interface View {
   role: HelperRole
@@ -62,32 +63,34 @@ export function groupsOf(report: HelperReport): Group[] {
   return groups.sort((a, b) => (role === 'director' ? Number(a.id) - Number(b.id) || a.id.localeCompare(b.id) : b.amount - a.amount))
 }
 
-export function pharmacyStar(p: HelperPharmacy, pick?: (p: HelperPharmacy) => void): Star {
-  return {
-    id: `p${p.profileId}`,
-    label: p.number,
-    hint: `Аптека № ${p.number}${p.city ? ` · ${p.city}` : ''}`,
-    growth: pharmacyGrowth(p),
-    amount: p.figures.amount,
-    onPick: pick ? () => pick(p) : undefined,
-  }
-}
-
-export function clustersOf(groups: Group[], openGroup: (g: Group) => void, openPharmacy: (p: HelperPharmacy) => void): Cluster[] {
-  return groups.map((g) => ({
-    id: `g${g.id}`,
-    label: g.short,
-    hint: g.person && g.role === 'division' ? `${g.title} · ${g.person}` : g.title,
-    growth: g.growth,
-    amount: g.amount,
-    onPick: g.role === 'pharmacy' || g.id === '—' ? undefined : () => openGroup(g),
-    members: g.pharmacies.map((p) => pharmacyStar(p, openPharmacy)),
-  }))
-}
-
 /** Where a finding of the AI leads in the studio. */
 export function sectionOfTab(tab: string): Section {
-  if (tab === 'pharmacies') return 'network'
+  if (tab === 'pharmacies') return 'sales'
   if (tab === 'signals') return 'voice'
   return 'products'
+}
+
+export interface City extends MapCity {
+  list: HelperPharmacy[]
+  before: number
+}
+
+/** Pharmacies of the view by city; towns missing from the map's list come back apart. */
+export function citiesOf(pharmacies: HelperPharmacy[]): { mapped: City[]; unmapped: City[] } {
+  const by = new Map<string, HelperPharmacy[]>()
+  pharmacies.forEach((p) => {
+    const name = p.city || 'Город не указан'
+    by.set(name, [...(by.get(name) ?? []), p])
+  })
+  const mapped: City[] = []
+  const unmapped: City[] = []
+  by.forEach((list, name) => {
+    const amount = list.reduce((s, p) => s + p.figures.amount, 0)
+    const before = list.reduce((s, p) => s + p.figures.amountBefore, 0)
+    const pt = cityPoint(name)
+    const city: City = { name, x: pt?.x ?? 0, y: pt?.y ?? 0, amount, before, growth: growth(amount, before), pharmacies: list.length, list }
+    if (pt) mapped.push(city)
+    else unmapped.push(city)
+  })
+  return { mapped, unmapped }
 }
