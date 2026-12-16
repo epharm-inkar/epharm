@@ -66,6 +66,7 @@
     <Compile Include="..\App\Services\FulfillmentRetrySchedule.cs" Link="Services\FulfillmentRetrySchedule.cs" />
     <Compile Include="..\App\Services\PharmacistNoticeCoordinator.cs" Link="Services\PharmacistNoticeCoordinator.cs" />
     <Compile Include="..\App\Services\PopupWindowPlacement.cs" Link="Services\PopupWindowPlacement.cs" />
+    <Compile Include="..\App\Services\PopupPositionStore.cs" Link="Services\PopupPositionStore.cs" />
     <Compile Include="..\App\Services\RecommendationTriggerBinding.cs" Link="Services\RecommendationTriggerBinding.cs" />
     <Compile Include="..\App\Services\ReceiptRecommendationChange.cs" Link="Services\ReceiptRecommendationChange.cs" />
     <Compile Include="..\App\Services\ReceiptObservationGate.cs" Link="Services\ReceiptObservationGate.cs" />
