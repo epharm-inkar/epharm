@@ -118,6 +118,10 @@ class HelperIntegrationTest {
             "INSERT INTO helper_signals (id, source, standardn_profile_id, place, received_at, topic, text) VALUES " +
                 "('sig-test-301', 'site', 990301, 'Павлодар, Горького 29', now(), 'Выдали не тот товар', 'Выдали № 30 вместо № 100')",
         )
+        // Today is still being read (not final): the report must end yesterday, not set half a day against a whole one.
+        val today = yesterday.plusDays(1)
+        jdbc.update("INSERT INTO sn_sales_days (day, read_at, receipts, final) VALUES (?, now(), 3, false)", Date.valueOf(today))
+        PHARMACIES.forEach { profile -> sale(today, profile, listOf(PARA to 1_000L)) }
         head = bearer("helper-head@epharm.test", AdminRole.HQ_HEAD)
         other = bearer("helper-other@epharm.test", AdminRole.HQ_HEAD)
     }

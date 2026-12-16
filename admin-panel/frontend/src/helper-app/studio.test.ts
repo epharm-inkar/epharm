@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { HelperPharmacy, HelperReport } from './api'
 import { demoListening, demoReviews } from './demo'
-import { telegramText } from './digest'
 import { growth, growthColor, money, plural, signed } from './format'
-import { groupsOf, initials, sectionOfTab } from './model'
-import { layout } from './viz/layout'
+import { cityPoint, frame, normalizeCity } from './geo'
+import { citiesOf, groupsOf, initials, sectionOfTab } from './model'
+import { periodText } from './period'
 
 const ph = (id: number, division: number, manager: string, now: number, before: number): HelperPharmacy => ({
   profileId: id,
@@ -71,20 +71,28 @@ describe('studio model', () => {
     expect(sectionOfTab('gaps')).toBe('products')
   })
 
-  it('places every pharmacy of the constellation inside the picture', () => {
-    const clusters = groupsOf(report('director')).map((g) => ({
-      id: g.id, label: g.short, hint: g.title, growth: g.growth, amount: g.amount,
-      members: g.pharmacies.map((p) => ({ id: String(p.profileId), label: p.number, hint: '', growth: null, amount: p.figures.amount })),
-    }))
-    const { inner, outer } = layout(clusters)
-    expect(inner).toHaveLength(2)
-    expect(outer).toHaveLength(3)
-    outer.forEach((p) => {
-      expect(p.x).toBeGreaterThan(0)
-      expect(p.x).toBeLessThan(760)
-      expect(p.y).toBeGreaterThan(0)
-      expect(p.y).toBeLessThan(640)
-    })
+  it('puts cities on the map and keeps unknown towns apart', () => {
+    expect(normalizeCity('г. Нур-Султан')).toBe('нур-султан')
+    expect(cityPoint('г. Нур-Султан')).toEqual(cityPoint('Астана'))
+    expect(cityPoint('Өскемен')).toEqual(cityPoint('Усть-Каменогорск'))
+    expect(cityPoint('Атлантида')).toBeNull()
+    const { mapped, unmapped } = citiesOf([...pharmacies, { ...pharmacies[0], profileId: 9, city: 'Атлантида' }])
+    expect(mapped.map((c) => [c.name, c.pharmacies])).toEqual([['Павлодар', 2], ['Астана', 1]])
+    expect(mapped[0].growth).toBe(10)
+    expect(unmapped.map((c) => c.name)).toEqual(['Атлантида'])
+  })
+
+  it('shows the whole country for the network and zooms in on one region', () => {
+    const whole = frame([])
+    const one = frame([{ name: 'Павлодар', ...cityPoint('Павлодар')!, amount: 1, growth: 0, pharmacies: 1 }])
+    expect(one.w).toBeLessThan(whole.w / 2)
+    expect(one.w / one.h).toBeCloseTo(whole.w / whole.h, 3)
+  })
+
+  it('names both periods in words', () => {
+    const p = periodText({ days: 7, from: '2026-12-08', to: '2026-12-14', previousFrom: '2026-12-01', previousTo: '2026-12-07' })
+    expect(p.sentence).toBe('Неделя 8–14 декабря по сравнению с неделей 1–7 декабря')
+    expect(periodText({ days: 28, from: '2026-11-17', to: '2026-12-14', previousFrom: '2026-10-20', previousTo: '2026-11-16' }).now).toBe('17 ноября – 14 декабря')
   })
 })
 
@@ -108,9 +116,28 @@ describe('studio demo examples', () => {
     expect(demoListening([], 'x').scores).toEqual({ promo: 0, upsell: 0, polite: 0 })
   })
 
-  it('write the Telegram digest from the real figures', () => {
-    const text = telegramText(report('director'), { engine: 'rules', headline: 'Сеть просела', findings: [{ kind: 'drop', title: 'Аптека 2', text: '', action: 'Позвонить МАС', tab: 'pharmacies' }], dataTo: '', generatedAt: '', aiError: null })
-    expect(text).toContain('Выручка 290 ₸ (−3,3%)')
-    expect(text).toContain('1) Аптека 2: Позвонить МАС')
+})
+
+describe('studio table', () => {
+  it('sorts down, then up, then back to its own order', async () => {
+    const { nextSort, sortRows } = await import('./sort')
+    const rows = [{ n: 'b', v: 2 }, { n: 'a', v: 3 }, { n: 'c', v: 1 }]
+    let s = nextSort<'v' | 'n'>(null, 'v')
+    expect(sortRows(rows, s).map((r) => r.v)).toEqual([3, 2, 1])
+    s = nextSort(s, 'v')
+    expect(sortRows(rows, s).map((r) => r.v)).toEqual([1, 2, 3])
+    s = nextSort(s, 'v')
+    expect(s).toBeNull()
+    expect(sortRows(rows, s)).toBe(rows)
+  })
+
+  it('gives every row steady demo service figures in range', async () => {
+    const { serviceOf } = await import('./demo')
+    expect(serviceOf('division3', 9)).toEqual(serviceOf('division3', 9))
+    const x = serviceOf('p1', -20)
+    expect(x.rating).toBeGreaterThanOrEqual(3.4)
+    expect(x.rating).toBeLessThanOrEqual(4.9)
+    expect(x.complaints).toBeGreaterThanOrEqual(0)
+    expect(x.polite).toBeLessThanOrEqual(98)
   })
 })

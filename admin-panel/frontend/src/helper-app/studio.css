@@ -59,7 +59,7 @@
 .hs-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
 .hs-orb { width: 28px; height: 28px; border-radius: 50%; background: conic-gradient(from 200deg, #a78bfa, #6cc6ff, #34e0a1, #a78bfa); box-shadow: 0 0 18px rgba(167,139,250,0.7); animation: hs-spin 8s linear infinite; }
 @keyframes hs-spin { to { transform: rotate(360deg); } }
-.hs-bottom { display: none; }
+.hs-tabs.hs-bottom { display: none; }
 .hs-tabs { display: flex; gap: 2px; margin: 0 auto; padding: 4px; border-radius: 999px; background: rgba(0,0,0,0.25); }
 .hs-tab { display: flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--ink-2); transition: background .2s, color .2s; white-space: nowrap; }
 .hs-tab:hover { color: var(--ink); }
@@ -202,7 +202,7 @@
   .hs-wrap { padding: 12px 14px 120px; }
   .hs-hero, .hs-cols-3, .hs-cols-4, .hs-cols-2, .hs-flow { grid-template-columns: minmax(0, 1fr); }
   .hs-top .hs-tabs { display: none; }
-  .hs-bottom { display: flex; position: fixed; left: 10px; right: 10px; bottom: 12px; z-index: 40; margin: 0; justify-content: space-between; padding: 6px; background: rgba(14,18,34,0.72); border: 1px solid var(--edge); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); }
+  .hs-tabs.hs-bottom { display: flex; position: fixed; left: 10px; right: 10px; bottom: 12px; z-index: 40; margin: 0; justify-content: space-between; padding: 6px; background: rgba(14,18,34,0.72); border: 1px solid var(--edge); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); }
   .hs-tab { flex-direction: column; gap: 3px; padding: 7px 4px; font-size: 10.5px; flex: 1; justify-content: center; }
   .hs-top { gap: 8px; padding: 6px 6px 6px 12px; }
   .hs-top-right { margin-left: auto; min-width: 0; }
@@ -220,3 +220,27 @@
 @media (prefers-reduced-motion: reduce) {
   .hs *, .hs *::before, .hs *::after { animation: none !important; transition: none !important; }
 }
+
+/* Plain lists of the simple view (16.12.2026): rows of cities, pharmacies, divisions. */
+.hs-rows { display: flex; flex-direction: column; }
+.hs-rowbtn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; padding: 11px 4px; border-bottom: 1px solid rgba(255,255,255,0.07); font-size: 15px; }
+.hs-rowbtn:last-child { border-bottom: 0; }
+button.hs-rowbtn:hover { background: rgba(255,255,255,0.05); }
+.hs-link { color: var(--sky); font-weight: 700; font-size: 14px; }
+.hs-city { cursor: pointer; animation: hs-rise .5s both; }
+.hs-city:focus-visible circle { stroke: #fff; }
+
+/* The Excel-like table: sales next to reviews and listening. */
+.hs-table-wrap { overflow-x: auto; margin: 0 -6px; }
+.hs-table { width: 100%; border-collapse: collapse; font-size: 15px; white-space: nowrap; }
+.hs-table th { text-align: right; font-size: 12px; font-weight: 700; color: var(--ink-3); padding: 0 10px 10px; vertical-align: bottom; }
+.hs-table th:first-child, .hs-table td:first-child { text-align: left; }
+.hs-table th button { font-weight: 700; text-align: inherit; white-space: normal; max-width: 110px; }
+.hs-table th:first-child button { max-width: none; }
+.hs-table th.demo { color: #c4b5fd; }
+.hs-table td { text-align: right; padding: 12px 10px; border-top: 1px solid rgba(255,255,255,0.07); }
+.hs-table td.demo { background: rgba(167,139,250,0.06); }
+.hs-table tr.click { cursor: pointer; }
+.hs-table tr.click:hover td { background: rgba(255,255,255,0.06); }
+.hs-table tfoot td { border-top: 1px solid rgba(255,255,255,0.25); }
+@media (max-width: 900px) { .hs-table { font-size: 14px; } .hs-table .wide { display: none; } .hs-table td:first-child .hs-muted { display: none; } }

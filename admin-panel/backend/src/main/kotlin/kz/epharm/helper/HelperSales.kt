@@ -28,9 +28,16 @@ data class HelperProductRow(
 @Component
 class HelperSales(private val jdbc: NamedParameterJdbcTemplate) {
 
-    /** The last day held, null before the first read. */
+    /**
+     * The last closed day, null before the first read. Today's day is read while the pharmacies still trade; counting it
+     * set half a day against a whole one and painted the whole network red (owner, 16.12.2026: «везде просадка»).
+     * Until a first day closes the last read day is used.
+     */
     fun lastDay(): LocalDate? =
-        jdbc.query("SELECT max(day) d FROM sn_sales_days", MapSqlParameterSource()) { rs, _ -> rs.getDate("d")?.toLocalDate() }
+        jdbc.query(
+            "SELECT coalesce(max(day) FILTER (WHERE final), max(day)) d FROM sn_sales_days",
+            MapSqlParameterSource(),
+        ) { rs, _ -> rs.getDate("d")?.toLocalDate() }
             .firstOrNull()
 
     fun heldDays(from: LocalDate, to: LocalDate): Int =

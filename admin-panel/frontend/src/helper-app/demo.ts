@@ -203,3 +203,16 @@ export const DIALOG_COUNT = DIALOGS.length
 export function dialogAt(i: number): { lines: DialogLine[]; advice: string } {
   return DIALOGS[((i % DIALOGS.length) + DIALOGS.length) % DIALOGS.length]
 }
+
+/** Demo service figures of one row of the table: rating in reviews, unanswered complaints, the listening scores.
+ *  Steady for the same row and a little better where sales grow, so the example tells one story. */
+export function serviceOf(key: string, growthPct: number | null): { rating: number; complaints: number; promo: number; polite: number } {
+  const r = rng(`service|${key}`)
+  const lift = Math.max(-15, Math.min(15, growthPct ?? 0)) / 15
+  return {
+    rating: Math.round(Math.max(3.4, Math.min(4.9, 4.3 + lift * 0.35 + (r() - 0.5) * 0.5)) * 10) / 10,
+    complaints: Math.max(0, Math.round(1.6 - lift * 1.5 + (r() - 0.4) * 2.5)),
+    promo: Math.round(Math.max(18, Math.min(85, 48 + lift * 15 + (r() - 0.5) * 24))),
+    polite: Math.round(Math.max(70, Math.min(98, 88 + lift * 5 + (r() - 0.5) * 10))),
+  }
+}
