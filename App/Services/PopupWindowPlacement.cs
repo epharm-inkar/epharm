@@ -56,6 +56,38 @@ internal static class PopupWindowPlacement
         return new PixelPoint(Math.Max(workArea.Left, x), Math.Max(workArea.Top, y));
     }
 
+    /// <summary>
+    /// The popup's place: <paramref name="cornerOffset"/> pixels from the bottom-right corner of the work area
+    /// (where the pharmacist dragged it), or the bottom-right corner with the default margin. Always fully on
+    /// the screen, also after a smaller screen or a taller popup.
+    /// </summary>
+    public static PixelPoint FromCornerOffset(
+        PixelRect workArea,
+        int windowWidth,
+        int windowHeight,
+        PixelPoint? cornerOffset,
+        int marginPixels = DefaultMarginPixels)
+    {
+        if (cornerOffset is not { } offset) return BottomRight(workArea, windowWidth, windowHeight, marginPixels);
+        return Clamp(workArea, windowWidth, windowHeight,
+            workArea.Right - Math.Max(1, windowWidth) - offset.X,
+            workArea.Bottom - Math.Max(1, windowHeight) - offset.Y);
+    }
+
+    /// <summary>The gap between the window's bottom-right corner and the work area's, never negative.</summary>
+    public static PixelPoint CornerOffset(PixelRect workArea, PixelRect window) =>
+        new(Math.Max(0, workArea.Right - window.Right), Math.Max(0, workArea.Bottom - window.Bottom));
+
+    /// <summary>Keeps a window of this size fully inside the work area (its top-left wins on a too small screen).</summary>
+    public static PixelPoint Clamp(PixelRect workArea, int windowWidth, int windowHeight, int x, int y)
+    {
+        windowWidth = Math.Max(1, windowWidth);
+        windowHeight = Math.Max(1, windowHeight);
+        x = Math.Max(workArea.Left, Math.Min(x, workArea.Right - windowWidth));
+        y = Math.Max(workArea.Top, Math.Min(y, workArea.Bottom - windowHeight));
+        return new PixelPoint(x, y);
+    }
+
     public static PixelPoint TopRight(
         PixelRect workArea,
         int windowWidth,

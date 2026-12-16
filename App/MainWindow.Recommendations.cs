@@ -59,6 +59,11 @@ namespace CustomerDisplay
         // автоматически вычищается, когда исходного товара больше нет в корзине.
         private readonly Dictionary<string, ShownRecommendationState> _shownRecommendations = new();
 
+        // Offers the pharmacist closed with × (16.12.2026, Саша: «если закрыть, заново его открывает»): pairs of
+        // basket product and offered product. They stay closed until the receipt ends; a product scanned later
+        // still opens its own offers, and «Подсказки по чеку» in the ePharm menu still shows everything.
+        private readonly HashSet<string> _dismissedOffers = new(StringComparer.Ordinal);
+
         // Конфликты, уже показанные в этом чеке (подпись = kind+триггер+ruleIds) — чтобы
         // баннер «недоступно» не всплывал повторно на каждое изменение корзины.
         private readonly Dictionary<string, string?> _shownConflictSigs = new();
@@ -423,8 +428,10 @@ namespace CustomerDisplay
                 {
                     if (token.IsCancellationRequested) return;
                     var conflicts = responseConflicts.Where(c => c != null && !ConflictShown(c)).ToList();
+                    var notDismissed = recommendations
+                        .Where(r => !_dismissedOffers.Contains(RecommendationPopupModelBuilder.DismissKey(r))).ToList();
                     var recs = RecommendationVisibility.Reconcile(
-                        _recoWindow?.Recommendations ?? _unconfirmedRecommendations, recommendations, RecommendationShown);
+                        _recoWindow?.Recommendations ?? _unconfirmedRecommendations, notDismissed, RecommendationShown);
                     _unconfirmedRecommendations.Clear();
                     _displayScannedItem = scannedItem;
                     if (conflicts.Count > 0) ShowConflicts(conflicts);
@@ -629,6 +636,12 @@ namespace CustomerDisplay
             _recoWindow = win;
             previous?.Close();
             win.Expired += () => _unconfirmedRecommendations = win.Recommendations.ToList();
+            win.DismissedByUser += () =>
+            {
+                foreach (var r in win.Recommendations) _dismissedOffers.Add(RecommendationPopupModelBuilder.DismissKey(r));
+                _unconfirmedRecommendations.Clear();
+                Log($"POSM popup закрыт фармацевтом: {win.Recommendations.Count} подсказок не всплывут снова до конца чека");
+            };
             win.Displayed += diagnostics =>
             {
                 // Only the open product tab is on screen; other tabs count once they are opened.
@@ -830,6 +843,9 @@ namespace CustomerDisplay
             _unconfirmedRecommendations.Clear();
             _shownConflictSigs.Clear();
             _receiptOffers.Clear();
+            _dismissedOffers.Clear();
+            // A new receipt: offers with the same bonus get a new order, so every manufacturer gets the top rows.
+            RecommendationPopupModelBuilder.TieSeed = new Random().Next();
         }
 
         /// <summary>Every offer of the current receipt from the last server answer, for «Подсказки по чеку».</summary>

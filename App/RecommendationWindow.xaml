@@ -151,8 +151,9 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
+            <!-- Drag by the header (16.12.2026); the till remembers the place for the next popup. -->
             <Border x:Name="HeaderBorder" Grid.Row="0" Background="{StaticResource Header}" CornerRadius="15,15,0,0"
-                    Padding="16,8,9,9">
+                    Padding="16,8,9,9" Cursor="SizeAll" ToolTip="Перетащите окно, куда удобно">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>

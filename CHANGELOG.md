@@ -7,6 +7,12 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Changed
 
+- POSM 1.1.2: the offer popup opens in the bottom-right corner instead of over the receipt total, can be dragged by
+  its header and opens where it was left (`%LOCALAPPDATA%\Epharm\popup-position.json`, the gap to the bottom-right
+  corner); the list shows three offers and scrolls for the rest; offers go by bonus, the biggest first, equal bonuses
+  in a new order for every receipt; offers closed with × do not open again in the same receipt (a product scanned
+  later still opens its own; «Подсказки по чеку» shows everything). Owner and Саша 16.12.2026: the card covered the
+  order and came back after ×.
 - POSM 1.1.0: the till code also builds for Windows 7 (.NET Framework 4.8, x86, `App.Win7`, update platform
   `win7-x86`); shared code no longer uses APIs that .NET Framework lacks (compat helpers, P-256 signature check). The
   Windows 10/11 till keeps its behaviour and windows. The Windows 7 package is not published until the server offers a
