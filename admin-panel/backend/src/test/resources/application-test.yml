@@ -20,6 +20,8 @@ app:
   analytics:
     # The job writes outside the tests' rolled-back transactions and would wait for their rows.
     pharmacist-sales-initial-delay-ms: 86400000
+    # The promo warm-up reads receipts outside the tests' transactions too.
+    promo-warmup-initial-delay-ms: 86400000
   public-base-url: http://localhost
   helper:
     # The assistant demo (INK-542): its own test account; the warm-up would read sales under other tests.

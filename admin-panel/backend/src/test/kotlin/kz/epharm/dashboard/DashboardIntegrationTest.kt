@@ -394,6 +394,22 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$.promo.daily.length()").value(1))
             .andExpect(jsonPath("$.promo.daily[0].packs").value(2.0))
             .andExpect(jsonPath("$.promo.daily[0].receipts").value(2))
+        // 17.12.2026: a period is added up from its days (scanned a week at a time); the same pharmacy on two days is
+        // still one pharmacy, receipts and packs add up.
+        mockMvc.perform(
+            get("/api/admin/dashboard/summary").param("from", today.minusDays(20).toString()).param("to", today.toString())
+                .header("Authorization", bearer),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.promo.receipts").value(3))
+            .andExpect(jsonPath("$.promo.promoReceipts").value(2))
+            .andExpect(jsonPath("$.promo.packs").value(3.0))
+            .andExpect(jsonPath("$.promo.bonus").value(300))
+            .andExpect(jsonPath("$.promo.pharmacies").value(1))
+            .andExpect(jsonPath("$.promo.pharmacists").value(1))
+            .andExpect(jsonPath("$.promo.daily.length()").value(21))
+            .andExpect(jsonPath("$.promo.daily[0].promoReceipts").value(1))
+            .andExpect(jsonPath("$.promo.daily[20].promoReceipts").value(1))
         jdbcTemplate.update("DELETE FROM promos WHERE id LIKE 'pr_dash_%'")
     }
 
