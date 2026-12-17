@@ -6,6 +6,7 @@ import type { HelperBrief, HelperPharmacy, HelperReport } from '../api'
 import { growth, growthColor, money, plural, signed } from '../format'
 import { citiesOf, pharmacyGrowth, type City, type Group, type Section, sectionOfTab } from '../model'
 import { periodText } from '../period'
+import { DailyBars, Share, Stack } from '../viz/Charts'
 import { KzMap } from '../viz/KzMap'
 import { NetworkTable } from './NetworkTable'
 import { ProductTable } from './ProductTable'
@@ -20,28 +21,13 @@ interface Props {
 }
 
 export function Sales({ report, brief, briefLoading, go, openGroup, openProduct }: Props) {
-  const period = periodText(report)
-  const t = report.totals
-  const g = growth(t.amount, t.amountBefore)
   const level = report.scope.role === 'director' ? 'дивизионам' : report.scope.role === 'division' ? 'МАС' : 'аптекам'
 
   return (
     <>
       <WhatsWrong brief={brief} loading={briefLoading} go={go} />
 
-      <section className="hs-section">
-        <div className="hs-total">
-          <span className="big">{money(t.amount)}</span>
-          <span className="chg" style={{ color: growthColor(g) }}>{signed(g)}</span>
-        </div>
-        <p className="hs-total-sub">
-          Выручка за {period.now}. {period.beforeShort[0].toUpperCase() + period.beforeShort.slice(1)} ({period.before}) было {money(t.amountBefore)}
-        </p>
-        <p className="hs-faint" style={{ marginTop: '0.3em' }}>
-          {t.receipts.toLocaleString('ru-RU')} чеков · промо {money(t.promoAmount)} ({signed(growth(t.promoAmount, t.promoAmountBefore))}) ·{' '}
-          {report.scope.pharmacies} {plural(report.scope.pharmacies, 'аптека', 'аптеки', 'аптек')}
-        </p>
-      </section>
+      <Kpis report={report} />
 
       <section className="hs-section">
         <h2>По {level}</h2>
@@ -193,5 +179,66 @@ function PharmacyRows({ list }: { list: HelperPharmacy[] }) {
         </tbody>
       </table>
     </div>
+  )
+}
+
+// The figures as cards, each with its question (owner's notes 17.12.2026): the revenue large with its days,
+// then receipts, promo share and how many pharmacies fell, smaller.
+function Kpis({ report }: { report: HelperReport }) {
+  const period = periodText(report)
+  const t = report.totals
+  const g = growth(t.amount, t.amountBefore)
+  const avg = t.receipts > 0 ? t.amount / t.receipts : 0
+  const avgBefore = t.receiptsBefore > 0 ? t.amountBefore / t.receiptsBefore : 0
+  const share = t.amount > 0 ? t.promoAmount / t.amount : 0
+  const shareBefore = t.amountBefore > 0 ? t.promoAmountBefore / t.amountBefore : null
+  const pct = (x: number) => (x * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
+  let up = 0, flat = 0, down = 0
+  for (const p of report.pharmacies) {
+    const x = pharmacyGrowth(p)
+    if (x == null) continue
+    if (x >= 2) up++
+    else if (x <= -2) down++
+    else flat++
+  }
+  return (
+    <section className="hs-kpi-grid">
+      <article className="hs-card hs-kpi main">
+        <p className="q">Растёт ли выручка?</p>
+        <div className="hs-total">
+          <span className="big">{money(t.amount)}</span>
+          <span className="chg" style={{ color: growthColor(g) }}>{signed(g)}</span>
+        </div>
+        <p className="hs-total-sub">
+          {period.now} · {period.beforeShort} {money(t.amountBefore)}
+        </p>
+        <DailyBars days={report.daily} />
+      </article>
+      <article className="hs-card hs-kpi">
+        <p className="q">Сколько покупок?</p>
+        <b className="v">{t.receipts.toLocaleString('ru-RU')} <small>чеков</small></b>
+        <p className="d" style={{ color: growthColor(growth(t.receipts, t.receiptsBefore)) }}>{signed(growth(t.receipts, t.receiptsBefore))} к {period.before}</p>
+        <p className="hs-faint">Средний чек {money(Math.round(avg))}, было {money(Math.round(avgBefore))}</p>
+      </article>
+      <article className="hs-card hs-kpi">
+        <p className="q">Продаём ли промо?</p>
+        <b className="v">{pct(share)}% <small>выручки</small></b>
+        <Share now={share} before={shareBefore} />
+        <p className="hs-faint">
+          {money(t.promoAmount)}{shareBefore != null ? ` · черта: было ${pct(shareBefore)}%` : ''}
+        </p>
+      </article>
+      <article className="hs-card hs-kpi">
+        <p className="q">Где просело?</p>
+        <b className="v">{down} <small>из {report.pharmacies.length} {plural(report.pharmacies.length, 'аптеки', 'аптек', 'аптек')}</small></b>
+        <Stack
+          parts={[
+            { label: 'Растут', value: up, color: 'var(--up)' },
+            { label: 'Ровно', value: flat, color: '#d0d5dd' },
+            { label: 'Падают', value: down, color: 'var(--down)' },
+          ]}
+        />
+      </article>
+    </section>
   )
 }
