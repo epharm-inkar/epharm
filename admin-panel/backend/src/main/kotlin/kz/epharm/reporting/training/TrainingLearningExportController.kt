@@ -9,7 +9,10 @@ import kz.epharm.auth.security.AdminPrincipal
 import kz.epharm.reporting.xlsx.ReportWorkbook
 import kz.epharm.training.domain.TrainingAssignmentStatus
 import kz.epharm.training.domain.TrainingFormat
+import kz.epharm.shared.error.AppException
+import kz.epharm.shared.error.ErrorCode
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
@@ -21,12 +24,23 @@ import org.springframework.web.bind.annotation.*
 @RestController
 @RequestMapping("/api/admin/training/exports")
 @PreAuthorize("hasAnyRole('SYSTEM_ADMIN','HQ_HEAD','TRAINING_MANAGER','REGIONAL_MANAGER','TRAINER')")
-class TrainingLearningExportController(private val access:AdministrativeScope,private val reader:TrainingLearningExportReader,private val json:ObjectMapper) {
+class TrainingLearningExportController(private val access:AdministrativeScope,private val reader:TrainingLearningExportReader,private val json:ObjectMapper,
+    @Value("\${app.public-base-url:https://epharm.inkar.kz}") private val publicBaseUrl:String) {
     @GetMapping("/assignments.xlsx",produces=["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"])
     fun assignments(@RequestParam(required=false) format:TrainingFormat?,@RequestParam(required=false) status:TrainingAssignmentStatus?,
         @RequestParam(required=false) programId:UUID?,@AuthenticationPrincipal actor:AdminPrincipal):ResponseEntity<ByteArray> {
         requireExport("assignments")
         return file(reader.assignments(actor,TrainingLearningFilter(format,status,programId)),actor)
+    }
+    /** Readable progress per person with the columns the admin ticked (17.12.2026); same right as the assignments export. */
+    @GetMapping("/progress.xlsx",produces=["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"])
+    fun progress(@RequestParam(required=false) format:TrainingFormat?,@RequestParam(required=false) status:TrainingAssignmentStatus?,
+        @RequestParam(required=false) programId:UUID?,@RequestParam(required=false) columns:String?,
+        @AuthenticationPrincipal actor:AdminPrincipal):ResponseEntity<ByteArray> {
+        requireExport("assignments")
+        val chosen=try {TrainingProgressExport.columns(columns)} catch(e:IllegalArgumentException) {
+            throw AppException(ErrorCode.VALIDATION_FAILED,e.message?:"Неизвестные колонки")}
+        return file(reader.progress(actor,TrainingLearningFilter(format,status,programId),chosen,publicBaseUrl),actor)
     }
     @GetMapping("/results.xlsx",produces=["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"])
     fun results(@RequestParam(required=false) format:TrainingFormat?,@RequestParam(required=false) status:TrainingAssignmentStatus?,

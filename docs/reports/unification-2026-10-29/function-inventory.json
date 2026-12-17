@@ -16605,6 +16605,35 @@
     "owner": "ePharm unification integration owner"
   },
   {
+    "id": "L01.08",
+    "group": "L01",
+    "name": "GET /api/admin/training/exports/progress.xlsx",
+    "source": {
+      "repo": "sabirovv17/epharm",
+      "revision": "main (17.12.2026, readable progress with chosen columns)",
+      "api": ["GET /api/admin/training/exports/progress.xlsx"],
+      "files": [
+        "admin-panel/backend/src/main/kotlin/kz/epharm/reporting/training/TrainingLearningExportController.kt"
+      ],
+      "ui": [],
+      "jobs": [],
+      "data": []
+    },
+    "target": {
+      "section": "Обучение",
+      "subsection": "Отдельные XLSX и подтверждённые производители",
+      "actions": ["GET /api/admin/training/exports/progress.xlsx"],
+      "scope": "Exact persisted grants; view/export prerequisites, typed branch/customer/pharmacy scopes; task capability never PERSON"
+    },
+    "state": "source_confirmed",
+    "acceptance": [
+      "Registered source and current candidate tests are required; production is not enabled by the registry",
+      "Foreign IDs, revoked permissions, identity changes and duplicate approvals cannot broaden scope or credit twice"
+    ],
+    "risks": ["No silent row truncation, no source deletion, no inferred person or producer"],
+    "owner": "ePharm unification integration owner"
+  },
+  {
     "id": "L01.07",
     "group": "L01",
     "name": "GET /api/admin/training/exports/results.xlsx",

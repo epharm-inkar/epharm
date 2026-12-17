@@ -237,6 +237,26 @@ class TrainingLearningExportIntegrationTest {
         mvc.perform(get("/api/admin/training/exports/results.xlsx").header("Authorization","Bearer ${jwt.issuePharmacistToken("learning-person-a",privateMarker,"+77000000001")}"))
             .andExpect(status().isForbidden)
     }
+    @Test fun `readable progress file has only the ticked columns, Russian statuses and certificate links on request`() {
+        grants()
+        val defaultFile=mvc.perform(request("progress")).andExpect(status().isOk).andReturn().response.contentAsByteArray
+        XSSFWorkbook(ByteArrayInputStream(defaultFile)).use {
+            val head=it.getSheet("Прохождение").getRow(0)
+            assertEquals(listOf("ФИО","Аптека","Город","Курс","Статус","Прогресс, %","Балл","Срок","Завершил"),(0 until head.lastCellNum).map {i->head.getCell(i).stringCellValue})
+        }
+        val file=mvc.perform(request("progress").param("columns","certificateLink,status,certificate")).andExpect(status().isOk).andReturn().response.contentAsByteArray
+        XSSFWorkbook(ByteArrayInputStream(file)).use {
+            val sheet=it.getSheet("Прохождение");val head=sheet.getRow(0)
+            assertEquals(listOf("Статус","Номер сертификата","Ссылка на сертификат"),(0 until head.lastCellNum).map {i->head.getCell(i).stringCellValue})
+            val certified=sheet.first {row->row.rowNum>0 && row.getCell(1)?.toString()=="000001-CERT"}
+            assertTrue(certified.getCell(2).stringCellValue.contains("/api/public/training/certificates/"))
+            assertFalse(sheet.any {row->row.rowNum>0 && row.getCell(0).stringCellValue.contains("_")})
+            assertFalse(sheet.any {row->row.any {cell->cell.toString().contains(privateMarker)}})
+        }
+        mvc.perform(request("progress").param("columns","fio,password")).andExpect(status().isBadRequest)
+        setGrants(grant("assignments","view"));mvc.perform(request("progress")).andExpect(status().isForbidden)
+    }
+
     private fun assertSafe(book:XSSFWorkbook,financialAllowed:Boolean=false) {
         val text=book.flatMap {sheet->sheet.flatMap {row->row.map {it.toString()}}}.joinToString("\n")
         for(secret in listOf(privateMarker,"000000000001","+77000000001",certificateQr.toString(),"https://private.invalid/")) assertFalse(text.contains(secret))

@@ -93,6 +93,28 @@ class TrainingLearningExportReader(private val jdbc:NamedParameterJdbcTemplate,p
                 "Сохранённый балл","Выдан","Истекает"),certificates)),rows.groupingBy {it[10] as String}.eachCount())
     }
 
+    /** «Прохождение обучения» (17.12.2026): one readable row per assignment with the ticked columns, last certificate of it. */
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    fun progress(actor:AdminPrincipal,filter:TrainingLearningFilter,columns:List<String>,baseUrl:String):TrainingLearningExport {
+        val scoped=scope(actor,filter)
+        val rows=jdbc.query("""SELECT ph.name AS pharmacist_name,pharmacy.name AS pharmacy_name,ph.city,p.name,a.status,a.progress_pct,a.score,a.required,
+            a.due_at,a.started_at,a.completed_at,cert.certificate_number,cert.qr_token $assignmentFrom
+            LEFT JOIN LATERAL (SELECT c.certificate_number,c.qr_token FROM training_certificates c WHERE c.assignment_id=a.id AND c.pharmacist_id=a.pharmacist_id
+                ORDER BY c.issued_at DESC NULLS LAST,c.id DESC LIMIT 1) cert ON true
+            WHERE true ${scoped.where} ORDER BY p.name,ph.name,a.created_at,a.id LIMIT ${budget(columns.size.coerceAtLeast(1))+1}""",scoped.parameters) {rs,_->
+            val all=mapOf<String,Any?>("fio" to rs.getString("pharmacist_name"),"pharmacy" to rs.getString("pharmacy_name"),"city" to rs.getString("city"),
+                "program" to rs.getString("name"),"status" to TrainingProgressExport.status(rs.getString("status")),"progress" to rs.getInt("progress_pct"),
+                "score" to rs.nullableInt("score"),"required" to if(rs.getBoolean("required")) "Да" else "Нет","due" to TrainingProgressExport.time(rs.instant("due_at")),
+                "started" to TrainingProgressExport.time(rs.instant("started_at")),"completed" to TrainingProgressExport.time(rs.instant("completed_at")),
+                "certificate" to rs.getString("certificate_number").orEmpty(),"certificateLink" to TrainingProgressExport.certificateLink(baseUrl,rs.getObject("qr_token")))
+            columns.map {all[it]}}
+        ensure(rows,columns.size.coerceAtLeast(1))
+        val statusAt=columns.indexOf("status")
+        val sheet=ReportSheet("Прохождение",columns.map {TrainingProgressExport.COLUMNS.getValue(it)},rows)
+        val totals=if(statusAt>=0) rows.groupingBy {it[statusAt] as String}.eachCount() else emptyMap()
+        return report("progress",filterMap(filter)+mapOf("columns" to columns.joinToString(",")),scoped,rows.size,listOf(sheet),totals)
+    }
+
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     fun results(actor:AdminPrincipal,filter:TrainingLearningFilter,sourceType:String?,from:LocalDate?,to:LocalDate?):TrainingLearningExport {
         if(sourceType!=null && sourceType !in setOf("test","ai_exam","manual_review")) invalid("Неизвестный источник результата")

@@ -71,6 +71,7 @@ import { useUiStore } from '@/app/store'
 import { useAdministrativeCapabilities } from '@/app/useAdministrativeCapabilities'
 import ReportDownloadButton from '@/features/reports/ReportDownloadButton'
 import TrainingLearningExport from './TrainingLearningExport'
+import TrainingProgressExport from './TrainingProgressExport'
 import { trainingAllowed, type TrainingActions } from './training-actions'
 import { trainingItem, trainingTabFromSearch, type TrainingTab } from '@/app/trainingNavigation'
 import {
@@ -1028,6 +1029,14 @@ function AssignmentsTab({
                 {exporting ? 'Экспорт…' : 'CSV'}
               </Button>
             )}
+            <TrainingProgressExport
+              allowed={canExportXlsx}
+              filter={{
+                format: format === 'all' ? undefined : format,
+                status: status === 'all' ? undefined : status,
+                programId: programId === 'all' ? undefined : programId,
+              }}
+            />
             <TrainingLearningExport
               mode="assignments"
               allowed={canExportXlsx}
@@ -1685,7 +1694,10 @@ function TrainingSettingsTab({ capabilities }: { capabilities?: TrainingCapabili
         </div>
         <div className="divide-y divide-ink-100">
           {permissions.map(([label, allowed]) => (
-            <div key={label} className="flex items-center justify-between gap-3 px-5 py-3 text-[13px]">
+            <div
+              key={label}
+              className="flex items-center justify-between gap-3 px-5 py-3 text-[13px]"
+            >
               <span className="font-semibold text-ink-700">{label}</span>
               <span className={`chip flex-none ${allowed ? 'chip-green' : 'chip-ink'}`}>
                 {allowed ? 'Разрешено' : 'Только просмотр'}
