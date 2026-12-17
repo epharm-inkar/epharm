@@ -37,11 +37,14 @@ class AdminAuthController(
         adminAuthService.refresh(request.refreshToken)
 
     @PostMapping("/logout")
-    fun logout(@AuthenticationPrincipal principal: AdminPrincipal?): ResponseEntity<Unit> {
+    fun logout(
+        @AuthenticationPrincipal principal: AdminPrincipal?,
+        @RequestBody(required = false) request: LogoutRequest?,
+    ): ResponseEntity<Unit> {
         if (principal == null) {
             throw AppException(ErrorCode.UNAUTHORIZED, "Not authenticated", HttpStatus.UNAUTHORIZED)
         }
-        adminAuthService.logout(principal.userId)
+        adminAuthService.logout(principal.userId, request?.refreshToken)
         return ResponseEntity.noContent().build()
     }
 
@@ -67,3 +70,6 @@ class AdminAuthController(
         return ResponseEntity.noContent().header("Cache-Control", "no-store").build()
     }
 }
+
+/** The refresh token of the browser that signs out; without it every session of the account ends. */
+data class LogoutRequest(val refreshToken: String? = null)

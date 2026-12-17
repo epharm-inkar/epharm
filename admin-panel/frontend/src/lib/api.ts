@@ -227,10 +227,11 @@ export const authApi = {
   login: (email: string, password: string) =>
     api.post<LoginResponse>('/api/admin/auth/login', { email, password }).then((r) => r.data),
 
-  // Capture the outgoing bearer before local logout replaces the session.
+  // Capture the outgoing bearer before local logout replaces the session. The refresh token tells the server which
+  // browser signs out, so the account stays signed in on the other devices (17.12.2026).
   logout: () =>
     axios
-      .post<void>(`${BASE_URL}/api/admin/auth/logout`, undefined, {
+      .post<void>(`${BASE_URL}/api/admin/auth/logout`, currentTokens ? { refreshToken: currentTokens.refreshToken } : undefined, {
         timeout: 15_000,
         headers: currentTokens ? { Authorization: `Bearer ${currentTokens.accessToken}` } : {},
       })

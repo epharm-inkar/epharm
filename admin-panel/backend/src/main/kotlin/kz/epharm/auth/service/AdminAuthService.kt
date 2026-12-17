@@ -79,7 +79,8 @@ class AdminAuthService(
         // Prove that the refresh credential is still active before exposing account state.
         // Keep the account -> token lock order; a concurrent password change/block cannot
         // resurrect a revoked token. All rotation changes roll back on a later rejection.
-        if (refreshTokenService.rotate(rawRefreshToken, now) != user.id) {
+        val rotated = refreshTokenService.rotate(rawRefreshToken, now)
+        if (rotated == null || rotated.userId != user.id) {
             throw AppException(ErrorCode.INVALID_REFRESH_TOKEN, "Refresh token is invalid or expired", HttpStatus.UNAUTHORIZED)
         }
         if (user.status != AdminUserStatus.ACTIVE) {
@@ -92,7 +93,7 @@ class AdminAuthService(
             )
         }
         val newAccess = jwtService.issueAccessToken(user, now)
-        val newRefresh = refreshTokenService.issue(user.id, now)
+        val newRefresh = rotated.next
         return RefreshResponse(
             tokens = AuthTokens(
                 accessToken = newAccess,
@@ -103,9 +104,15 @@ class AdminAuthService(
         )
     }
 
+    /**
+     * «Выйти» signs out this browser only (17.12.2026: one logout ended the owner's sessions on every device).
+     * A client that sends no refresh token gets the old behaviour: every session of the account ends.
+     */
     @Transactional
-    fun logout(userId: UUID) {
-        refreshTokenService.revokeAllForUser(userId)
+    fun logout(userId: UUID, rawRefreshToken: String? = null) {
+        if (rawRefreshToken.isNullOrBlank() || !refreshTokenService.revokeOne(userId, rawRefreshToken)) {
+            refreshTokenService.revokeAllForUser(userId)
+        }
     }
 
     @Transactional

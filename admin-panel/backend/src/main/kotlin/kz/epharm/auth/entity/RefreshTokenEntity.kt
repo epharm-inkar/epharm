@@ -28,6 +28,9 @@ class RefreshTokenEntity(
 
     @Column(name = "created_at", nullable = false)
     var createdAt: Instant = Instant.now(),
+
+    @Column(name = "replaced_by")
+    var replacedBy: UUID? = null,
 ) {
     fun isActive(now: Instant = Instant.now()): Boolean =
         revokedAt == null && expiresAt.isAfter(now)
