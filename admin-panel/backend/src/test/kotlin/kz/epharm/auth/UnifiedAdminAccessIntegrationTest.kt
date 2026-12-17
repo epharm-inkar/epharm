@@ -534,7 +534,8 @@ class UnifiedAdminAccessIntegrationTest {
         assertThat(catalog.routes.filter { it.mode == ScopeIntegration.SCOPED }.all {
             it.api.contains(" /api/admin/pharmacists") || it.api.contains(" /api/admin/pharmacies") ||
                 it.api in reviewedTraining || it.api == "GET /api/admin/training/pharmacists" || it.explicitAccess && it.api in setOf(
-                    "GET /api/admin/training/exports/assignments.xlsx", "GET /api/admin/training/exports/results.xlsx") ||
+                    "GET /api/admin/training/exports/assignments.xlsx", "GET /api/admin/training/exports/results.xlsx",
+                    "GET /api/admin/training/exports/progress.xlsx") ||
                 it.explicitAccess && (it.api in reviewedNative || it.api in reviewedSales)
         }).isTrue()
         org.junit.jupiter.api.assertThrows<IllegalArgumentException> { grant("pharmacies_products", "pharmacies", "view", emptySet()).toGrant() }
