@@ -1,8 +1,10 @@
 /* The assistant (INK-542), third look (17.12.2026, owner: «минималистичный, информативный, понятный… для старого
-   поколения»). Light, one accent, red and green only on numbers, groups by space instead of frames. Sizes in em of the
+   поколения»). Light grey page, every block on a white card (owner 17.12.2026: «не хватает блоков, разделения, группировки»), one accent, red and green only on numbers. Sizes in em of the
    root, so the TV mode makes everything larger at once. Every rule lives under .hs: nothing from the admin theme. */
 .hs {
-  --bg: #ffffff;
+  --bg: #f2f4f7;
+  --card: #ffffff;
+  --edge: rgba(16, 24, 40, 0.08);
   --surface: #f4f5f7;
   --line: #e4e7ec;
   --ink: #101828;
@@ -70,24 +72,25 @@
 .hs-tabs.hs-bottom { display: none; }
 
 /* Page heading: what we look at and the two periods in words. */
-.hs-head { padding: 1.8em 0 0.4em; }
+.hs-head { padding: 1.6em 0 0.2em; }
 .hs-crumbs { display: flex; gap: 0.5em; flex-wrap: wrap; color: var(--ink-3); font-size: 0.9em; margin-bottom: 0.4em; }
 .hs-crumbs button { color: var(--accent); font-weight: 600; }
 .hs-h1 { font-size: 1.9em; font-weight: 600; line-height: 1.2; }
 .hs-sub { color: var(--ink-2); margin-top: 0.3em; }
 
-.hs-section { margin-top: 2.6em; }
+.hs-section { margin-top: 1.2em; background: var(--card); border: 1px solid var(--edge); border-radius: 16px; padding: 1.4em 1.6em; }
 .hs-section > h2 { font-size: 1.3em; font-weight: 600; margin-bottom: 0.3em; }
 .hs-section > .hs-lead { color: var(--ink-2); margin-bottom: 1em; }
 .hs-demo { display: inline-block; font-size: 0.72em; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; padding: 0.1em 0.5em; vertical-align: middle; margin-left: 0.5em; }
 
 /* «Что не так»: the assistant's points, the only block on a tinted surface. */
-.hs-note { background: var(--surface); border-radius: 14px; padding: 1.4em 1.6em; }
+.hs-note { border-left: 4px solid var(--accent) !important; }
+.hs-note h2::before { content: 'Помощник заметил'; display: block; font-size: 0.6em; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.3em; }
 .hs-note h2 { font-size: 1.3em; font-weight: 600; }
 .hs-note .hs-headline { margin-top: 0.4em; color: var(--ink-2); }
 .hs-points { list-style: none; padding: 0; margin: 1em 0 0; display: flex; flex-direction: column; gap: 1em; }
 .hs-points li { display: grid; grid-template-columns: 1.9em 1fr; gap: 0.6em; }
-.hs-points li > i { font-style: normal; width: 1.7em; height: 1.7em; border-radius: 50%; display: grid; place-items: center; font-size: 0.85em; font-weight: 600; background: #fff; border: 1px solid var(--line); }
+.hs-points li > i { font-style: normal; width: 1.7em; height: 1.7em; border-radius: 50%; display: grid; place-items: center; font-size: 0.85em; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
 .hs-points b { font-weight: 600; }
 .hs-points p { color: var(--ink-2); margin-top: 0.15em; }
 
@@ -96,6 +99,29 @@
 .hs-total .big { font-size: 2.4em; font-weight: 600; line-height: 1.1; }
 .hs-total .chg { font-size: 1.3em; font-weight: 600; }
 .hs-total-sub { color: var(--ink-2); margin-top: 0.4em; }
+
+/* KPI cards (owner's notes 17.12.2026): one main figure large, three smaller, each under the question it answers. */
+.hs-card { background: var(--card); border: 1px solid var(--edge); border-radius: 16px; padding: 1.3em 1.5em; }
+.hs-kpi-grid { display: grid; grid-template-columns: 1.7fr 1fr 1fr 1fr; gap: 1em; margin-top: 1.2em; }
+.hs-kpi { display: flex; flex-direction: column; gap: 0.35em; min-width: 0; }
+.hs-kpi .q { color: var(--ink-3); font-size: 0.85em; font-weight: 600; }
+.hs-kpi .v { font-size: 1.7em; font-weight: 600; line-height: 1.15; }
+.hs-kpi .v small { font-size: 0.5em; font-weight: 600; color: var(--ink-3); }
+.hs-kpi .d { font-weight: 600; }
+.hs-kpi.main .big { font-size: 2.2em; }
+.hs-bars { margin: 0.8em 0 0; }
+.hs-bars svg { width: 100%; height: 5.5em; display: block; }
+.hs-bars figcaption { display: flex; justify-content: space-between; gap: 0.6em; color: var(--ink-3); font-size: 0.8em; margin-top: 0.4em; }
+.hs-legend { display: inline-flex; align-items: center; gap: 0.35em; }
+.hs-legend i, .hs-stack li i { width: 0.65em; height: 0.65em; border-radius: 3px; display: inline-block; }
+.hs-legend i + * { margin-right: 0.5em; }
+.hs-share { position: relative; height: 0.6em; border-radius: 99px; background: var(--surface); margin: 0.5em 0 0.2em; }
+.hs-share span { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--accent); }
+.hs-share i { position: absolute; top: -0.25em; bottom: -0.25em; width: 2px; background: var(--ink); }
+.hs-stack .bar { display: flex; height: 0.6em; border-radius: 99px; overflow: hidden; background: var(--surface); gap: 2px; margin: 0.5em 0 0.6em; }
+.hs-stack ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2em; font-size: 0.9em; }
+.hs-stack li { display: grid; grid-template-columns: 0.9em 1fr auto; align-items: center; gap: 0.5em; color: var(--ink-2); }
+.hs-stack li b { color: var(--ink); }
 
 /* Tables as in Excel, without the grid: rows split by a hairline, numbers right. */
 .hs-table-wrap { overflow-x: auto; margin: 0 -0.4em; }
@@ -108,7 +134,7 @@
 .hs-table td:first-child { white-space: normal; min-width: 12em; }
 .hs-table td.demo { color: var(--ink-2); }
 .hs-table tr.click { cursor: pointer; }
-.hs-table tr.click:hover td { background: var(--surface); }
+.hs-table tr.click:hover td { background: #f8f9fb; }
 .hs-table tr.click td:first-child b { color: var(--accent); }
 .hs-table tfoot td { font-weight: 600; border-bottom: 0; border-top: 2px solid var(--ink); }
 .hs-table .hint { display: block; color: var(--ink-3); font-size: 0.85em; }
@@ -189,6 +215,8 @@
 
 @media (max-width: 900px) {
   .hs-grid2 { grid-template-columns: 1fr; }
+  .hs-kpi-grid { grid-template-columns: 1fr 1fr; }
+  .hs-kpi.main { grid-column: 1 / -1; }
   .hs-tabs.hs-top-tabs { display: none; }
   .hs-tabs.hs-bottom { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: #fff; border-top: 1px solid var(--line); padding: 0 0.4em env(safe-area-inset-bottom); justify-content: space-around; }
   .hs-tabs.hs-bottom .hs-tab { flex: 1; border-bottom: 0 !important; border-top: 3px solid transparent !important; min-height: 3.4em; font-size: 0.9em; }
@@ -206,7 +234,11 @@
   .hs-h1 { font-size: 1.5em; }
   .hs-table .wide { display: none; }
   .hs-total .big { font-size: 2em; }
+  .hs-kpi-grid { grid-template-columns: 1fr; gap: 0.8em; }
+  .hs-section, .hs-card { padding: 1.1em 1.1em; border-radius: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hs *, .hs *::before { animation: none !important; transition: none !important; }
 }
+
+.hs-panel .hs-section { background: none; border: 0; padding: 0; border-radius: 0; }

@@ -5,9 +5,8 @@ import { useEffect } from 'react'
 import { useHelperProduct, type HelperProductPharmacy, type HelperView } from '../api'
 import { growth, growthColor, money, plural, signed } from '../format'
 import { periodText } from '../period'
-import { AVAILABILITY_LABEL, availability, lastSaleText, packs, stockCities, stockVerdict, type Availability } from '../stock'
-
-const ORDER: Availability[] = ['selling', 'idle', 'out', 'never']
+import { Stack } from '../viz/Charts'
+import { AVAILABILITY_LABEL, availability, lastSaleText, packs, stockCities, stockVerdict } from '../stock'
 
 function today(): string {
   const d = new Date()
@@ -64,12 +63,16 @@ function ProductBody({ r }: { r: NonNullable<ReturnType<typeof useHelperProduct>
   return (
     <>
       <p className={`hs-verdict ${verdict.kind}`}>{verdict.text}</p>
-      <div className="hs-counts">
-        {ORDER.filter((k) => verdict.counts[k] > 0).map((k) => (
-          <span key={k}>
-            <span className={`hs-av ${k}`}>{AVAILABILITY_LABEL[k]}</span> {verdict.counts[k]}
-          </span>
-        ))}
+      <div style={{ marginTop: '1em' }}>
+        <Stack
+          unit=" апт."
+          parts={[
+            { label: AVAILABILITY_LABEL.selling, value: verdict.counts.selling, color: 'var(--up)' },
+            { label: AVAILABILITY_LABEL.idle, value: verdict.counts.idle, color: 'var(--warn)' },
+            { label: AVAILABILITY_LABEL.out, value: verdict.counts.out, color: 'var(--down)' },
+            { label: AVAILABILITY_LABEL.never, value: verdict.counts.never, color: '#d0d5dd' },
+          ].filter((x) => x.value > 0)}
+        />
       </div>
 
       <div className="hs-section" style={{ marginTop: '1.6em' }}>
