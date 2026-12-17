@@ -135,6 +135,13 @@ app:
     enabled: ${STANDARDN_SALES_ENABLED:${STANDARDN_DIRECTORY_ENABLED:false}}
     keep-days: ${STANDARDN_SALES_KEEP_DAYS:92}
     tick-ms: ${STANDARDN_SALES_TICK_MS:300000}
+  standardn-stock:
+    # The current stock of every pharmacy for the assistant (INK-542: «он вообще есть в аптеках или нет»). One read of
+    # WAREBASE_G (about 40 s) when the snapshot is older than max-age-hours, only between from-hour and to-hour (Almaty).
+    enabled: ${STANDARDN_STOCK_ENABLED:${STANDARDN_SALES_ENABLED:${STANDARDN_DIRECTORY_ENABLED:false}}}
+    max-age-hours: ${STANDARDN_STOCK_MAX_AGE_HOURS:6}
+    from-hour: 7
+    to-hour: 21
   helper:
     # The assistant for division heads and network managers (INK-542, owner 14.12.2026): a demo for the shared HQ account
     # only. The AI key is set on its page; the warm-up counts the network and divisions once a day after Standard-N.

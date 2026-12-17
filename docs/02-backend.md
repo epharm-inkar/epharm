@@ -1505,6 +1505,14 @@ sold, 63%). Owner: «апи было прямо полноценным, стоп
   more (late receipts, then `final`), then yesterday, then missing history newest first, for `STANDARDN_SALES_KEEP_DAYS`
   (92) days; today is never read. Closed database at night: the tick is skipped. Products (`WARES` + `WARE_ATTRIBUTE`)
   and profiles (`G$PROFILES`) are refreshed with the first read of the day.
+- `SnStockJob` (same package, V148, own switch `STANDARDN_STOCK_ENABLED`, on with the sales) keeps the current stock of
+  every profile for the assistant (INK-542: «он вообще есть в аптеках или нет»): one grouped read of `WAREBASE_G`
+  (sum of `QUANT` by profile and product, positive sums only; 17.12.2026: 1.29 M pairs, 559 profiles, about 40 s) when the
+  snapshot is older than `STANDARDN_STOCK_MAX_AGE_HOURS` (6), only from 07:00 to 21:00 Almaty. `sn_stock` holds one row
+  per profile with parallel arrays (product, thousandths of a pack) and is replaced whole. The rows are streamed into
+  primitive arrays (about 26 MB), never a list of objects. `GET /api/admin/helper/product` gives one product for a view:
+  every pharmacy with its stock, the last day it sold (all days held, today's part included) and both periods' sales;
+  movers in `/report` carry `stockPharmacies`.
 - Storage (V144) is compact: `sn_sales_day` has one row per day and profile with parallel arrays (product, supplier,
   lines, quantity in thousandths, sum in tiyn) compressed with lz4, sales minus returns (DOC_TYPE 3 and 9). The
   supplier is `PARTS.SAGENT` of the batch (filled on nearly every line). `sn_sales_sellers`: receipts and returns by

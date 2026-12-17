@@ -65,6 +65,18 @@ class HelperController(
         return reports.report(role, id, days)
     }
 
+    @GetMapping("/product")
+    fun product(
+        @AuthenticationPrincipal principal: AdminPrincipal?,
+        @RequestParam(defaultValue = "director") role: HelperRole,
+        @RequestParam(required = false) id: String?,
+        @RequestParam(defaultValue = "28") days: Int,
+        @RequestParam product: Int,
+    ): HelperProductReportDto {
+        access.require(principal)
+        return reports.product(role, id, days, product)
+    }
+
     @GetMapping("/brief")
     fun brief(
         @AuthenticationPrincipal principal: AdminPrincipal?,

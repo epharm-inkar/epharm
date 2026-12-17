@@ -20,10 +20,12 @@ class HelperReports(
     private val sales: HelperSales,
     private val assortment: HelperAssortment,
     private val signals: HelperSignals,
+    private val stock: HelperStock,
 ) {
     private val cache = ConcurrentHashMap<String, Cached>()
     private val cores = ConcurrentHashMap<LocalDate, HelperCore>()
     private val promos = ConcurrentHashMap<LocalDate, Set<Int>>()
+    private val productCache = ConcurrentHashMap<String, HelperProductReportDto>()
 
     private data class Cached(val report: HelperReportDto, val places: Map<Long, HelperPlace>)
 
@@ -42,8 +44,9 @@ class HelperReports(
             ?: throw AppException(ErrorCode.NOT_FOUND, "Продажи Стандарт-Н ещё не загружены", HttpStatus.NOT_FOUND)
         val places = directory.places()
         val scope = directory.scope(role, id, places)
-        val key = "${scope.key}|$days|$to"
-        val cached = cache[key] ?: build(scope, days, to, places).also {
+        val stockAt = stock.readAt()
+        val key = "${scope.key}|$days|$to|$stockAt"
+        val cached = cache[key] ?: build(scope, days, to, places, stockAt?.toString()).also {
             if (cache.size > MAX_CACHED) cache.keys.filter { k -> !k.endsWith("|$to") }.forEach { k -> cache.remove(k) }
             cache[key] = it
         }
@@ -59,7 +62,7 @@ class HelperReports(
         )
     }
 
-    private fun build(scope: HelperScope, days: Int, to: LocalDate, all: List<HelperPlace>): Cached {
+    private fun build(scope: HelperScope, days: Int, to: LocalDate, all: List<HelperPlace>, stockAt: String?): Cached {
         val now = AnalyticsPeriod(to.minusDays(days - 1L), to)
         val before = AnalyticsPeriod(now.from.minusDays(days.toLong()), now.from.minusDays(1))
         val places = all.filter { scope.contains(it.profileId) }.associateBy { it.profileId }
@@ -121,6 +124,13 @@ class HelperReports(
             )
         }
         val productDtos = products.map { it.toDto(it.productId in promo) }
+        val risers = productDtos.filter { it.amount > it.amountBefore }.sortedByDescending { it.amount - it.amountBefore }.take(MOVERS)
+        val fallers = productDtos.filter { it.amount < it.amountBefore }.sortedBy { it.amount - it.amountBefore }.take(MOVERS)
+        val promoList = productDtos.filter { it.promo }.sortedByDescending { it.amount }.take(PROMO_PRODUCTS)
+        val held = if (stockAt == null) emptyMap() else {
+            stock.pharmaciesWithStock((risers + fallers + promoList).map { it.productId }.toSet(), places.keys)
+        }
+        fun HelperProductDto.withStock() = if (stockAt == null) this else copy(stockPharmacies = held[productId] ?: 0)
         val report = HelperReportDto(
             scope = scope.dto,
             days = days,
@@ -132,13 +142,75 @@ class HelperReports(
             totals = totals,
             daily = daily,
             pharmacies = pharmacies,
-            risers = productDtos.filter { it.amount > it.amountBefore }.sortedByDescending { it.amount - it.amountBefore }.take(MOVERS),
-            fallers = productDtos.filter { it.amount < it.amountBefore }.sortedBy { it.amount - it.amountBefore }.take(MOVERS),
-            promoProducts = productDtos.filter { it.promo }.sortedByDescending { it.amount }.take(PROMO_PRODUCTS),
+            risers = risers.map { it.withStock() },
+            fallers = fallers.map { it.withStock() },
+            promoProducts = promoList.map { it.withStock() },
             gaps = gaps(core, places.keys),
             signals = emptyList(),
+            stockReadAt = stockAt,
         )
         return Cached(report, places)
+    }
+
+    /** One product across the pharmacies of the view: stock now, last sale, sales of both periods. */
+    @Transactional(readOnly = true)
+    fun product(role: HelperRole, id: String?, days: Int, productId: Int): HelperProductReportDto {
+        if (days !in ALLOWED_DAYS) {
+            throw AppException(ErrorCode.VALIDATION_FAILED, "Период: 7 или 28 дней", HttpStatus.BAD_REQUEST)
+        }
+        val to = sales.lastDay()
+            ?: throw AppException(ErrorCode.NOT_FOUND, "Продажи Стандарт-Н ещё не загружены", HttpStatus.NOT_FOUND)
+        val (name, manufacturer) = stock.product(productId)
+            ?: throw AppException(ErrorCode.NOT_FOUND, "Нет такого товара", HttpStatus.NOT_FOUND)
+        val places = directory.places()
+        val scope = directory.scope(role, id, places)
+        val stockAt = stock.readAt()
+        val key = "${scope.key}|$days|$to|$stockAt|$productId"
+        productCache[key]?.let { return it }
+        val now = AnalyticsPeriod(to.minusDays(days - 1L), to)
+        val before = AnalyticsPeriod(now.from.minusDays(days.toLong()), now.from.minusDays(1))
+        val mine = places.filter { scope.contains(it.profileId) }
+        val ids = mine.map { it.profileId }.toSet()
+        val held = if (stockAt == null) emptyMap() else stock.stockOf(productId, ids)
+        val sold = stock.salesOf(productId, before.from, now.from, now.to, ids)
+        val rows = mine.map { place ->
+            val sale = sold[place.profileId]
+            HelperProductPharmacyDto(
+                profileId = place.profileId,
+                number = place.number,
+                name = place.name,
+                city = place.city,
+                address = place.address,
+                division = place.division,
+                manager = place.manager,
+                stock = (held[place.profileId] ?: 0L) / 1000.0,
+                lastSale = sale?.lastSale?.toString(),
+                amount = tenge(sale?.nowTiyn ?: 0),
+                amountBefore = tenge(sale?.beforeTiyn ?: 0),
+                quantity = Math.round((sale?.nowQtyMilli ?: 0) / 1000.0),
+            )
+        }.sortedWith(compareByDescending<HelperProductPharmacyDto> { it.amountBefore - it.amount }.thenBy { it.profileId })
+        val promo = promos.getOrPut(to) { sales.promoProducts() }
+        val report = HelperProductReportDto(
+            scope = scope.dto,
+            productId = productId,
+            name = name,
+            manufacturer = manufacturer,
+            promo = productId in promo,
+            days = days,
+            from = now.from.toString(),
+            to = now.to.toString(),
+            previousFrom = before.from.toString(),
+            previousTo = before.to.toString(),
+            amount = rows.sumOf { it.amount },
+            amountBefore = rows.sumOf { it.amountBefore },
+            quantity = rows.sumOf { it.quantity },
+            stockReadAt = stockAt?.toString(),
+            pharmacies = rows,
+        )
+        if (productCache.size > MAX_CACHED) productCache.clear()
+        productCache[key] = report
+        return report
     }
 
     private fun core(to: LocalDate): HelperCore {
