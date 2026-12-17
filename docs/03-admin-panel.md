@@ -193,7 +193,9 @@ a Kazakhstan number goes as `{phone: "+7XXXXXXXXXX"}`). Changing the login, navi
 unmount cancels an outstanding sign-in; a response from the previous identity cannot persist
 tokens or replace the current form. Failed requests keep what was typed; nothing is resubmitted
 automatically. The cabinet has no SMS activation, registration or reset: a hint sends the
-pharmacist to the till (ePharm icon by the clock, then «Мой профиль»).
+pharmacist to the till (ePharm icon by the clock, then «Мой профиль»). Since 17.12.2026 a typed
+login that is neither an IIN nor a phone, or a password under four characters, is named under the
+field after the pharmacist leaves it.
 
 The pharmacy network shows three independent counters on desktop and mobile:
 inventory PCs (`inventoryDeviceCount`), registered POSM device identities, and devices
@@ -776,6 +778,40 @@ server-side progression checks remain unchanged. Desktop and mobile share five n
 The profile contains an explicitly disconnected bank-card placeholder. Its `Link card` button
 only expands an explanation: there are no editable payment fields, API requests, storage writes,
 card-link success state or transfers. Connecting a bank requires a separate implementation.
+
+### Cabinet look (redesign 17.12.2026)
+
+The cabinet follows the owner's UI rules (collected from design reels on 17.12.2026); screens, routes,
+API calls and saved data did not change. The full list of what the cabinet does, with how each item is
+checked, is in `docs/reports/cabinet-redesign-2026-12-17/learner-inventory.md`.
+
+- Colour 60/30/10: a neutral page (`--learner-page`), white cards, the teal accent only on the main
+  action, the active section and progress. No decorative gradients, glows or colour plates behind icons.
+- Shadows only on what floats: the phone bottom bar, the phone header while it sticks, the lesson's
+  finish bar on a phone, dialogs. Cards lying on the page get a thin translucent outline (`shadow-card`).
+- One filled button per screen: on home and in «Обучение» only the first course card's button is filled,
+  the others are outlined; the install card and the course path use outlined buttons.
+- Buttons are at least 44 px (`btn-md`), 52 px for the main action (`btn-lg`), with hover, press
+  (scale 0.98), focus ring and disabled states. Corners: cards 20 px, blocks inside them 12 px.
+- One font in two weights (600/700): `font-extrabold` and `font-black` are gone from the cabinet.
+- Sign-in fields are 56 px with the label inside (floating). A problem shows after the pharmacist leaves
+  a field they typed in (`loginIdProblem`, `passwordProblem` in `login-identifier.ts`) and goes away as
+  soon as the value is right; an untouched empty field shows nothing. «Войти» stays disabled as before.
+- Loading shows the page shape (`PortalSkeleton`, `.learner-skeleton`) instead of a spinner; the text
+  «Загружаем обучение…» stays for screen readers.
+- Empty states name the next step: «Перейти к обучению» on empty certificates, «Открыть историю
+  обучения» when only finished courses exist.
+- Phone header hides while the page scrolls down and comes back on scroll up (`useSmartHeader`).
+- Computer: a light sidebar instead of the dark one; home puts the balance in a right column next to
+  the courses; the course page is at most 896 px wide.
+- `body.learner-portal` is set in a layout effect, before the first paint: set later, the admin coral
+  and dark field borders showed for a moment and animated to the cabinet colours.
+
+Checked by `artifact-tests/learner-course-journey.spec.ts`: sign-in with a wrong and a right password,
+a whole course (text with reading pauses and a self-check, a video with the watch threshold, a lesson
+test, a final test failed and retried, finish, certificate) and every cabinet section, at 375×812 and
+1440×900, with no console errors and no unexpected requests. `LEARNER_SHOTS_DIR=<folder>` saves a
+screenshot of every step.
 
 ### Merchandising executor confirmation
 

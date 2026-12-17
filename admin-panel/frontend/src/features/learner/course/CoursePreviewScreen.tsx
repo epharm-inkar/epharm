@@ -77,7 +77,7 @@ export function CoursePreviewScreen({
     >
       <header className="learner-page-header">
         <div className="min-w-0">
-          <h1 className="mt-1 truncate text-2xl font-extrabold tracking-tight text-ink-900">
+          <h1 className="mt-1 truncate text-2xl font-bold tracking-tight text-ink-900">
             {course.title}
           </h1>
         </div>
@@ -99,7 +99,7 @@ export function CoursePreviewScreen({
       ) : (
         <div className="space-y-4">
           <section className="rounded-3xl bg-white p-5 shadow-card">
-            <h2 className="mb-3 text-2xl font-extrabold leading-8 text-ink-900">{course.title}</h2>
+            <h2 className="mb-3 text-2xl font-bold leading-8 text-ink-900">{course.title}</h2>
             {course.description && (
               <div>
                 <p
@@ -109,7 +109,7 @@ export function CoursePreviewScreen({
                 </p>
                 <button
                   type="button"
-                  className="mt-1 text-xs font-extrabold text-brand-green-700 hover:underline"
+                  className="mt-1 text-xs font-bold text-brand-green-700 hover:underline"
                   onClick={() => setDescriptionOpen((open) => !open)}
                 >
                   {descriptionOpen ? t('Свернуть') : t('О курсе подробнее')}
@@ -135,7 +135,7 @@ export function CoursePreviewScreen({
           {lessons.length > 0 && (
             <section className="overflow-hidden rounded-2xl bg-white shadow-card">
               <div className="border-b border-ink-100 p-5">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-brand-green-700">
+                <span className="text-xs font-bold uppercase tracking-wider text-brand-green-700">
                   {t('Уроки курса')}
                 </span>
                 <div className="mt-3 text-xs font-semibold text-ink-400">

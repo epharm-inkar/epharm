@@ -2,7 +2,7 @@
 // (26.11.2026). Предложение ждёт офис; данные Стандарт-Н главнее, когда справочник уже знает человека.
 
 import { useCallback, useEffect, useState } from 'react'
-import { BadgeCheck, Loader2, Send } from 'lucide-react'
+import { Loader2, Send } from 'lucide-react'
 import { useLearnerT } from './learner-i18n'
 import { isIncompleteName, nameProblem, normalizeName, type NameProblem } from './identityName'
 
@@ -109,13 +109,11 @@ export default function IdentityNameClaim({
 
   return (
     <section
-      className="rounded-2xl bg-white p-5 shadow-card"
+      className="rounded-[20px] bg-white p-5 shadow-card"
       aria-label={t('ФИО в карточке')}
       data-testid="identity-name-claim"
     >
-      <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink-900">
-        <BadgeCheck size={21} /> {t('ФИО в карточке')}
-      </h2>
+      <h2 className="text-lg font-bold text-ink-900">{t('ФИО в карточке')}</h2>
       <p className="mt-2 text-sm font-semibold text-ink-500" data-testid="identity-name-source">
         {sourceLine}
       </p>
@@ -125,14 +123,14 @@ export default function IdentityNameClaim({
           role="status"
           className="mt-4 rounded-xl bg-brand-green-50 p-4 text-sm leading-6 text-brand-green-800"
         >
-          <p className="font-extrabold">{t('Отправлено, офис проверит')}</p>
+          <p className="font-bold">{t('Отправлено, офис проверит')}</p>
           <p className="mt-1">{t('Вы указали: {name}', { name: state.claim.fullName })}</p>
         </div>
       )}
 
       {offerForm && (
         <div className="mt-4">
-          <p className="text-sm font-extrabold text-ink-900">{t('Укажите ФИО полностью')}</p>
+          <p className="text-sm font-bold text-ink-900">{t('Укажите ФИО полностью')}</p>
           <p className="mt-1 text-sm leading-6 text-ink-500">
             {t(
               'В карточке указано «{name}». Напишите фамилию, имя и отчество полностью. Офис проверит и подтвердит.',

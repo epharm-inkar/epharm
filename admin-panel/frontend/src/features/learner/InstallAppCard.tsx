@@ -35,11 +35,11 @@ export function InstallAppCard({ className = '' }: { className?: string }) {
     <section
       data-testid="install-app-card"
       aria-labelledby="install-app-title"
-      className={`relative flex gap-3 rounded-2xl border border-[#BDEDE8] bg-white p-4 shadow-card ${className}`}
+      className={`relative flex gap-3 rounded-[20px] bg-white p-4 shadow-card ${className}`}
     >
       <img src="/pwa/icon-192.png" alt="" className="h-12 w-12 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1 pr-6">
-        <h2 id="install-app-title" className="text-[15px] font-extrabold text-ink-900">
+        <h2 id="install-app-title" className="text-[15px] font-bold text-ink-900">
           {t('Установите ePharm на телефон')}
         </h2>
         {mode === 'prompt' ? (
@@ -49,7 +49,7 @@ export function InstallAppCard({ className = '' }: { className?: string }) {
             </p>
             <button
               type="button"
-              className="btn btn-primary btn-sm mt-3"
+              className="btn btn-outline btn-md mt-3"
               onClick={() => void promptInstall()}
             >
               <Smartphone size={16} /> {t('Установить')}
@@ -66,7 +66,7 @@ export function InstallAppCard({ className = '' }: { className?: string }) {
         type="button"
         onClick={dismiss}
         aria-label={t('Не сейчас')}
-        className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full text-ink-400 hover:bg-paper-hover"
+        className="absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center rounded-full text-ink-400 hover:bg-paper-hover"
       >
         <X size={18} />
       </button>

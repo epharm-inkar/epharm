@@ -52,7 +52,7 @@ export function SelfCheck({
     return (
       <section className="rounded-2xl border border-brand-green-200 bg-brand-green-50 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 font-extrabold text-brand-green-800">
+          <div className="flex items-center gap-2 font-bold text-brand-green-800">
             <CheckCircle2 size={20} /> {t('Самопроверка пройдена')}
           </div>
           <button
@@ -81,7 +81,7 @@ export function SelfCheck({
         aria-live="polite"
       >
         <CheckCircle2 className="mx-auto text-brand-green-600" size={40} />
-        <div className="mt-2 text-lg font-extrabold text-brand-green-900">
+        <div className="mt-2 text-lg font-bold text-brand-green-900">
           {t('Все ответы верные')}
         </div>
         <p className="mt-1 text-sm text-brand-green-800">{t('Урок можно завершить.')}</p>
@@ -108,13 +108,13 @@ export function SelfCheck({
 
   return (
     <section
-      className="overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-card"
+      className="overflow-hidden rounded-2xl border border-ink-100 bg-white"
       aria-label={t('Проверьте себя')}
     >
       <div className="border-b border-ink-100 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-xs font-extrabold uppercase tracking-[0.14em] text-brand-green-700">
+            <div className="text-xs font-bold uppercase tracking-[0.14em] text-brand-green-700">
               {t('Проверьте себя')}
             </div>
             <div className="mt-0.5 text-xs font-semibold text-ink-400">
@@ -131,7 +131,7 @@ export function SelfCheck({
       </div>
 
       <div className="p-4 sm:p-6">
-        <h4 className="text-lg font-extrabold leading-7 text-ink-900">{question.prompt}</h4>
+        <h4 className="text-lg font-bold leading-7 text-ink-900">{question.prompt}</h4>
         <div className="mt-4 grid gap-2.5" role="radiogroup" aria-label={question.prompt}>
           {options.map((option, index) => {
             const isSelected = selected === index
@@ -157,7 +157,7 @@ export function SelfCheck({
               >
                 <span
                   aria-hidden="true"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-white text-xs font-extrabold text-ink-500"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-white text-xs font-bold text-ink-500"
                 >
                   {checked && isCorrect ? (
                     <CheckCircle2 className="text-brand-green-600" size={18} />
@@ -180,7 +180,7 @@ export function SelfCheck({
       >
         {checked && (
           <div className={`mb-3 ${correct ? 'text-brand-green-900' : 'text-red-900'}`}>
-            <div className="flex items-center gap-2 text-base font-extrabold">
+            <div className="flex items-center gap-2 text-base font-bold">
               {correct ? <CheckCircle2 size={20} /> : <XCircle size={20} />}
               {correct ? t('Верно!') : t('Не совсем')}
             </div>
