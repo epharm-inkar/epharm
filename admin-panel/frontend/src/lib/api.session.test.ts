@@ -241,8 +241,10 @@ describe('Real axios administrator session epochs', () => {
 
   it('best-effort server logout captures only its original bearer and cannot affect the next login', async () => {
     let sentAuthorization: unknown
+    let sentBody: unknown
     axios.defaults.adapter = async (config) => {
       sentAuthorization = config.headers.get('Authorization')
+      sentBody = typeof config.data === 'string' ? JSON.parse(config.data) : config.data
       return response(config, {})
     }
     const logout = authApi.logout()
@@ -250,6 +252,8 @@ describe('Real axios administrator session epochs', () => {
     setTokens(tokens('b'))
     await logout
     expect(sentAuthorization).toBe('Bearer synthetic-a')
+    // Only this browser signs out: the server gets the refresh token of this session, not of the next one.
+    expect(sentBody).toEqual({ refreshToken: tokens('a').refreshToken })
     expect(getTokens()).toEqual(tokens('b'))
   })
 })

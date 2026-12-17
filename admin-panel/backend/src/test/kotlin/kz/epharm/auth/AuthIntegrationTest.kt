@@ -10,6 +10,7 @@ import kz.epharm.auth.dto.RefreshResponse
 import kz.epharm.auth.entity.AdminUserEntity
 import kz.epharm.auth.repository.AdminUserRepository
 import kz.epharm.auth.repository.RefreshTokenRepository
+import kz.epharm.auth.service.RefreshTokenService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -30,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import java.time.Instant
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -60,6 +62,7 @@ class AuthIntegrationTest {
     @Autowired private lateinit var objectMapper: ObjectMapper
     @Autowired private lateinit var adminUserRepository: AdminUserRepository
     @Autowired private lateinit var refreshTokenRepository: RefreshTokenRepository
+    @Autowired private lateinit var entityManager: jakarta.persistence.EntityManager
     @Autowired private lateinit var passwordEncoder: PasswordEncoder
 
     @BeforeEach
@@ -176,24 +179,59 @@ class AuthIntegrationTest {
     }
 
     @Test
-    fun `POST refresh with revoked token returns 401`() {
+    fun `POST refresh with a spent token after the grace window returns 401`() {
         val login = login("damir@jadran.com", "damir2026")
-        // Используем 1 раз — токен ротируется
-        val firstRefresh = RefreshRequest(refreshToken = login.tokens.refreshToken)
-        mockMvc.perform(
-            post("/api/admin/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(firstRefresh)),
-        ).andExpect(status().isOk)
+        refresh(login.tokens.refreshToken).andExpect(status().isOk)
+        // The spent token is accepted again only for a short while after its rotation.
+        val spent = refreshTokenRepository.findByTokenHash(RefreshTokenService.hash(login.tokens.refreshToken)).orElseThrow()
+        spent.revokedAt = Instant.now().minus(RefreshTokenService.REUSE_GRACE).minusSeconds(5)
+        refreshTokenRepository.saveAndFlush(spent)
 
-        // Повтор — уже не работает (rotation одноразовый)
-        mockMvc.perform(
-            post("/api/admin/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(firstRefresh)),
-        )
+        refresh(login.tokens.refreshToken)
             .andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"))
+    }
+
+    @Test
+    fun `POST refresh whose answer was lost may repeat once and keeps one live token`() {
+        val login = login("damir@jadran.com", "damir2026")
+        val first = tokensOf(refresh(login.tokens.refreshToken).andExpect(status().isOk))
+        // The browser never got `first` (network, laptop sleep) and sends its old token again.
+        val second = tokensOf(refresh(login.tokens.refreshToken).andExpect(status().isOk))
+        assertThat(second.refreshToken).isNotEqualTo(first.refreshToken)
+        refresh(first.refreshToken).andExpect(status().isUnauthorized)
+        refresh(second.refreshToken).andExpect(status().isOk)
+    }
+
+    @Test
+    fun `logout ends only this browser and its spent tokens, other devices stay signed in`() {
+        val laptop = login("damir@jadran.com", "damir2026")
+        val phone = login("damir@jadran.com", "damir2026")
+        val renewed = tokensOf(refresh(laptop.tokens.refreshToken).andExpect(status().isOk))
+
+        mockMvc.perform(
+            post("/api/admin/auth/logout")
+                .header("Authorization", "Bearer ${renewed.accessToken}")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(mapOf("refreshToken" to renewed.refreshToken))),
+        ).andExpect(status().isNoContent)
+
+        refresh(renewed.refreshToken).andExpect(status().isUnauthorized)
+        // Inside the grace window the laptop's spent token cannot bring the signed-out session back.
+        refresh(laptop.tokens.refreshToken).andExpect(status().isUnauthorized)
+        refresh(phone.tokens.refreshToken).andExpect(status().isOk)
+    }
+
+    @Test
+    fun `logout without a refresh token ends every session of the account`() {
+        val laptop = login("damir@jadran.com", "damir2026")
+        val phone = login("damir@jadran.com", "damir2026")
+        mockMvc.perform(
+            post("/api/admin/auth/logout").header("Authorization", "Bearer ${laptop.tokens.accessToken}"),
+        ).andExpect(status().isNoContent)
+        entityManager.clear() // the bulk revoke bypasses this test's shared persistence context
+        refresh(phone.tokens.refreshToken).andExpect(status().isUnauthorized)
+        refresh(laptop.tokens.refreshToken).andExpect(status().isUnauthorized)
     }
 
     @Test
@@ -238,6 +276,15 @@ class AuthIntegrationTest {
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
+
+    private fun refresh(raw: String) = mockMvc.perform(
+        post("/api/admin/auth/refresh")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(RefreshRequest(refreshToken = raw))),
+    )
+
+    private fun tokensOf(result: org.springframework.test.web.servlet.ResultActions) =
+        objectMapper.readValue(result.andReturn().response.contentAsString, RefreshResponse::class.java).tokens
 
     private fun login(email: String, password: String): LoginResponse {
         val req = LoginRequest(email = email, password = password)

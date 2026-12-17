@@ -24,6 +24,14 @@ interface RefreshTokenRepository : JpaRepository<RefreshTokenEntity, UUID> {
     @Query("SELECT t FROM RefreshTokenEntity t WHERE t.tokenHash = :tokenHash AND t.revokedAt IS NULL AND t.expiresAt > :now")
     fun findActiveByTokenHashForUpdate(tokenHash: String, now: Instant): Optional<RefreshTokenEntity>
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM RefreshTokenEntity t WHERE t.tokenHash = :tokenHash")
+    fun findByTokenHashForUpdate(tokenHash: String): Optional<RefreshTokenEntity>
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM RefreshTokenEntity t WHERE t.id = :id")
+    fun findByIdForUpdate(id: UUID): Optional<RefreshTokenEntity>
+
     @Modifying
     @Query("UPDATE RefreshTokenEntity t SET t.revokedAt = :now WHERE t.userId = :userId AND t.revokedAt IS NULL")
     fun revokeAllForUser(@Param("userId") userId: UUID, @Param("now") now: Instant = Instant.now())

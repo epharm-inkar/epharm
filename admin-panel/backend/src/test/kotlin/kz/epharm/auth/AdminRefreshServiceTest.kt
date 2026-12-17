@@ -52,7 +52,8 @@ class AdminRefreshServiceTest {
     fun `valid refresh for blocked account stays forbidden and issues no credentials`() {
         account()
         every { entities.refresh(user) } answers { user.status = AdminUserStatus.BLOCKED }
-        every { tokens.rotate(raw, any()) } returns user.id
+        // The successor rotate() made is rolled back with the rejected transaction and never reaches the client.
+        every { tokens.rotate(raw, any()) } returns RefreshTokenService.Rotated(user.id, RefreshTokenService.IssuedRefresh("synthetic-next", java.time.Instant.now()))
         val failure = assertThrows<AppException> { service.refresh(raw) }
         assertThat(failure.status).isEqualTo(HttpStatus.FORBIDDEN)
         assertThat(failure.code).isEqualTo(ErrorCode.USER_NOT_ACTIVE)
