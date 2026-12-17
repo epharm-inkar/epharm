@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import jsQR from 'jsqr'
 import LearnerMerchTask from '@/features/merch/LearnerMerchTask'
@@ -7,7 +7,6 @@ import {
   AlertCircle,
   Award,
   ArrowLeft,
-  BadgeCheck,
   BookOpen,
   Building2,
   Camera,
@@ -17,12 +16,9 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock3,
-  CircleDollarSign,
   Coins,
   CreditCard,
   Download,
-  Eye,
-  EyeOff,
   ExternalLink,
   FileText,
   Gift,
@@ -58,6 +54,8 @@ import { useUiStore, type Lang } from '@/app/store'
 import { currentLearnerTranslate, learnerTranslate, useLearnerT } from './learner-i18n'
 import type { CourseLiveRoomDto } from '@/lib/api-types'
 import { parseLoginIdentifier } from './login-identifier'
+import { LoginIdField, PasswordField } from './LearnerLoginFields'
+import { useSmartHeader } from './useSmartHeader'
 import { GuardedVideo, type GuardedVideoProgress } from './GuardedVideo'
 import { EarnSection } from './earn/EarnSection'
 import { PreLaunchNote } from './PreLaunchNote'
@@ -897,6 +895,7 @@ export default function LearnerTrainingPage() {
   const authenticationVersion = useRef(0)
   const authenticationRequest = useRef<AbortController | null>(null)
   const [showPassword, setShowPassword] = useState(false)
+  const smartHeader = useSmartHeader()
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(Boolean(tokens))
   const [error, setError] = useState('')
@@ -1001,7 +1000,9 @@ export default function LearnerTrainingPage() {
     [tokens, tokenLifecycle],
   )
 
-  useEffect(() => {
+  // Before the first paint: added after it, the admin colours showed for a moment and the button and field
+  // colours then animated to the cabinet ones (17.12.2026).
+  useLayoutEffect(() => {
     const previousTitle = document.title
     document.title = `ePharm — ${learnerTranslate(language, 'Обучение')}`
     document.body.classList.add('learner-portal')
@@ -1455,77 +1456,65 @@ export default function LearnerTrainingPage() {
         <div className="learner-auth-card">
           <div className="learner-auth-brand-panel">
             <div>
-              <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-brand-green-200">
-                  <BookOpen size={24} />
-                </span>
+              <div className="flex items-center gap-2.5 text-white">
+                <BookOpen size={26} className="text-brand-green-300" aria-hidden="true" />
                 <div>
-                  <div className="text-2xl font-extrabold tracking-tight text-white">ePharm</div>
-                  <div className="text-xs font-semibold text-brand-green-200">
+                  <div className="text-xl font-bold tracking-tight">ePharm</div>
+                  <div className="text-xs font-medium text-white/60">
                     {t('Обучение фармацевтов')}
                   </div>
                 </div>
               </div>
-              <div className="mt-12 hidden md:block">
-                <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-brand-green-300">
-                  {t('Единая платформа')}
-                </div>
-                <h2 className="mt-4 max-w-sm text-4xl font-extrabold leading-tight text-white">
-                  {t('Развивайтесь в профессии каждый день')}
-                </h2>
-                <p className="mt-4 max-w-sm text-sm leading-6 text-brand-green-100/80">
-                  {t(
-                    'Курсы, очные мероприятия, сертификаты и полезные материалы — в одном защищённом кабинете.',
-                  )}
-                </p>
-              </div>
+              <h2 className="mt-16 max-w-sm text-[34px] font-bold leading-[1.15] text-white">
+                {t('Развивайтесь в профессии каждый день')}
+              </h2>
+              <p className="mt-4 max-w-sm text-[15px] leading-6 text-white/70">
+                {t(
+                  'Курсы, очные мероприятия, сертификаты и полезные материалы — в одном защищённом кабинете.',
+                )}
+              </p>
             </div>
-            <div className="hidden grid-cols-3 gap-3 md:grid">
-              {[
-                ['01', t('Обучайтесь')],
-                ['02', t('Закрепляйте')],
-                ['03', t('Получайте сертификат')],
-              ].map(([number, label]) => (
-                <div key={number} className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
-                  <div className="text-xs font-extrabold text-brand-green-300">{number}</div>
-                  <div className="mt-1 text-xs font-semibold leading-5 text-white/80">{label}</div>
-                </div>
-              ))}
-            </div>
+            {/* Three steps as one quiet list, not three identical cards. */}
+            <ol className="space-y-3 text-sm font-medium text-white/80">
+              {[t('Обучайтесь'), t('Закрепляйте'), t('Получайте сертификат')].map(
+                (label, index) => (
+                  <li key={label} className="flex items-center gap-3">
+                    <span className="w-5 font-bold tabular-nums text-brand-green-300">
+                      {index + 1}
+                    </span>
+                    {label}
+                  </li>
+                ),
+              )}
+            </ol>
           </div>
 
           <div className="learner-auth-form-panel relative">
-            <LanguageSwitcher className="absolute right-5 top-5" onPick={pickLanguage} />
-            <div className="mx-auto w-full max-w-md">
-              <div className="mb-7 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-green-100 text-brand-green-700 md:hidden">
-                <ShieldCheck size={24} />
+            <LanguageSwitcher
+              className="absolute right-4 top-4 sm:right-5 sm:top-5"
+              onPick={pickLanguage}
+            />
+            <div className="mx-auto w-full max-w-[400px]">
+              <div className="flex items-center gap-2 text-brand-green-700 md:hidden">
+                <BookOpen size={22} aria-hidden="true" />
+                <span className="text-lg font-bold tracking-tight text-ink-900">ePharm</span>
               </div>
-              <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-brand-green-700">
-                {t('Личный кабинет')}
-              </div>
-              <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink-900">
+              <h1 className="mt-8 text-[28px] font-bold leading-tight tracking-tight text-ink-900 md:mt-0">
                 {t('Вход для фармацевта')}
               </h1>
-              <p className="mt-3 text-sm leading-6 text-ink-500">
+              <p className="mt-2 text-[15px] leading-6 text-ink-500">
                 {t('Введите ИИН или номер телефона и пароль.')}
               </p>
               {error && <ErrorMessage text={error} />}
-              <form className="mt-8 space-y-5" onSubmit={login}>
-                <label className="block text-sm font-bold text-ink-700">
-                  {t('ИИН или номер телефона')}
-                  <input
-                    className="inp mt-2 h-12 font-mono text-base tracking-[0.04em]"
-                    inputMode="tel"
-                    autoComplete="username"
-                    value={loginId}
-                    onChange={(event) => changeLoginId(event.target.value)}
-                    placeholder={t('ИИН или +7 7XX XXX XX XX')}
-                    maxLength={24}
-                    autoFocus
-                    required
-                  />
-                </label>
-                <PasswordInput
+              <form className="mt-7 space-y-4" onSubmit={login} noValidate>
+                <LoginIdField
+                  label={t('ИИН или номер телефона')}
+                  hint={t('ИИН или +7 7XX XXX XX XX')}
+                  value={loginId}
+                  onChange={changeLoginId}
+                  t={t}
+                />
+                <PasswordField
                   label={t('Пароль')}
                   value={password}
                   onChange={setPassword}
@@ -1535,25 +1524,26 @@ export default function LearnerTrainingPage() {
                   t={t}
                 />
                 <button
-                  className="btn btn-primary h-12 w-full text-base"
+                  className="btn btn-primary btn-lg w-full"
                   disabled={busy || !parseLoginIdentifier(loginId) || password.length < 4}
                 >
+                  {busy && <Loader2 className="animate-spin" size={18} aria-hidden="true" />}
                   {busy ? t('Входим…') : t('Войти')}
                 </button>
               </form>
               <div
                 role="note"
-                className="mt-5 flex items-start gap-3 rounded-xl border border-brand-green-100 bg-brand-green-50 px-4 py-3 text-sm leading-6 text-ink-700"
+                className="mt-6 flex items-start gap-3 rounded-xl bg-brand-green-50 px-4 py-3.5 text-sm leading-6 text-ink-700"
               >
-                <Lock className="mt-1 shrink-0 text-brand-green-700" size={16} />
+                <Lock className="mt-1 shrink-0 text-brand-green-700" size={16} aria-hidden="true" />
                 <span>
                   {t(
                     'Нет пароля? Задайте его на кассе: откройте окно ePharm (значок у часов), внизу в блоке «Заполните профиль» укажите телефон и пароль.',
                   )}
                 </span>
               </div>
-              <div className="mt-7 flex items-start gap-2 border-t border-ink-100 pt-5 text-xs leading-5 text-ink-400">
-                <ShieldCheck className="mt-0.5 shrink-0 text-brand-green-600" size={16} />
+              <div className="mt-6 flex items-start gap-2 text-xs leading-5 text-ink-400">
+                <ShieldCheck className="mt-0.5 shrink-0" size={15} aria-hidden="true" />
                 {t('Пароль передаётся по защищённому соединению. Не сообщайте его другим людям.')}
               </div>
             </div>
@@ -1589,37 +1579,39 @@ export default function LearnerTrainingPage() {
           {/* In a course or lesson the page has its own back button and title: the portal header there only repeated
               the course name and took a third of a phone screen (29.11.2026: «в Header некрасиво»). */}
           {!selected && (
-            <header className="learner-page-header">
+            <header
+              className={`learner-page-header ${smartHeader.hidden ? 'is-hidden' : ''} ${smartHeader.floating ? 'is-floating' : ''}`}
+            >
               <div className="min-w-0">
-                <div className="hidden items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-green-700 sm:flex">
-                  <span className="h-1.5 w-1.5 rounded-full bg-brand-green-500" />{' '}
+                <div className="hidden text-xs font-semibold text-ink-400 sm:block">
                   {t('Кабинет фармацевта')}
                 </div>
-                <h1 className="mt-1 truncate text-2xl font-extrabold tracking-tight text-ink-900 sm:text-[28px]">
+                <h1 className="truncate text-2xl font-bold tracking-tight text-ink-900 sm:mt-0.5 sm:text-[28px]">
                   {sectionTitle[portalSection]}
                 </h1>
                 {portalSection === 'home' && (
-                  <p className="mt-1 text-sm text-ink-500">
+                  <p className="mt-0.5 break-words text-sm text-ink-500">
                     {pharmacist?.pharmacyName || t('Аптека не назначена')}
-                    {pharmacist?.city ? ` · ${pharmacist.city}` : ''}
+                    {pharmacist?.city ? ` • ${pharmacist.city}` : ''}
                   </p>
                 )}
               </div>
               <div className="flex items-center gap-2">
                 <button
-                  className="btn btn-outline btn-md hidden shrink-0 sm:inline-flex"
+                  className="btn btn-ghost btn-md hidden shrink-0 sm:inline-flex"
                   disabled={busy}
                   onClick={refreshPortal}
                 >
-                  <RefreshCw className={busy ? 'animate-spin' : ''} size={16} /> {t('Обновить')}
+                  <RefreshCw className={busy ? 'animate-spin' : ''} size={16} aria-hidden="true" />{' '}
+                  {t('Обновить')}
                 </button>
                 <LanguageSwitcher compact onPick={pickLanguage} />
                 <button
-                  className="btn btn-outline btn-icon shrink-0 lg:hidden"
+                  className="btn btn-ghost btn-icon shrink-0 lg:hidden"
                   onClick={() => void logout()}
                   aria-label={t('Выйти')}
                 >
-                  <LogOut size={17} />
+                  <LogOut size={19} aria-hidden="true" />
                 </button>
               </div>
             </header>
@@ -1629,7 +1621,7 @@ export default function LearnerTrainingPage() {
             <div
               role="status"
               aria-labelledby="learner-account-pending"
-              className="mb-4 rounded-xl border border-ink-200 bg-paper p-4 text-sm leading-6 text-ink-700"
+              className="mb-4 rounded-2xl bg-white p-4 text-sm leading-6 text-ink-700 shadow-card"
             >
               <p id="learner-account-pending" className="font-bold">
                 {t('Вход выполнен. Аккаунт ожидает подтверждения HQ.')}
@@ -1647,16 +1639,19 @@ export default function LearnerTrainingPage() {
           )}
           {!loading && !selected && !taskId && portalSection === 'home' && (
             <button
-              className="btn btn-outline btn-md mb-4"
+              className={`btn btn-md mb-4 ${monthlyVisit ? 'btn-ghost -ml-2' : 'btn-outline w-full justify-start sm:w-auto'}`}
               onClick={() => navigate(monthlyVisit ? '/learn' : '/learn/merch/visits')}
             >
+              {monthlyVisit ? (
+                <ArrowLeft size={17} aria-hidden="true" />
+              ) : (
+                <Camera size={17} aria-hidden="true" />
+              )}
               {monthlyVisit ? t('На главную') : t('Фотоотчёт аптеки')}
             </button>
           )}
           {loading ? (
-            <div className="flex items-center justify-center py-24 text-ink-500">
-              <RefreshCw className="mr-2 animate-spin" size={20} /> {t('Загружаем обучение…')}
-            </div>
+            <PortalSkeleton label={t('Загружаем обучение…')} />
           ) : monthlyVisit ? (
             <MonthlyVisitPanel
               key={`${sessionEpoch}:monthly-visit`}
@@ -1716,7 +1711,10 @@ export default function LearnerTrainingPage() {
               lifecycle={tokenLifecycle}
             />
           ) : portalSection === 'certificates' ? (
-            <CertificatesView certificates={overview?.certificates ?? []} />
+            <CertificatesView
+              certificates={overview?.certificates ?? []}
+              onOpenTraining={() => navigate('/learn/training')}
+            />
           ) : portalSection === 'profile' ? (
             <ProfileView
               pharmacist={pharmacist}
@@ -1779,7 +1777,7 @@ function LanguageSwitcher({
   const setLanguage = useUiStore((state) => state.setLanguage)
   return (
     <div
-      className={`inline-flex rounded-xl border border-ink-100 bg-white p-1 shadow-sm ${className}`}
+      className={`inline-flex rounded-xl bg-paper p-1 ${className}`}
       role="group"
       aria-label="Тіл / Язык"
     >
@@ -1792,7 +1790,7 @@ function LanguageSwitcher({
         <button
           key={value}
           type="button"
-          className={`rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition ${language === value ? 'bg-brand-green-700 text-white' : 'text-ink-500 hover:bg-paper-hover'}`}
+          className={`min-h-9 min-w-[40px] rounded-lg px-2.5 text-xs font-bold transition ${language === value ? 'bg-white text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-900'}`}
           aria-pressed={language === value}
           onClick={() => {
             setLanguage(value)
@@ -1809,54 +1807,45 @@ function LanguageSwitcher({
 function LearnerLayout({ children }: { children: React.ReactNode }) {
   useLearnerPwa()
   return (
-    <main className="learner-portal-shell min-h-screen w-full overflow-x-hidden px-3 py-3 sm:px-6 sm:py-6 lg:px-5 lg:py-5">
+    <main className="learner-portal-shell min-h-screen w-full overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 lg:px-5 lg:py-5">
       {children}
     </main>
   )
 }
 
-function PasswordInput({
-  label,
-  value,
-  onChange,
-  visible,
-  onToggle,
-  autoComplete,
-  t,
-}: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  visible: boolean
-  onToggle: () => void
-  autoComplete: string
-  t: (source: string) => string
-}) {
+/** Page placeholder while the cabinet loads: the shape of the page instead of a spinner. */
+function PortalSkeleton({ label }: { label: string }) {
   return (
-    <label className="block text-sm font-bold text-ink-700">
-      {label}
-      <span className="relative mt-2 block">
-        <input
-          className="inp h-12 pr-12 text-base"
-          type={visible ? 'text' : 'password'}
-          autoComplete={autoComplete}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={t('Введите пароль')}
-          minLength={autoComplete === 'current-password' ? 4 : 8}
-          maxLength={128}
-          required
-        />
-        <button
-          type="button"
-          className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center rounded-lg text-ink-400 transition hover:bg-paper-hover hover:text-ink-700"
-          onClick={onToggle}
-          aria-label={visible ? t('Скрыть пароль') : t('Показать пароль')}
-        >
-          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-        </button>
-      </span>
-    </label>
+    <div role="status" aria-live="polite" className="space-y-4">
+      <span className="sr-only">{label}</span>
+      <div
+        className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]"
+        aria-hidden="true"
+      >
+        <div className="space-y-4 rounded-[20px] bg-white p-5 shadow-card">
+          <div className="learner-skeleton h-4 w-32" />
+          <div className="learner-skeleton h-7 w-3/4" />
+          <div className="learner-skeleton h-2 w-full" />
+          <div className="learner-skeleton h-11 w-44 rounded-xl" />
+        </div>
+        <div className="space-y-3 rounded-[20px] bg-white p-5 shadow-card">
+          <div className="learner-skeleton h-4 w-24" />
+          <div className="learner-skeleton h-9 w-40" />
+          <div className="learner-skeleton h-4 w-2/3" />
+        </div>
+      </div>
+      <div className="space-y-3 rounded-[20px] bg-white p-5 shadow-card" aria-hidden="true">
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="flex items-center gap-4">
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="learner-skeleton h-4 w-2/3" />
+              <div className="learner-skeleton h-3 w-1/3" />
+            </div>
+            <div className="learner-skeleton h-9 w-24 rounded-xl" />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -1865,8 +1854,9 @@ function ErrorMessage({ text, id }: { text: string; id?: string }) {
     <div
       id={id}
       role="alert"
-      className="mt-5 rounded-xl bg-surface-danger px-4 py-3 text-sm font-semibold text-accent-danger"
+      className="mt-5 flex items-start gap-2.5 rounded-xl bg-surface-danger px-4 py-3 text-sm font-semibold leading-6 text-accent-danger"
     >
+      <AlertCircle className="mt-1 shrink-0" size={16} aria-hidden="true" />
       {text}
     </div>
   )
@@ -1896,19 +1886,14 @@ function PortalNavigation({
   return (
     <nav className="learner-navigation" aria-label={t('Разделы приложения')}>
       <div className="hidden lg:block">
-        <div className="flex items-center gap-3 px-3 pb-7 pt-2">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-brand-green-200 ring-1 ring-white/10">
-            <BookOpen size={22} />
-          </span>
+        <div className="flex items-center gap-2.5 px-3 pb-8 pt-1">
+          <BookOpen size={24} className="text-brand-green-700" aria-hidden="true" />
           <div>
-            <div className="text-xl font-extrabold tracking-tight text-white">ePharm</div>
-            <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-green-200">
-              {t('Фармацевт')}
+            <div className="text-lg font-bold leading-tight tracking-tight text-ink-900">
+              ePharm
             </div>
+            <div className="text-xs font-medium text-ink-400">{t('Фармацевт')}</div>
           </div>
-        </div>
-        <div className="mb-3 px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40">
-          {t('Навигация')}
         </div>
       </div>
       {/* Each tab at least as wide as its label, the rest shared equally: «Сертификаты» and
@@ -1922,30 +1907,31 @@ function PortalNavigation({
             onClick={() => onNavigate(id)}
             aria-current={active === id ? 'page' : undefined}
           >
-            <Icon size={19} />
+            <Icon size={20} aria-hidden="true" />
             <span className="max-w-full truncate">{label}</span>
           </button>
         ))}
       </div>
-      <div className="mt-auto hidden border-t border-white/10 pt-4 lg:block">
-        <div className="flex items-center gap-3 px-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-green-400 text-sm font-extrabold text-ink-900">
+      <div className="mt-auto hidden pt-4 lg:block">
+        <div className="flex items-center gap-3 rounded-xl bg-paper px-3 py-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-ink-700 shadow-card">
             {(pharmacist?.name || 'Ф').slice(0, 1)}
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-xs font-extrabold text-white">
+            <div className="break-words text-[13px] font-semibold leading-5 text-ink-900">
               {pharmacist?.name || t('Фармацевт')}
             </div>
-            <div className="mt-0.5 truncate text-[10px] font-semibold text-white/45">
+            <div className="mt-0.5 truncate text-xs text-ink-400">
               {pharmacist?.pharmacyName || t('Аптека не назначена')}
             </div>
           </div>
           <button
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white/55 transition hover:bg-white/10 hover:text-white"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-400 transition hover:bg-white hover:text-ink-900"
             onClick={() => void onLogout()}
             aria-label={t('Выйти')}
+            title={t('Выйти')}
           >
-            <LogOut size={17} />
+            <LogOut size={18} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -2078,7 +2064,7 @@ function CatalogProductCard({ product, onOpen }: { product: CatalogProduct; onOp
           fallbackClassName="text-4xl"
         />
         {product.rxOtc && (
-          <span className="absolute left-2 top-2 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-extrabold text-brand-green-700">
+          <span className="absolute left-2 top-2 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-bold text-brand-green-700">
             {product.rxOtc.toUpperCase()}
           </span>
         )}
@@ -2087,11 +2073,11 @@ function CatalogProductCard({ product, onOpen }: { product: CatalogProduct; onOp
         <p className="truncate text-[11px] font-bold uppercase tracking-wide text-ink-400">
           {product.brand || product.category || 'ePharm'}
         </p>
-        <h3 className="mt-1 line-clamp-2 min-h-10 text-sm font-extrabold leading-5 text-ink-900 group-hover:text-brand-green-700">
+        <h3 className="mt-1 line-clamp-2 min-h-10 text-sm font-bold leading-5 text-ink-900 group-hover:text-brand-green-700">
           {product.name}
         </h3>
         <div className="mt-3 flex items-end justify-between gap-2">
-          <span className="text-sm font-extrabold text-brand-green-700">
+          <span className="text-sm font-bold text-brand-green-700">
             {price != null ? formatKzt(price) : t('Цена уточняется')}
           </span>
           <ChevronRight className="shrink-0 text-ink-300" size={18} />
@@ -2152,18 +2138,18 @@ function CatalogProductDialog({
             </div>
             <h2
               id="catalog-product-title"
-              className="mt-3 text-2xl font-extrabold leading-tight text-ink-900"
+              className="mt-3 text-2xl font-bold leading-tight text-ink-900"
             >
               {product.name}
             </h2>
             {product.brand && (
               <p className="mt-2 font-bold text-brand-green-700">{product.brand}</p>
             )}
-            <div className="mt-5 text-2xl font-extrabold text-ink-900">
+            <div className="mt-5 text-2xl font-bold text-ink-900">
               {product.price != null ? formatKzt(product.price) : t('Цена уточняется')}
             </div>
             {product.bonus != null && product.bonus > 0 && (
-              <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-brand-green-700 px-4 py-3 font-extrabold text-white">
+              <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-brand-green-700 px-4 py-3 font-bold text-white">
                 <Gift size={18} /> {t('Бонус {value}', { value: formatKzt(product.bonus) })}
               </div>
             )}
@@ -2197,7 +2183,7 @@ function CatalogProductDialog({
         </div>
         {(product.description || product.keyFacts?.length) && (
           <div className="border-t border-ink-100 px-5 py-6 sm:px-8">
-            <h3 className="font-extrabold text-ink-900">{t('О препарате')}</h3>
+            <h3 className="font-bold text-ink-900">{t('О препарате')}</h3>
             {product.description && (
               <p className="mt-3 whitespace-pre-line text-sm leading-6 text-ink-600">
                 {product.description}
@@ -2236,7 +2222,7 @@ function CatalogProductImage({
   if (!src || failedSrc === src) {
     return (
       <div
-        className={`flex h-full items-center justify-center font-extrabold text-brand-green-600 ${fallbackClassName}`}
+        className={`flex h-full items-center justify-center font-bold text-brand-green-600 ${fallbackClassName}`}
       >
         {name.trim().slice(0, 1).toUpperCase() || 'E'}
       </div>
@@ -2308,13 +2294,13 @@ export function ReceiptsView({ tokens, lifecycle }: { tokens: Tokens; lifecycle:
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-green-100 text-brand-green-700">
             <Camera size={24} />
           </div>
-          <h2 className="mt-4 text-lg font-extrabold text-ink-900">{t('Загрузить чек')}</h2>
+          <h2 className="mt-4 text-lg font-bold text-ink-900">{t('Загрузить чек')}</h2>
           <p className="mt-2 text-sm leading-6 text-ink-500">
             {t('Сфотографируйте чек целиком. Аптека и подходящие акции определятся автоматически.')}
           </p>
           <label className="mt-5 flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink-200 bg-paper-hover p-4 text-center transition hover:border-brand-green-400">
             <Upload className="text-brand-green-600" size={28} />
-            <span className="mt-2 text-sm font-extrabold text-ink-700">
+            <span className="mt-2 text-sm font-bold text-ink-700">
               {file ? file.name : t('Выбрать фото чека')}
             </span>
             <span className="mt-1 text-xs text-ink-400">{t('JPG, PNG или HEIC')}</span>
@@ -2339,7 +2325,7 @@ export function ReceiptsView({ tokens, lifecycle }: { tokens: Tokens; lifecycle:
       </div>
       <div>
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-extrabold text-ink-900">{t('История чеков')}</h2>
+          <h2 className="text-lg font-bold text-ink-900">{t('История чеков')}</h2>
           <button className="btn btn-ghost" disabled={loading} onClick={() => void loadReceipts()}>
             <RefreshCw className={loading ? 'animate-spin' : ''} size={17} /> {t('Обновить')}
           </button>
@@ -2387,7 +2373,7 @@ function ReceiptCard({ receipt }: { receipt: MobileReceipt }) {
     <article className="rounded-2xl bg-white p-4 shadow-card sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate font-extrabold text-ink-900">
+          <h3 className="truncate font-bold text-ink-900">
             {receipt.productName || t('Фискальный чек')}
           </h3>
           <p className="mt-1 text-xs font-semibold text-ink-400">
@@ -2395,7 +2381,7 @@ function ReceiptCard({ receipt }: { receipt: MobileReceipt }) {
           </p>
         </div>
         <span
-          className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold ${status.classes}`}
+          className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${status.classes}`}
         >
           <StatusIcon size={14} />
           {status.label}
@@ -2404,11 +2390,11 @@ function ReceiptCard({ receipt }: { receipt: MobileReceipt }) {
       <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-paper-hover p-3 text-sm">
         <div>
           <div className="text-xs font-bold text-ink-400">{t('Сумма')}</div>
-          <div className="mt-1 font-extrabold text-ink-900">{formatKzt(receipt.amount)}</div>
+          <div className="mt-1 font-bold text-ink-900">{formatKzt(receipt.amount)}</div>
         </div>
         <div>
           <div className="text-xs font-bold text-ink-400">{t('Бонус')}</div>
-          <div className="mt-1 font-extrabold text-brand-green-700">
+          <div className="mt-1 font-bold text-brand-green-700">
             {formatKzt(receipt.bonusCredited || receipt.bonus)}
           </div>
         </div>
@@ -2452,55 +2438,54 @@ function ProfileView({
   const coursesDone = courses.filter((assignment) => assignment.status === 'completed').length
   return (
     <section className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-      <div className="min-w-0 rounded-3xl bg-white p-6 text-center shadow-card">
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-brand-green-100 text-3xl font-extrabold text-brand-green-700">
-          {(pharmacist?.name || 'Ф').slice(0, 1)}
-        </div>
-        <h2 className="mt-4 text-xl font-extrabold text-ink-900">
-          {pharmacist?.name || t('Фармацевт')}
-        </h2>
-        <p className="mt-1 text-sm font-semibold text-ink-400">
-          {pharmacist?.tier || 'Silver'} · ePharm
-        </p>
-        <div className="mt-5 rounded-2xl bg-brand-green-700 p-5 text-left text-white">
-          <div className="flex items-center gap-2 text-xs font-bold text-white/70">
-            <CircleDollarSign size={17} /> {t('Доступный баланс')}
+      <div className="min-w-0 self-start rounded-[20px] bg-white p-5 shadow-card">
+        <div className="flex items-center gap-4">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-green-50 text-xl font-bold text-brand-green-800">
+            {(pharmacist?.name || 'Ф').slice(0, 1)}
           </div>
+          <div className="min-w-0">
+            <h2 className="break-words text-lg font-bold leading-6 text-ink-900">
+              {pharmacist?.name || t('Фармацевт')}
+            </h2>
+            <p className="mt-0.5 text-sm text-ink-400">{pharmacist?.tier || 'Silver'} • ePharm</p>
+          </div>
+        </div>
+        <div className="mt-5 rounded-xl bg-paper p-4">
+          <div className="text-sm font-semibold text-ink-500">{t('Доступный баланс')}</div>
           {balanceLoading ? (
-            <div className="mt-3 flex items-center gap-2 text-sm font-bold text-white/80">
-              <Loader2 className="animate-spin" size={18} /> {t('Загружаем баланс…')}
+            <div className="mt-2" role="status">
+              <span className="sr-only">{t('Загружаем баланс…')}</span>
+              <div className="learner-skeleton h-8 w-36" aria-hidden="true" />
             </div>
           ) : balance ? (
             <>
               <div
-                className={`mt-2 text-3xl font-extrabold ${balance.preLaunch ? 'text-white/55' : ''}`}
+                className={`mt-1 text-[28px] font-bold leading-tight tabular-nums ${balance.preLaunch ? 'text-ink-400' : 'text-ink-900'}`}
               >
                 {formatKzt(balance.balanceKzt)}
               </div>
               {balance.preLaunch ? <PreLaunchNote className="mt-4" /> : null}
             </>
           ) : (
-            <div className="mt-3" role="status">
-              <div className="text-sm font-bold text-white">
+            <div className="mt-2" role="status">
+              <div className="text-sm font-semibold text-accent-danger">
                 {balanceError || t('Баланс временно недоступен')}
               </div>
               <button
                 type="button"
-                className="mt-3 rounded-lg border border-white/30 px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-white/10"
+                className="btn btn-outline btn-md mt-3"
                 onClick={() => void onRetry()}
               >
-                <RefreshCw className="mr-1 inline" size={13} /> {t('Повторить')}
+                <RefreshCw size={15} aria-hidden="true" /> {t('Повторить')}
               </button>
             </div>
           )}
         </div>
       </div>
       <div className="min-w-0 space-y-4">
-        <div className="rounded-2xl bg-white p-5 shadow-card">
-          <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink-900">
-            <BadgeCheck size={21} /> {t('Данные фармацевта')}
-          </h2>
-          <div className="mt-5 divide-y divide-ink-100">
+        <div className="rounded-[20px] bg-white p-5 shadow-card">
+          <h2 className="text-lg font-bold text-ink-900">{t('Данные фармацевта')}</h2>
+          <div className="mt-3 divide-y divide-ink-100/70">
             <ProfileRow
               icon={Phone}
               label={t('Телефон')}
@@ -2527,15 +2512,13 @@ function ProfileView({
             />
             {/* The language is kept on the card: the till shows notices from HQ in it (26.11.2026). */}
             <div
-              className="flex flex-wrap items-center gap-3 py-4 last:pb-0"
+              className="flex flex-wrap items-center gap-3 py-3.5 last:pb-0"
               data-testid="profile-language"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-paper-hover text-brand-green-700">
-                <Languages size={19} />
-              </span>
+              <Languages className="shrink-0 text-ink-400" size={18} aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className="block text-xs font-bold text-ink-400">{t('Язык')}</span>
-                <span className="mt-0.5 block text-sm font-semibold text-ink-600">
+                <span className="block text-xs font-medium text-ink-400">{t('Язык')}</span>
+                <span className="mt-0.5 block text-sm font-semibold text-ink-700">
                   {t('Кабинет и уведомления от офиса на кассе')}
                 </span>
               </span>
@@ -2547,20 +2530,16 @@ function ProfileView({
         <IdentityNameClaim request={request} onNameChanged={() => void onRetry()} />
         <section
           aria-label={t('Банковская карта')}
-          className="rounded-2xl bg-white p-5 shadow-card"
+          className="rounded-[20px] bg-white p-5 shadow-card"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink-900">
-              <CreditCard size={21} /> {t('Банковская карта')}
-            </h2>
-            <span className="rounded-full bg-paper-hover px-3 py-1 text-xs font-bold text-ink-500">
+            <h2 className="text-lg font-bold text-ink-900">{t('Банковская карта')}</h2>
+            <span className="rounded-lg bg-paper px-2.5 py-1 text-xs font-semibold text-ink-500">
               {t('Не подключена')}
             </span>
           </div>
-          <div className="mt-4 flex items-center gap-4 rounded-2xl border border-ink-100 bg-paper-hover p-4">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-brand-green-700">
-              <CreditCard size={23} />
-            </span>
+          <div className="mt-4 flex items-center gap-3 rounded-xl bg-paper p-4">
+            <CreditCard className="shrink-0 text-ink-400" size={22} aria-hidden="true" />
             <div
               className="whitespace-nowrap text-base tracking-[0.1em] text-ink-400"
               aria-hidden="true"
@@ -2572,9 +2551,11 @@ function ProfileView({
           <div
             role="status"
             data-testid="learner-payouts-notice"
-            className="mt-4 rounded-xl bg-brand-green-50 p-4 text-sm leading-6 text-brand-green-800"
+            className="mt-4 text-sm leading-6 text-ink-600"
           >
-            <p className="font-extrabold">{t('Функционал выплат находится в разработке')}</p>
+            <p className="font-semibold text-ink-900">
+              {t('Функционал выплат находится в разработке')}
+            </p>
             <p className="mt-1">
               {t(
                 'Привязка карты и выплаты на карту пока недоступны. Реквизиты не запрашиваются и не сохраняются.',
@@ -2582,8 +2563,8 @@ function ProfileView({
             </p>
           </div>
         </section>
-        <div className="rounded-2xl bg-white p-5 shadow-card">
-          <h2 className="font-extrabold text-ink-900">{t('Безопасность')}</h2>
+        <div className="rounded-[20px] bg-white p-5 shadow-card">
+          <h2 className="text-lg font-bold text-ink-900">{t('Безопасность')}</h2>
           <p className="mt-2 text-sm leading-6 text-ink-500">
             {t(
               'Профиль синхронизируется с ePharm. Для изменения ФИО, телефона или аптеки обратитесь к администратору.',
@@ -2593,7 +2574,7 @@ function ProfileView({
             className="btn btn-outline btn-md mt-4 w-full sm:w-auto"
             onClick={() => void onLogout()}
           >
-            <LogOut size={17} /> {t('Выйти из профиля')}
+            <LogOut size={17} aria-hidden="true" /> {t('Выйти из профиля')}
           </button>
         </div>
       </div>
@@ -2611,16 +2592,12 @@ function ProfileRow({
   value: string
 }) {
   return (
-    <div className="flex items-center gap-3 py-4 first:pt-0 last:pb-0">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-paper-hover text-brand-green-700">
-        <Icon size={19} />
-      </span>
+    <div className="flex items-center gap-3 py-3.5 first:pt-0 last:pb-0">
+      <Icon className="shrink-0 text-ink-400" size={18} aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-bold text-ink-400">{label}</span>
+        <span className="block text-xs font-medium text-ink-400">{label}</span>
         {/* The whole value, wrapped: the pharmacy with its address was cut with «...» (owner, 26.11.2026). */}
-        <span className="mt-0.5 block break-words text-sm font-extrabold text-ink-800">
-          {value}
-        </span>
+        <span className="mt-0.5 block break-words text-sm font-semibold text-ink-900">{value}</span>
       </span>
     </div>
   )
@@ -2753,7 +2730,7 @@ function AttendanceDialog({
         <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-green-100 text-brand-green-700">
           <QrCode size={28} />
         </div>
-        <h2 id="attendance-title" className="mt-5 text-2xl font-extrabold text-ink-900">
+        <h2 id="attendance-title" className="mt-5 text-2xl font-bold text-ink-900">
           {t('Отметить посещение')}
         </h2>
         <p className="mt-2 text-sm leading-6 text-ink-500">
@@ -2904,210 +2881,239 @@ function OverviewView({
         )
 
   return (
-    <section>
+    <section
+      className={
+        section === 'home'
+          ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px]'
+          : undefined
+      }
+    >
       {section === 'home' && (
-        <BalanceOverview
-          balance={balance}
-          loading={personalDataLoading}
-          balanceError={balanceError}
-          onRetry={onRetryPersonalData}
-        />
+        <aside className="lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
+          <BalanceOverview
+            balance={balance}
+            loading={personalDataLoading}
+            balanceError={balanceError}
+            onRetry={onRetryPersonalData}
+          />
+        </aside>
       )}
 
-      <div className="mb-5 flex items-end justify-between gap-4">
-        <div>
-          <div className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-green-700">
-            {t('Обучение')}
+      <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold tracking-tight text-ink-900">
+              {section === 'home' ? t('Ваши курсы') : t('Все доступные курсы')}
+            </h2>
+            <p className="mt-1 text-sm text-ink-500">
+              {section === 'home'
+                ? t('Пройдите их по порядку: прогресс сохраняется сам')
+                : t('Ваши назначенные и завершённые курсы')}
+            </p>
           </div>
-          <h2 className="mt-1 text-xl font-extrabold text-ink-900">
-            {section === 'home' ? t('Ваши курсы') : t('Все доступные курсы')}
-          </h2>
-          <p className="mt-1 text-sm text-ink-500">
-            {section === 'home'
-              ? t('Пройдите их по порядку: прогресс сохраняется сам')
-              : t('Ваши назначенные и завершённые курсы')}
-          </p>
-        </div>
-        {section === 'home' ? (
-          <button
-            type="button"
-            className="btn btn-outline btn-md shrink-0"
-            onClick={onOpenTraining}
-          >
-            {t('Все курсы')} <ChevronRight size={16} />
-          </button>
-        ) : (
-          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-ink-500 shadow-card">
-            {t('{count} курсов', { count: assignments.length })}
-          </span>
-        )}
-      </div>
-
-      {section === 'training' && (
-        <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label={t('Список курсов')}>
-          {(
-            [
-              ['active', t('Мои курсы'), activeAssignments.length],
-              ['history', t('История обучения'), completedAssignments.length],
-            ] as const
-          ).map(([filter, label, count]) => (
+          {section === 'home' ? (
             <button
-              key={filter}
               type="button"
-              aria-pressed={trainingFilter === filter}
-              className={`rounded-xl px-4 py-3 text-sm font-bold transition ${trainingFilter === filter ? 'bg-brand-green-700 text-white' : 'bg-white text-ink-600 hover:bg-brand-green-50'}`}
-              onClick={() => setTrainingFilter(filter)}
+              className="btn btn-ghost btn-md -mr-2 shrink-0 text-brand-green-700"
+              onClick={onOpenTraining}
             >
-              {label} <span className="ml-2 opacity-75">{count}</span>
+              {t('Все курсы')} <ChevronRight size={16} aria-hidden="true" />
             </button>
-          ))}
+          ) : (
+            <span className="shrink-0 text-sm font-semibold text-ink-400">
+              {t('{count} курсов', { count: assignments.length })}
+            </span>
+          )}
         </div>
-      )}
 
-      {visibleAssignments.length === 0 ? (
-        <div className="rounded-2xl bg-white p-8 text-center shadow-card">
-          <BookOpen className="mx-auto text-ink-300" size={36} />
-          <p className="mt-3 font-bold text-ink-700">
-            {section === 'home'
-              ? t('Сейчас нет курсов к прохождению')
-              : trainingFilter === 'history'
-                ? t('Завершённых курсов пока нет')
-                : t('Новых курсов пока нет')}
-          </p>
-        </div>
-      ) : (
-        <div
-          className={
-            section === 'home'
-              ? 'grid gap-3 sm:grid-cols-2'
-              : 'grid gap-3 sm:grid-cols-2 2xl:grid-cols-3'
-          }
-        >
-          {visibleAssignments.map((assignment) => {
-            const lessons = assignment.stages.flatMap((stage) => stage.course?.lessons ?? [])
-            const resultScore = assignment.score ?? assignment.certificate?.score
-            const completed = assignment.status === 'completed'
-            const firstLesson = assignment.stages
-              .filter((stage) => stage.status !== 'locked')
-              .flatMap((stage) =>
-                [...(stage.course?.lessons ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-              )
-              .find((lesson) => !lessonCompleted(lesson))
-            return (
-              <article
-                key={assignment.id}
-                // Tapping the course opens its page; the button below still goes straight to the next lesson
-                // (29.11.2026: «Когда я нажимаю на курс… почему он не открывается?»).
-                className="learner-course-card flex cursor-pointer flex-col rounded-2xl bg-white p-4 shadow-card transition-shadow hover:shadow-lg sm:p-5"
-                onClick={(event) => {
-                  if ((event.target as HTMLElement).closest('button, a')) return
-                  onOpen(assignment)
-                }}
+        {section === 'training' && (
+          <div
+            className="mb-5 inline-flex max-w-full rounded-xl bg-white p-1 shadow-card"
+            role="group"
+            aria-label={t('Список курсов')}
+          >
+            {(
+              [
+                ['active', t('Мои курсы'), activeAssignments.length],
+                ['history', t('История обучения'), completedAssignments.length],
+              ] as const
+            ).map(([filter, label, count]) => (
+              <button
+                key={filter}
+                type="button"
+                aria-pressed={trainingFilter === filter}
+                className={`min-h-11 rounded-lg px-4 text-sm font-semibold transition ${trainingFilter === filter ? 'bg-brand-green-50 text-brand-green-800' : 'text-ink-500 hover:text-ink-900'}`}
+                onClick={() => setTrainingFilter(filter)}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="line-clamp-3 text-base font-extrabold leading-6 text-ink-900 sm:text-lg">
-                    <button
-                      type="button"
-                      className="text-left hover:text-brand-green-700"
-                      onClick={() => onOpen(assignment)}
-                    >
-                      {assignment.programName}
-                    </button>
-                  </h3>
-                  {assignment.required && !completed && (
-                    <span className="shrink-0 rounded-full bg-paper-hover px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-ink-400">
-                      {t('Обязательно')}
-                    </span>
-                  )}
-                </div>
-                <div className="mt-3 flex items-center gap-3">
-                  <div
-                    className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-green-50"
-                    aria-hidden="true"
-                  >
-                    <div
-                      className="h-full rounded-full bg-brand-green-500"
-                      style={{ width: `${Math.max(0, Math.min(100, assignment.progressPct))}%` }}
-                    />
-                  </div>
-                  <span className="shrink-0 text-xs font-bold text-ink-500">
-                    {lessons.length > 0
-                      ? t('{done} из {total} уроков', {
-                          done: lessonGroupsDone(lessons, lessonCompleted),
-                          total: lessonGroups(lessons).total,
-                        })
-                      : `${assignment.progressPct}%`}
-                  </span>
-                </div>
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-500">
-                  {completed ? (
-                    <>
-                      {resultScore != null && (
-                        <span className="font-bold text-brand-green-700">
-                          {t('Результат: {score}%', { score: resultScore })}
-                        </span>
-                      )}
-                      {assignment.completedAt && (
-                        <span>
-                          {t('Завершено {date}', { date: formatDate(assignment.completedAt) })}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <span className="font-semibold text-ink-600">
-                        {statusText(assignment.status)}
-                      </span>
-                      {assignment.dueAt && (
-                        <span className="flex items-center gap-1 font-bold text-red-700">
-                          <CalendarDays size={13} />{' '}
-                          {t('Пройти до {date}', { date: formatDate(assignment.dueAt) })}
-                        </span>
-                      )}
-                      {availableNow(assignment) && firstLesson && (
-                        <span className="min-w-0 truncate">
-                          {t('Дальше: {title}', { title: firstLesson.title })}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </div>
+                {label} <span className="ml-1 tabular-nums text-ink-400">{count}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {visibleAssignments.length === 0 ? (
+          <div className="rounded-[20px] bg-white px-5 py-8 shadow-card sm:px-8">
+            <BookOpen className="text-ink-300" size={28} aria-hidden="true" />
+            <p className="mt-3 font-bold text-ink-900">
+              {section === 'home'
+                ? t('Сейчас нет курсов к прохождению')
+                : trainingFilter === 'history'
+                  ? t('Завершённых курсов пока нет')
+                  : t('Новых курсов пока нет')}
+            </p>
+            <p className="mt-1 max-w-md text-sm leading-6 text-ink-500">
+              {section === 'training' && trainingFilter === 'history'
+                ? t('Пройденные курсы и сертификаты появятся здесь.')
+                : t('Когда вам назначат курс, он появится здесь. Прогресс сохраняется сам.')}
+            </p>
+            {section === 'training' &&
+              trainingFilter === 'active' &&
+              completedAssignments.length > 0 && (
                 <button
                   type="button"
-                  className="btn btn-primary btn-md mt-4 w-full"
-                  disabled={busy}
-                  onClick={() =>
-                    availableNow(assignment) && firstLesson
-                      ? onOpenLesson(assignment, firstLesson.id)
-                      : onOpen(assignment)
-                  }
+                  className="btn btn-outline btn-md mt-5"
+                  onClick={() => setTrainingFilter('history')}
                 >
-                  <PlayCircle size={18} />{' '}
-                  {completed
-                    ? t('Повторить материалы')
-                    : !availableNow(assignment)
-                      ? t('Открыть курс')
-                      : assignment.startedAt ||
-                          assignment.progressPct > 0 ||
-                          assignment.status === 'in_progress'
-                        ? t('Продолжить обучение')
-                        : t('Начать курс')}
+                  {t('Открыть историю обучения')}
                 </button>
-                {completed && assignment.certificate?.pdfUrl && (
-                  <a
-                    className="btn btn-outline btn-md mt-2 w-full"
-                    href={assignment.certificate.pdfUrl}
-                    target="_blank"
-                    rel="noreferrer"
+              )}
+          </div>
+        ) : (
+          <div
+            className={
+              section === 'home'
+                ? 'grid gap-3 sm:grid-cols-2'
+                : 'grid gap-3 sm:grid-cols-2 2xl:grid-cols-3'
+            }
+          >
+            {visibleAssignments.map((assignment, index) => {
+              const lessons = assignment.stages.flatMap((stage) => stage.course?.lessons ?? [])
+              const resultScore = assignment.score ?? assignment.certificate?.score
+              const completed = assignment.status === 'completed'
+              const firstLesson = assignment.stages
+                .filter((stage) => stage.status !== 'locked')
+                .flatMap((stage) =>
+                  [...(stage.course?.lessons ?? [])].sort(
+                    (a, b) => (a.order ?? 0) - (b.order ?? 0),
+                  ),
+                )
+                .find((lesson) => !lessonCompleted(lesson))
+              return (
+                <article
+                  key={assignment.id}
+                  // Tapping the course opens its page; the button below still goes straight to the next lesson
+                  // (29.11.2026: «Когда я нажимаю на курс… почему он не открывается?»).
+                  className="learner-course-card flex cursor-pointer flex-col rounded-[20px] bg-white p-4 shadow-card sm:p-5"
+                  onClick={(event) => {
+                    if ((event.target as HTMLElement).closest('button, a')) return
+                    onOpen(assignment)
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="line-clamp-3 text-base font-bold leading-6 text-ink-900 sm:text-[17px]">
+                      <button
+                        type="button"
+                        className="text-left hover:text-brand-green-700"
+                        onClick={() => onOpen(assignment)}
+                      >
+                        {assignment.programName}
+                      </button>
+                    </h3>
+                    {assignment.required && !completed && (
+                      <span className="shrink-0 rounded-lg bg-paper px-2 py-1 text-xs font-semibold text-ink-500">
+                        {t('Обязательно')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-3 flex items-center gap-3">
+                    <div
+                      className="h-1.5 flex-1 overflow-hidden rounded-full bg-paper"
+                      aria-hidden="true"
+                    >
+                      <div
+                        className="h-full rounded-full bg-brand-green-500"
+                        style={{ width: `${Math.max(0, Math.min(100, assignment.progressPct))}%` }}
+                      />
+                    </div>
+                    <span className="shrink-0 text-xs font-semibold tabular-nums text-ink-500">
+                      {lessons.length > 0
+                        ? t('{done} из {total} уроков', {
+                            done: lessonGroupsDone(lessons, lessonCompleted),
+                            total: lessonGroups(lessons).total,
+                          })
+                        : `${assignment.progressPct}%`}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-ink-500">
+                    {completed ? (
+                      <>
+                        {resultScore != null && (
+                          <span className="font-semibold text-brand-green-700">
+                            {t('Результат: {score}%', { score: resultScore })}
+                          </span>
+                        )}
+                        {assignment.completedAt && (
+                          <span>
+                            {t('Завершено {date}', { date: formatDate(assignment.completedAt) })}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-semibold text-ink-700">
+                          {statusText(assignment.status)}
+                        </span>
+                        {assignment.dueAt && (
+                          <span className="flex items-center gap-1 font-semibold text-red-700">
+                            <CalendarDays size={13} aria-hidden="true" />{' '}
+                            {t('Пройти до {date}', { date: formatDate(assignment.dueAt) })}
+                          </span>
+                        )}
+                        {availableNow(assignment) && firstLesson && (
+                          <span className="min-w-0 truncate">
+                            {t('Дальше: {title}', { title: firstLesson.title })}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className={`btn btn-md mt-4 w-full ${index === 0 && !completed ? 'btn-primary' : 'btn-outline'}`}
+                    disabled={busy}
+                    onClick={() =>
+                      availableNow(assignment) && firstLesson
+                        ? onOpenLesson(assignment, firstLesson.id)
+                        : onOpen(assignment)
+                    }
                   >
-                    <Award size={18} /> {t('Скачать сертификат')}
-                  </a>
-                )}
-              </article>
-            )
-          })}
-        </div>
-      )}
+                    <PlayCircle size={18} aria-hidden="true" />{' '}
+                    {completed
+                      ? t('Повторить материалы')
+                      : !availableNow(assignment)
+                        ? t('Открыть курс')
+                        : assignment.startedAt ||
+                            assignment.progressPct > 0 ||
+                            assignment.status === 'in_progress'
+                          ? t('Продолжить обучение')
+                          : t('Начать курс')}
+                  </button>
+                  {completed && assignment.certificate?.pdfUrl && (
+                    <a
+                      className="btn btn-ghost btn-md mt-2 w-full text-brand-green-700"
+                      href={assignment.certificate.pdfUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <Award size={18} aria-hidden="true" /> {t('Скачать сертификат')}
+                    </a>
+                  )}
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </div>
     </section>
   )
 }
@@ -3126,35 +3132,28 @@ function BalanceOverview({
   const t = useLearnerT()
   return (
     <section className="learner-metrics mb-6" aria-label={t('Баланс')}>
-      <article
-        className={`learner-balance-card flex items-center justify-between gap-4 rounded-3xl p-4 text-white sm:p-5 ${balance?.preLaunch ? 'flex-wrap' : ''}`}
-      >
-        <div className="min-w-0">
-          <div id="balance-heading" className="text-xs font-bold text-white/70">
-            {t('Личный баланс')}
-          </div>
-          {loading ? (
-            <div className="mt-2 flex items-center gap-2 text-sm font-bold text-white/80">
-              <Loader2 className="animate-spin" size={18} /> {t('Загружаем…')}
-            </div>
-          ) : balance ? (
-            <div
-              className={`mt-0.5 text-3xl font-extrabold tracking-tight ${balance.preLaunch ? 'text-white/55' : ''}`}
-            >
-              {formatKzt(balance.balanceKzt)}
-            </div>
-          ) : (
-            <PersonalDataError
-              message={balanceError || t('Баланс временно недоступен')}
-              onRetry={onRetry}
-              inverted
-            />
-          )}
+      <article className="learner-balance-card rounded-[20px] bg-white p-5 shadow-card">
+        <div id="balance-heading" className="text-sm font-semibold text-ink-500">
+          {t('Личный баланс')}
         </div>
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10">
-          <CircleDollarSign size={22} />
-        </span>
-        {balance?.preLaunch ? <PreLaunchNote className="w-full" /> : null}
+        {loading ? (
+          <div className="mt-2" role="status">
+            <span className="sr-only">{t('Загружаем…')}</span>
+            <div className="learner-skeleton h-9 w-40" aria-hidden="true" />
+          </div>
+        ) : balance ? (
+          <div
+            className={`mt-1 text-[32px] font-bold leading-tight tracking-tight tabular-nums ${balance.preLaunch ? 'text-ink-400' : 'text-ink-900'}`}
+          >
+            {formatKzt(balance.balanceKzt)}
+          </div>
+        ) : (
+          <PersonalDataError
+            message={balanceError || t('Баланс временно недоступен')}
+            onRetry={onRetry}
+          />
+        )}
+        {balance?.preLaunch ? <PreLaunchNote className="mt-4 w-full" /> : null}
       </article>
     </section>
   )
@@ -3203,9 +3202,7 @@ function TopProductsBlock({ tokens, lifecycle }: { tokens: Tokens; lifecycle: To
       {state.data.items.map((item) => (
         <article key={item.productId} className="rounded-2xl border border-ink-100 bg-white p-4">
           <div className="flex items-start justify-between gap-3">
-            <h4 className="min-w-0 text-[15px] font-extrabold leading-5 text-ink-900">
-              {item.name}
-            </h4>
+            <h4 className="min-w-0 text-[15px] font-bold leading-5 text-ink-900">{item.name}</h4>
             <span className="shrink-0 rounded-full bg-paper-hover px-2 py-0.5 text-[11px] font-bold text-ink-500">
               {t('в {count} чеках', { count: item.receipts })}
             </span>
@@ -3216,7 +3213,7 @@ function TopProductsBlock({ tokens, lifecycle }: { tokens: Tokens; lifecycle: To
             <ul className="mt-3 grid gap-2">
               {item.offers.map((offer) => (
                 <li key={offer.ruleId} className="rounded-xl bg-brand-green-50 p-3">
-                  <div className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-brand-green-700">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-brand-green-700">
                     {offer.type === 'substitution'
                       ? t('Предложите вместо')
                       : t('Предложите вместе')}
@@ -3259,7 +3256,7 @@ function RecommendationsView({
   return (
     <section className="rounded-2xl bg-white p-5 shadow-card sm:p-6">
       <div className="border-b border-ink-100 pb-5">
-        <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink-900">
+        <h2 className="flex items-center gap-2 text-lg font-bold text-ink-900">
           <Sparkles size={20} className="text-brand-green-600" /> {t('Что предлагать покупателю')}
         </h2>
         <p className="mt-1 text-sm leading-6 text-ink-500">
@@ -3269,13 +3266,13 @@ function RecommendationsView({
         </p>
       </div>
 
-      <h3 className="mt-5 text-base font-extrabold text-ink-900">{t('Вы чаще всего продаёте')}</h3>
+      <h3 className="mt-5 text-base font-bold text-ink-900">{t('Вы чаще всего продаёте')}</h3>
       <p className="mb-3 mt-0.5 text-xs text-ink-500">{t('По вашим чекам за 30 дней')}</p>
       <TopProductsBlock tokens={tokens} lifecycle={lifecycle} />
 
       <div className="mt-7 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-extrabold text-ink-900">{t('Все подсказки кассы')}</h3>
+          <h3 className="text-base font-bold text-ink-900">{t('Все подсказки кассы')}</h3>
           <p className="mt-0.5 text-xs text-ink-500">{t('Какой товар предложить к какому')}</p>
         </div>
         {recommendations && (
@@ -3338,10 +3335,10 @@ function PersonalDataError({
       </p>
       <button
         type="button"
-        className={`mt-3 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-extrabold transition ${inverted ? 'border-white/30 text-white hover:bg-white/10' : 'border-ink-200 text-ink-700 hover:bg-paper-hover'}`}
+        className={`btn btn-md mt-3 ${inverted ? 'border border-white/30 text-white hover:bg-white/10' : 'btn-outline'}`}
         onClick={() => void onRetry()}
       >
-        <RefreshCw size={13} /> {t('Повторить')}
+        <RefreshCw size={15} aria-hidden="true" /> {t('Повторить')}
       </button>
     </div>
   )
@@ -3368,7 +3365,7 @@ function RecommendationCard({ recommendation }: { recommendation: PersonalRecomm
     <section className="overflow-hidden rounded-xl border border-ink-100 bg-white">
       <div className="flex flex-wrap items-start justify-between gap-3 bg-paper-hover px-4 py-3">
         <div className="min-w-0">
-          <div className="text-sm font-extrabold text-ink-900">
+          <div className="text-sm font-bold text-ink-900">
             {recommendation.campaign?.title || t('Активная рекомендация')}
           </div>
           <div className="mt-1 break-words text-xs text-ink-500">
@@ -3394,7 +3391,7 @@ function RecommendationCard({ recommendation }: { recommendation: PersonalRecomm
             )}
           </div>
         </div>
-        <span className="rounded-full bg-brand-green-100 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.08em] text-brand-green-700">
+        <span className="rounded-full bg-brand-green-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-brand-green-700">
           {typeLabel}
         </span>
       </div>
@@ -3403,7 +3400,7 @@ function RecommendationCard({ recommendation }: { recommendation: PersonalRecomm
           <article key={offer.ruleId} className="rounded-xl border border-ink-100 p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h4 className="font-extrabold leading-5 text-ink-900">{offer.product.name}</h4>
+                <h4 className="font-bold leading-5 text-ink-900">{offer.product.name}</h4>
                 {[offer.product.brand, offer.product.mnn, offer.product.volume].filter(Boolean)
                   .length > 0 && (
                   <p className="mt-1 text-xs leading-5 text-ink-500">
@@ -3415,7 +3412,7 @@ function RecommendationCard({ recommendation }: { recommendation: PersonalRecomm
               </div>
               <Pill className="shrink-0 text-brand-green-600" size={20} />
             </div>
-            <div className="mt-3 flex flex-wrap gap-2 text-xs font-extrabold">
+            <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
               {offer.product.catalogPriceKzt > 0 && (
                 <span className="rounded-lg bg-paper-hover px-2.5 py-1.5 text-ink-700">
                   {t('Справочная цена')}: {formatKzt(offer.product.catalogPriceKzt)}
@@ -3451,17 +3448,24 @@ function RecommendationCard({ recommendation }: { recommendation: PersonalRecomm
   )
 }
 
-function CertificatesView({ certificates }: { certificates: Certificate[] }) {
+function CertificatesView({
+  certificates,
+  onOpenTraining,
+}: {
+  certificates: Certificate[]
+  onOpenTraining: () => void
+}) {
   const t = useLearnerT()
   return certificates.length === 0 ? (
-    <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl bg-white px-5 py-10 text-center shadow-card">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-green-50 text-brand-green-600">
-        <Award size={28} />
-      </span>
-      <p className="mt-4 text-base font-extrabold text-ink-800">{t('Сертификатов пока нет')}</p>
-      <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-ink-500">
+    <div className="rounded-[20px] bg-white px-5 py-8 shadow-card sm:px-8">
+      <Award className="text-ink-300" size={28} aria-hidden="true" />
+      <p className="mt-3 text-base font-bold text-ink-900">{t('Сертификатов пока нет')}</p>
+      <p className="mt-1 max-w-sm text-sm leading-6 text-ink-500">
         {t('Они появятся здесь после завершения курса.')}
       </p>
+      <button type="button" className="btn btn-primary btn-md mt-5" onClick={onOpenTraining}>
+        {t('Перейти к обучению')} <ChevronRight size={16} aria-hidden="true" />
+      </button>
     </div>
   ) : (
     <div className="grid items-start gap-4 sm:grid-cols-2">
@@ -3481,7 +3485,7 @@ export function PromotionShowcase({ promotions }: { promotions: Promotion[] }) {
     <section className="mb-8">
       <div className="mb-4 flex items-end justify-between gap-4">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-extrabold text-ink-900">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-ink-900">
             <PackageSearch size={21} /> {t('Препараты и бонусы')}
           </h2>
           <p className="mt-1 text-sm text-ink-500">{t('Актуальные предложения и бонусы ePharm')}</p>
@@ -3520,7 +3524,7 @@ export function TrainingEmptyState({
       <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-white text-brand-green-600 shadow-card">
         {icon}
       </span>
-      <h3 className="mt-4 text-lg font-extrabold text-ink-900">{title}</h3>
+      <h3 className="mt-4 text-lg font-bold text-ink-900">{title}</h3>
       <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">{body}</p>
     </div>
   )
@@ -3548,31 +3552,31 @@ function PromotionCard({ promotion, onOpen }: { promotion: Promotion; onOpen: ()
             loading="lazy"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-4xl font-extrabold text-brand-green-600">
+          <div className="flex h-full items-center justify-center text-4xl font-bold text-brand-green-600">
             {promotion.name.slice(0, 1).toUpperCase()}
           </div>
         )}
         {promotion.rxOtc && (
           <span
-            className={`absolute left-2 top-2 rounded-lg px-2 py-1 text-[10px] font-extrabold ${promotion.rxOtc.toLowerCase() === 'rx' ? 'bg-surface-danger text-accent-danger' : 'bg-white/90 text-brand-green-700'}`}
+            className={`absolute left-2 top-2 rounded-lg px-2 py-1 text-[10px] font-bold ${promotion.rxOtc.toLowerCase() === 'rx' ? 'bg-surface-danger text-accent-danger' : 'bg-white/90 text-brand-green-700'}`}
           >
             {promotion.rxOtc.toUpperCase()}
           </span>
         )}
         {maxBonus > 0 && (
-          <span className="absolute bottom-2 right-2 rounded-lg bg-brand-green-700 px-2 py-1 text-[10px] font-extrabold text-white">
+          <span className="absolute bottom-2 right-2 rounded-lg bg-brand-green-700 px-2 py-1 text-[10px] font-bold text-white">
             +{formatKzt(maxBonus)}
           </span>
         )}
       </div>
       <div className="p-3.5">
-        <h3 className="line-clamp-2 min-h-10 text-sm font-extrabold leading-5 text-ink-900 group-hover:text-brand-green-700">
+        <h3 className="line-clamp-2 min-h-10 text-sm font-bold leading-5 text-ink-900 group-hover:text-brand-green-700">
           {promotion.name}
         </h3>
         <p className="mt-1 truncate text-xs font-semibold text-ink-400">
           {promotion.brand || promotion.category || 'ePharm'}
         </p>
-        <div className="mt-3 text-sm font-extrabold text-brand-green-700">
+        <div className="mt-3 text-sm font-bold text-brand-green-700">
           {maxBonus > 0
             ? t('Бонус {value}', { value: formatKzt(maxBonus) })
             : minPrice
@@ -3615,7 +3619,7 @@ function PromotionDialog({ promotion, onClose }: { promotion: Promotion; onClose
             {image ? (
               <img className="h-full w-full object-contain p-5" src={image} alt={promotion.name} />
             ) : (
-              <div className="flex h-full items-center justify-center text-6xl font-extrabold text-brand-green-600">
+              <div className="flex h-full items-center justify-center text-6xl font-bold text-brand-green-600">
                 {promotion.name.slice(0, 1).toUpperCase()}
               </div>
             )}
@@ -3627,10 +3631,7 @@ function PromotionDialog({ promotion, onClose }: { promotion: Promotion; onClose
               )}
               {promotion.category && <span className="chip chip-ink">{promotion.category}</span>}
             </div>
-            <h2
-              id="promotion-title"
-              className="mt-3 text-2xl font-extrabold leading-tight text-ink-900"
-            >
+            <h2 id="promotion-title" className="mt-3 text-2xl font-bold leading-tight text-ink-900">
               {promotion.name}
             </h2>
             {promotion.brand && (
@@ -3657,20 +3658,20 @@ function PromotionDialog({ promotion, onClose }: { promotion: Promotion; onClose
         </div>
         {promotion.tiers.length > 0 && (
           <div className="border-t border-ink-100 px-5 py-6 sm:px-7">
-            <h3 className="flex items-center gap-2 font-extrabold text-ink-900">
+            <h3 className="flex items-center gap-2 font-bold text-ink-900">
               <Gift size={19} /> {t('Цены и бонусы')}
             </h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               {promotion.tiers.map((tier, index) => (
                 <div key={`${tier.minQty}-${index}`} className="rounded-2xl bg-brand-green-50 p-4">
-                  <div className="text-lg font-extrabold text-brand-green-700">
+                  <div className="text-lg font-bold text-brand-green-700">
                     {formatKzt(tier.price)}
                   </div>
                   <div className="mt-1 text-xs font-semibold text-ink-500">
                     {t('от {count} шт.', { count: tier.minQty })}
                   </div>
                   {tier.bonus > 0 && (
-                    <div className="mt-3 rounded-lg bg-brand-green-700 px-3 py-2 text-center text-xs font-extrabold text-white">
+                    <div className="mt-3 rounded-lg bg-brand-green-700 px-3 py-2 text-center text-xs font-bold text-white">
                       {t('Бонус {value}', { value: formatKzt(tier.bonus) })}
                     </div>
                   )}
@@ -3696,7 +3697,7 @@ export function Stat({
   return (
     <div className="rounded-2xl bg-white p-4 shadow-card">
       <div
-        className={`text-2xl font-extrabold ${danger && value ? 'text-accent-danger' : 'text-ink-900'}`}
+        className={`text-2xl font-bold ${danger && value ? 'text-accent-danger' : 'text-ink-900'}`}
       >
         {value}
       </div>
@@ -3752,17 +3753,17 @@ function AssignmentView({
     onOpenLesson(nextLesson.id)
   }
   return (
-    <div>
-      <button className="btn btn-ghost mb-4 -ml-2" onClick={onBack}>
-        <ArrowLeft size={18} /> {t('Обучение')}
+    <div className="mx-auto max-w-4xl">
+      <button className="btn btn-ghost btn-md mb-3 -ml-2" onClick={onBack}>
+        <ArrowLeft size={18} aria-hidden="true" /> {t('Обучение')}
       </button>
-      <section className="rounded-3xl bg-white p-5 shadow-card sm:p-7">
-        <h1 className="mb-3 text-2xl font-extrabold leading-8 text-ink-900 sm:text-3xl sm:leading-10">
+      <section className="rounded-[20px] bg-white p-5 shadow-card sm:p-7">
+        <h1 className="mb-3 text-2xl font-bold leading-8 tracking-tight text-ink-900 sm:text-[30px] sm:leading-10">
           {assignment.programName}
         </h1>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="chip chip-green">{statusText(assignment.status)}</span>
-          {assignment.required && <span className="chip chip-blue">{t('Обязательно')}</span>}
+          <span className="chip chip-ink">{statusText(assignment.status)}</span>
+          {assignment.required && <span className="chip chip-ink">{t('Обязательно')}</span>}
           {assignment.priority === 'high' && (
             <span className="chip chip-red">{t('Высокий приоритет')}</span>
           )}
@@ -3773,15 +3774,13 @@ function AssignmentView({
         {handout && (
           // The producer's deck right at the top of the course (29.11.2026: «чтобы её можно было где-то скачать сверху»).
           <a
-            className="mt-4 flex items-center gap-3 rounded-2xl border border-brand-green-100 bg-brand-green-50 px-4 py-3 text-left transition-colors hover:bg-brand-green-100"
+            className="mt-4 flex min-h-14 items-center gap-3 rounded-xl bg-paper px-4 py-3 text-left transition-colors hover:bg-brand-green-50"
             href={handout.url}
             download
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-green-700">
-              <Download size={20} />
-            </span>
+            <Download className="shrink-0 text-brand-green-700" size={20} aria-hidden="true" />
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-extrabold leading-5 text-ink-900">
+              <span className="block text-sm font-semibold leading-5 text-ink-900">
                 {handout.title || t('Презентация курса')}
               </span>
               <span className="mt-0.5 block text-xs font-semibold text-ink-500">
@@ -3796,13 +3795,13 @@ function AssignmentView({
           </p>
         )}
         <div className="mt-5 flex items-center gap-3">
-          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-paper-input">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-paper">
             <div
               className="h-full rounded-full bg-brand-green-600 transition-[width]"
               style={{ width: `${assignment.progressPct}%` }}
             />
           </div>
-          <strong className="shrink-0 text-sm text-brand-green-700">
+          <strong className="shrink-0 text-sm font-semibold tabular-nums text-ink-700">
             {courseLessons.length > 0
               ? t('{done} из {total} уроков', {
                   done: lessonGroupsDone(courseLessons, lessonCompleted),
@@ -3811,13 +3810,13 @@ function AssignmentView({
               : `${assignment.progressPct}%`}
           </strong>
         </div>
-        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-ink-400">
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-medium text-ink-500">
           {assignment.dueAt && (
             <span
               className={
                 assignment.status === 'completed'
                   ? 'flex items-center gap-1.5'
-                  : 'flex items-center gap-1.5 text-sm font-bold text-red-700'
+                  : 'flex items-center gap-1.5 font-semibold text-red-700'
               }
             >
               <Clock3 size={14} />{' '}
@@ -3829,7 +3828,7 @@ function AssignmentView({
           {(assignment.pharmacyName || assignment.city) && (
             <span className="flex items-center gap-1.5">
               <MapPin size={14} />{' '}
-              {[assignment.pharmacyName, assignment.city].filter(Boolean).join(' · ')}
+              {[assignment.pharmacyName, assignment.city].filter(Boolean).join(' • ')}
             </span>
           )}
           {assignment.score != null && (
@@ -3841,11 +3840,15 @@ function AssignmentView({
         {nextLesson ? (
           <button
             // A long lesson name wraps under «Продолжить» instead of running out of the button (29.11.2026).
-            className="btn btn-primary btn-lg mt-5 h-auto min-h-11 w-full whitespace-normal py-2.5 sm:w-auto sm:max-w-xl"
+            className="btn btn-primary btn-lg mt-6 h-auto min-h-[52px] w-full whitespace-normal py-2.5 sm:w-auto sm:max-w-xl"
             disabled={busy}
             onClick={() => void openNext()}
           >
-            <PlayCircle className="shrink-0" size={18} />{' '}
+            {busy ? (
+              <Loader2 className="shrink-0 animate-spin" size={18} aria-hidden="true" />
+            ) : (
+              <PlayCircle className="shrink-0" size={18} aria-hidden="true" />
+            )}{' '}
             {busy ? (
               t('Запускаем…')
             ) : doneLessons === 0 ? (
@@ -3862,16 +3865,17 @@ function AssignmentView({
         ) : (
           canStart && (
             <button
-              className="btn btn-primary btn-md mt-5 w-full sm:w-auto"
+              className="btn btn-primary btn-lg mt-6 w-full sm:w-auto"
               disabled={busy}
               onClick={onStart}
             >
-              <PlayCircle size={18} /> {busy ? t('Запускаем…') : t('Начать курс')}
+              <PlayCircle size={18} aria-hidden="true" />{' '}
+              {busy ? t('Запускаем…') : t('Начать курс')}
             </button>
           )
         )}
         {startsLater && (
-          <div className="mt-4 rounded-xl bg-paper-hover px-4 py-3 text-sm font-semibold text-ink-500">
+          <div className="mt-4 rounded-xl bg-paper px-4 py-3 text-sm font-semibold text-ink-600">
             {t('Программа откроется {date}.', { date: formatDateTime(assignment.startsAt) })}
           </div>
         )}
@@ -3886,32 +3890,39 @@ function AssignmentView({
               disabled={busy}
               onClick={onCheckIn}
             >
-              <QrCode size={18} /> {t('Отметить посещение по QR')}
+              <QrCode size={18} aria-hidden="true" /> {t('Отметить посещение по QR')}
             </button>
           )}
         </section>
       )}
 
       {!assignment.event && assignment.format !== 'online' && (
-        <section className="mt-5 rounded-2xl bg-white p-5 shadow-card sm:p-6">
-          <h2 className="text-lg font-extrabold text-ink-900">{t('Выберите очное мероприятие')}</h2>
+        <section className="mt-5 rounded-[20px] bg-white p-5 shadow-card sm:p-6">
+          <h2 className="text-lg font-bold text-ink-900">{t('Выберите очное мероприятие')}</h2>
           <p className="mt-1 text-sm leading-6 text-ink-500">
             {t('Выбор синхронизируется с мобильным приложением и закрепляется за программой.')}
           </p>
           {eventsLoading ? (
-            <div className="mt-5 flex items-center gap-2 text-sm font-semibold text-ink-500">
-              <RefreshCw className="animate-spin" size={18} /> {t('Загружаем расписание…')}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2" role="status">
+              <span className="sr-only">{t('Загружаем расписание…')}</span>
+              {[0, 1].map((row) => (
+                <div key={row} className="space-y-2 rounded-xl bg-paper p-4" aria-hidden="true">
+                  <div className="learner-skeleton h-4 w-2/3" />
+                  <div className="learner-skeleton h-3 w-1/2" />
+                  <div className="learner-skeleton mt-3 h-11 w-full rounded-xl" />
+                </div>
+              ))}
             </div>
           ) : availableEvents.length ? (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {availableEvents.map((event) => (
-                <div key={event.id} className="rounded-2xl border border-ink-100 p-4">
-                  <div className="font-extrabold text-ink-900">{event.title}</div>
+                <div key={event.id} className="rounded-xl bg-paper p-4">
+                  <div className="font-bold text-ink-900">{event.title}</div>
                   <div className="mt-2 text-sm font-semibold text-ink-500">
                     {formatDateTime(event.startsAt)}
                   </div>
                   <div className="mt-1 text-sm text-ink-500">
-                    {[event.city, event.address].filter(Boolean).join(' · ')}
+                    {[event.city, event.address].filter(Boolean).join(' • ')}
                   </div>
                   <button
                     className="btn btn-outline btn-md mt-4 w-full"
@@ -3924,7 +3935,7 @@ function AssignmentView({
               ))}
             </div>
           ) : (
-            <div className="mt-4 rounded-xl bg-paper-hover p-4 text-sm text-ink-500">
+            <div className="mt-4 rounded-xl bg-paper p-4 text-sm text-ink-500">
               {t('Доступных мероприятий пока нет.')}
             </div>
           )}
@@ -3948,36 +3959,36 @@ function AssignmentView({
       </div>
 
       {completed && (
-        <section className="mt-6 rounded-3xl bg-brand-green-700 p-6 text-white shadow-card sm:p-8">
+        <section className="mt-6 rounded-[20px] bg-white p-6 shadow-card sm:p-8">
           <div className="flex items-start gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15">
-              <Check size={27} />
-            </span>
+            <CheckCircle2
+              className="mt-0.5 shrink-0 text-brand-green-600"
+              size={28}
+              aria-hidden="true"
+            />
             <div className="min-w-0 flex-1">
-              <h2 className="text-xl font-extrabold">{t('Программа завершена')}</h2>
-              <p className="mt-2 text-sm leading-6 text-white/75">
+              <h2 className="text-xl font-bold text-ink-900">{t('Программа завершена')}</h2>
+              <p className="mt-1 text-sm leading-6 text-ink-500">
                 {t('Результат сохранён и синхронизирован с мобильным приложением.')}
               </p>
-              <div className="mt-4 flex flex-wrap gap-2">
+              <p className="mt-3 flex flex-col gap-0.5 text-base font-semibold text-ink-900 sm:flex-row sm:gap-5">
                 {assignment.score != null && (
-                  <span className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-extrabold">
-                    {t('Результат {score}%', { score: assignment.score })}
-                  </span>
+                  <span>{t('Результат {score}%', { score: assignment.score })}</span>
                 )}
                 {assignment.reward && (
-                  <span className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-extrabold">
+                  <span className="text-brand-green-700">
                     {t('Начислено {value}', { value: formatKzt(assignment.reward.amount) })}
                   </span>
                 )}
-              </div>
+              </p>
               {assignment.certificate?.pdfUrl && (
                 <a
-                  className="btn btn-md mt-5 bg-white text-brand-green-700 hover:bg-brand-green-50"
+                  className="btn btn-primary btn-lg mt-5 w-full sm:w-auto"
                   href={assignment.certificate.pdfUrl}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  <Award size={18} /> {t('Открыть сертификат')}
+                  <Award size={18} aria-hidden="true" /> {t('Открыть сертификат')}
                 </a>
               )}
             </div>
@@ -4032,16 +4043,16 @@ function StageCard({
       (stage.type === 'online_course' && !stage.course && !!stage.contentUrl))
 
   return (
-    <section className="overflow-hidden rounded-2xl bg-white shadow-card">
-      <div className="border-b border-ink-100 p-5 sm:p-6">
+    <section className="overflow-hidden rounded-[20px] bg-white shadow-card">
+      <div className="p-5 pb-2 sm:p-6 sm:pb-2">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-brand-green-700">
+          <div className="min-w-0">
+            <span className="text-sm font-semibold text-ink-500">
               {lessons.length > 0 ? t('Уроки курса') : t('Этап обучения')}
             </span>
             {/* The page title already names the course; repeat it only when the stage is something else. */}
             {sameTitle(stage.course?.title || stage.title, programName) ? null : (
-              <h2 className="mt-1 text-xl font-extrabold text-ink-900">
+              <h2 className="mt-1 text-xl font-bold text-ink-900">
                 {stage.course?.title || stage.title}
               </h2>
             )}
@@ -4054,7 +4065,7 @@ function StageCard({
                 </p>
                 <button
                   type="button"
-                  className="mt-1 text-xs font-extrabold text-brand-green-700 hover:underline"
+                  className="-ml-2 mt-1 min-h-11 rounded-lg px-2 text-sm font-semibold text-brand-green-700 hover:bg-brand-green-50"
                   onClick={() => setDescriptionOpen((open) => !open)}
                 >
                   {descriptionOpen ? t('Свернуть') : t('О курсе подробнее')}
@@ -4063,13 +4074,11 @@ function StageCard({
             )}
           </div>
           {completed && (
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-green-100 text-brand-green-700">
-              <Check size={20} />
-            </span>
+            <CheckCircle2 className="shrink-0 text-brand-green-600" size={24} aria-hidden="true" />
           )}
         </div>
         {lessons.length > 0 && (
-          <div className="mt-3 text-xs font-semibold text-ink-400">
+          <div className="mt-2 text-[13px] font-medium text-ink-400">
             {t(lessonCountKey(lessonGroups(lessons).total), {
               count: lessonGroups(lessons).total,
               minutes:
@@ -4104,18 +4113,18 @@ function StageCard({
       <div className="divide-y divide-ink-100">
         {lessons.length === 0 && stage.contentUrl && (
           <a
-            className="flex items-center gap-2 p-5 font-bold text-brand-green-700 hover:bg-paper-hover"
+            className="flex min-h-14 items-center gap-2 px-5 py-4 font-semibold text-brand-green-700 hover:bg-paper"
             href={stage.contentUrl}
             target="_blank"
             rel="noreferrer"
           >
-            <PlayCircle size={20} /> {t('Открыть материал')}
+            <PlayCircle size={20} aria-hidden="true" /> {t('Открыть материал')}
           </a>
         )}
       </div>
 
       {!completed && lessons.length > 0 && (
-        <div className="border-t border-ink-100 bg-paper-hover p-5 text-xs font-semibold text-ink-500">
+        <div className="px-5 pb-5 text-[13px] leading-5 text-ink-400 sm:px-6 sm:pb-6">
           {t(
             'Завершайте обязательные уроки по порядку. Прогресс сохраняется на сервере автоматически: {done} из {total}.',
             {
@@ -4127,8 +4136,8 @@ function StageCard({
       )}
 
       {canCompleteDirectly && (
-        <div className="border-t border-ink-100 bg-paper-hover p-5 sm:flex sm:items-center sm:justify-between sm:gap-4">
-          <p className="mb-3 text-xs font-semibold text-ink-500 sm:mb-0">
+        <div className="p-5 sm:flex sm:items-center sm:justify-between sm:gap-4 sm:p-6">
+          <p className="mb-3 text-[13px] text-ink-500 sm:mb-0">
             {t('После подтверждения прогресс сохранится в ePharm.')}
           </p>
           <button
@@ -4136,7 +4145,7 @@ function StageCard({
             disabled={busy}
             onClick={onComplete}
           >
-            <Check size={17} /> {t('Завершить этап')}
+            <Check size={17} aria-hidden="true" /> {t('Завершить этап')}
           </button>
         </div>
       )}
@@ -4232,7 +4241,7 @@ export function LessonPage({
   if (!stage || !lesson) {
     return (
       <div className="rounded-2xl bg-white p-8 text-center shadow-card">
-        <h2 className="text-lg font-extrabold text-ink-900">{t('Урок не найден')}</h2>
+        <h2 className="text-lg font-bold text-ink-900">{t('Урок не найден')}</h2>
         <button className="btn btn-outline btn-md mt-4" onClick={onBack}>
           {t('Вернуться к курсу')}
         </button>
@@ -4308,7 +4317,7 @@ export function LessonPage({
     return (
       <div className="rounded-2xl bg-white p-8 text-center shadow-card">
         <Lock className="mx-auto text-ink-300" size={36} />
-        <h2 className="mt-3 text-lg font-extrabold text-ink-900">{t('Урок пока недоступен')}</h2>
+        <h2 className="mt-3 text-lg font-bold text-ink-900">{t('Урок пока недоступен')}</h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
           {blockedByPrevious
             ? t('Сначала завершите обязательный урок «{title}».', {
@@ -4410,65 +4419,59 @@ export function LessonPage({
 
   return (
     <article ref={articleRef}>
-      <button className="btn btn-ghost mb-4 -ml-2" onClick={onBack}>
-        <ArrowLeft size={18} /> {t('К содержанию курса')}
+      <button className="btn btn-ghost btn-md mb-3 -ml-2" onClick={onBack}>
+        <ArrowLeft size={18} aria-hidden="true" /> {t('К содержанию курса')}
       </button>
-      <div className="learner-lesson-card overflow-hidden rounded-3xl bg-white shadow-card">
-        <header className="learner-lesson-hero border-b border-ink-100 p-5 sm:p-8">
-          <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-brand-green-700">
+      {/* overflow-clip, not hidden: the phone finish bar below stays sticky inside the card. */}
+      <div className="learner-lesson-card overflow-clip rounded-[20px] bg-white">
+        <header className="learner-lesson-hero p-5 pb-4 sm:p-8 sm:pb-6">
+          <div className="text-sm font-semibold text-brand-green-700">
             {t('Урок {current} из {total}', {
               current: groups.numberOf[lesson.id] ?? index + 1,
               total: groups.total,
             })}
-            {groups.joined[lesson.id] && ` · ${t('тест урока')}`}
+            {groups.joined[lesson.id] && ` • ${t('тест урока')}`}
           </div>
-          <h1 className="mt-2 text-2xl font-extrabold text-ink-900 sm:text-3xl">{lesson.title}</h1>
+          <h1 className="mt-1.5 text-2xl font-bold leading-tight tracking-tight text-ink-900 sm:text-[30px]">
+            {lesson.title}
+          </h1>
           {lesson.description && (
             <p className="mt-3 max-w-3xl text-sm leading-6 text-ink-500">{lesson.description}</p>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
             <span className="chip chip-ink">
-              <Clock3 size={14} /> {t('{minutes} мин', { minutes: lessonMinutes(lesson) })}
+              <Clock3 size={14} aria-hidden="true" />{' '}
+              {t('{minutes} мин', { minutes: lessonMinutes(lesson) })}
             </span>
             {primaryVideoUrl && (
-              <span className="chip chip-green">
-                <PlayCircle size={14} /> {t('Видеоурок')}
+              <span className="chip chip-ink">
+                <PlayCircle size={14} aria-hidden="true" /> {t('Видеоурок')}
               </span>
             )}
             {quizLesson && (
-              <span className="chip chip-blue">
-                <CheckCircle2 size={14} /> {t('Тест')} ·{' '}
+              <span className="chip chip-ink">
+                <CheckCircle2 size={14} aria-hidden="true" /> {t('Тест')} ·{' '}
                 {t('{count} вопросов', { count: lesson.quizQuestions?.length ?? 0 })}
               </span>
             )}
             {liveLesson && (
-              <span className="chip chip-green">
-                <Radio size={14} /> {t('Прямой эфир')}
+              <span className="chip chip-ink">
+                <Radio size={14} aria-hidden="true" /> {t('Прямой эфир')}
               </span>
             )}
             {attachments.length > 0 && (
-              <span className="chip chip-blue">
-                <FileText size={14} /> {t('{count} материалов', { count: attachments.length })}
+              <span className="chip chip-ink">
+                <FileText size={14} aria-hidden="true" />{' '}
+                {t('{count} материалов', { count: attachments.length })}
               </span>
             )}
           </div>
         </header>
 
         {primaryVideoUrl && (
-          <section className="border-b border-ink-100 bg-gradient-to-br from-[#083f43] to-[#052a2d] p-3 sm:p-6">
+          <section className="px-3 pb-2 sm:px-8 sm:pb-4">
             <div className="mx-auto max-w-5xl">
-              <div className="mb-3 flex items-center justify-between gap-3 text-white">
-                <div className="flex items-center gap-2 text-sm font-extrabold">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10">
-                    <PlayCircle size={17} />
-                  </span>
-                  {t('Видео урока')}
-                </div>
-                <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.1em] text-white/75">
-                  ePharm
-                </span>
-              </div>
-              <div className="overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl shadow-black/25">
+              <div className="overflow-hidden rounded-xl bg-black">
                 <GuardedVideo
                   key={`${lesson.id}:${primaryVideoUrl}`}
                   ariaLabel={t('Видео урока')}
@@ -4486,17 +4489,17 @@ export function LessonPage({
                   onProgress={updateVideoProgress}
                 />
               </div>
-              <div className="mt-3 flex items-center gap-3 text-xs font-semibold text-white/75">
-                <span className="shrink-0">
+              <div className="mt-3 flex items-center gap-3 px-2 text-[13px] font-medium text-ink-500 sm:px-0">
+                <span className="shrink-0 tabular-nums">
                   {t('Просмотрено {progress}%', { progress: effectiveProgress })}
                 </span>
-                <span className="h-1.5 min-w-16 flex-1 overflow-hidden rounded-full bg-white/15">
+                <span className="h-1.5 min-w-16 flex-1 overflow-hidden rounded-full bg-paper">
                   <span
-                    className="block h-full rounded-full bg-brand-green-300 transition-[width]"
+                    className="block h-full rounded-full bg-brand-green-500 transition-[width]"
                     style={{ width: `${Math.min(100, effectiveProgress)}%` }}
                   />
                 </span>
-                <span className="hidden shrink-0 sm:inline">
+                <span className="hidden shrink-0 text-ink-400 sm:inline">
                   {t('Для завершения нужно {threshold}%', { threshold })}
                 </span>
               </div>
@@ -4504,7 +4507,7 @@ export function LessonPage({
           </section>
         )}
 
-        <div className="space-y-7 p-5 sm:p-8">
+        <div className="space-y-8 p-5 sm:p-8">
           {liveLesson &&
             (preview ? (
               <LiveLessonPreview lesson={lesson} />
@@ -4521,16 +4524,14 @@ export function LessonPage({
 
           {lesson.externalUrl && !liveLesson && (
             <section>
-              <h3 className="mb-3 text-base font-extrabold text-ink-900">
-                {t('Внешний материал')}
-              </h3>
+              <h3 className="mb-3 text-base font-bold text-ink-900">{t('Внешний материал')}</h3>
               <a
                 className="btn btn-outline btn-md"
                 href={lesson.externalUrl}
                 target="_blank"
                 rel="noreferrer"
               >
-                <ExternalLink size={17} /> {t('Открыть материал')}
+                <ExternalLink size={17} aria-hidden="true" /> {t('Открыть материал')}
               </a>
             </section>
           )}
@@ -4540,7 +4541,7 @@ export function LessonPage({
               {lessonSections(lesson.content).map((section, sectionIndex) => (
                 <div key={`${section.title ?? 'intro'}-${sectionIndex}`} className="space-y-3">
                   {section.title && (
-                    <h3 className="text-lg font-extrabold text-ink-900">{section.title}</h3>
+                    <h3 className="text-lg font-bold text-ink-900">{section.title}</h3>
                   )}
                   {section.blocks.map((block, blockIndex) => (
                     <LessonBlock key={`${block.kind}-${blockIndex}`} block={block} />
@@ -4607,7 +4608,7 @@ export function LessonPage({
 
           {attachments.length > 0 && (
             <section>
-              <h3 className="mb-3 text-base font-extrabold text-ink-900">
+              <h3 className="mb-3 text-base font-bold text-ink-900">
                 {t('Дополнительные материалы')}
               </h3>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -4619,7 +4620,7 @@ export function LessonPage({
                       onClick={() =>
                         setViewerAt(viewerImages.findIndex((image) => image.id === attachment.id))
                       }
-                      className="overflow-hidden rounded-xl border border-ink-100 bg-paper-hover text-left transition hover:border-brand-green-300"
+                      className="overflow-hidden rounded-xl bg-paper text-left transition hover:ring-2 hover:ring-brand-green-200"
                     >
                       <img
                         className="aspect-video w-full object-cover"
@@ -4627,27 +4628,29 @@ export function LessonPage({
                         alt={attachment.title}
                         loading="lazy"
                       />
-                      <div className="flex items-start gap-2 p-3 text-sm font-bold text-ink-700">
-                        <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-brand-green-100 px-1.5 text-xs font-extrabold text-brand-green-700">
+                      <div className="flex items-start gap-2 p-3 text-sm font-semibold text-ink-700">
+                        <span className="shrink-0 tabular-nums text-ink-400">
                           {viewerImages.findIndex((image) => image.id === attachment.id) + 1}
                         </span>
                         <span className="min-w-0">{attachment.title}</span>
                       </div>
                     </button>
                   ) : attachment.kind === 'video' ? (
-                    <div key={attachment.id} className="rounded-xl border border-ink-100 p-3">
+                    <div key={attachment.id} className="rounded-xl bg-paper p-3">
                       <video
                         controls
                         preload="metadata"
                         className="aspect-video w-full rounded-lg bg-ink-900"
                         src={attachment.mediaUrl}
                       />
-                      <div className="mt-2 text-sm font-bold text-ink-700">{attachment.title}</div>
+                      <div className="mt-2 text-sm font-semibold text-ink-700">
+                        {attachment.title}
+                      </div>
                     </div>
                   ) : attachment.kind === 'audio' ? (
-                    <div key={attachment.id} className="rounded-xl border border-ink-100 p-4">
-                      <div className="mb-3 flex items-center gap-2 text-sm font-bold text-ink-700">
-                        <Headphones size={18} /> {attachment.title}
+                    <div key={attachment.id} className="rounded-xl bg-paper p-4">
+                      <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink-700">
+                        <Headphones size={18} aria-hidden="true" /> {attachment.title}
                       </div>
                       <audio
                         controls
@@ -4663,20 +4666,18 @@ export function LessonPage({
                       target="_blank"
                       rel="noreferrer"
                       download
-                      className="flex items-center gap-3 rounded-xl border border-ink-100 p-4 hover:bg-paper-hover"
+                      className="flex min-h-14 items-center gap-3 rounded-xl bg-paper p-4 transition hover:bg-brand-green-50"
                     >
-                      <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-blue-100 text-brand-blue-600">
-                        <FileText size={20} />
-                      </span>
+                      <FileText className="shrink-0 text-ink-400" size={20} aria-hidden="true" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-extrabold text-ink-900">
+                        <span className="block truncate text-sm font-semibold text-ink-900">
                           {attachment.title}
                         </span>
                         <span className="text-xs text-ink-400">
                           {formatBytes(attachment.sizeBytes)}
                         </span>
                       </span>
-                      <Download className="text-ink-400" size={18} />
+                      <Download className="text-ink-400" size={18} aria-hidden="true" />
                     </a>
                   ),
                 )}
@@ -4690,7 +4691,7 @@ export function LessonPage({
             !quizLesson &&
             !liveLesson &&
             attachments.length === 0 && (
-              <div className="rounded-xl bg-paper-hover p-5 text-sm text-ink-500">
+              <div className="rounded-xl bg-paper p-5 text-sm text-ink-500">
                 {t('Материалы этого урока пока не добавлены.')}
               </div>
             )}
@@ -4700,11 +4701,12 @@ export function LessonPage({
         {!(enforced && quizLesson && !read) && (
           <footer
             id={`lesson-finish-${lesson.id}`}
-            className="scroll-mt-24 border-t border-ink-100 bg-paper-hover p-5 sm:flex sm:items-center sm:justify-end sm:p-6"
+            // On a phone the finish button floats at the bottom of the screen while the lesson is read.
+            className="learner-lesson-finish scroll-mt-24 p-4 sm:flex sm:items-center sm:justify-end sm:p-8 sm:pt-2"
           >
             {/* No «Назад» here: «К содержанию курса» at the top already leads back (29.11.2026). */}
             <button
-              className="btn btn-primary btn-md w-full sm:w-auto"
+              className="btn btn-primary btn-lg w-full sm:w-auto"
               disabled={
                 enforced &&
                 (busy ||
@@ -4717,7 +4719,7 @@ export function LessonPage({
               }
               onClick={finishLesson}
             >
-              <Check size={17} />{' '}
+              <Check size={18} aria-hidden="true" />{' '}
               {enforced && quizLesson && !read
                 ? t('Сначала пройдите тест')
                 : enforced && liveLesson && !read && !liveEnded
@@ -4852,7 +4854,7 @@ function LearnerLiveLesson({
 
   return (
     <section
-      className="overflow-hidden rounded-3xl border border-[#d4e7e5] bg-[#f2f8f7]"
+      className="overflow-hidden rounded-[20px] border border-[#d4e7e5] bg-[#f2f8f7]"
       data-testid="learner-live-lesson"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 bg-[#063f43] px-4 py-3.5 text-white sm:px-5">
@@ -4863,7 +4865,7 @@ function LearnerLiveLesson({
             <Radio size={20} />
           </span>
           <div>
-            <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.13em] text-white/55">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.13em] text-white/55">
               {room.status === 'live' && (
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-300" />
               )}
@@ -4873,7 +4875,7 @@ function LearnerLiveLesson({
                   ? t('Эфир завершён')
                   : t('Эфир запланирован')}
             </div>
-            <div className="mt-0.5 text-sm font-extrabold">{formatDateTime(room.startsAt)}</div>
+            <div className="mt-0.5 text-sm font-bold">{formatDateTime(room.startsAt)}</div>
           </div>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-xl bg-black/15 px-3 py-2 text-[11px] font-bold text-white/75">
@@ -4942,7 +4944,7 @@ function LearnerLiveLesson({
             >
               {symbol}
               {(room.reactions[id] ?? 0) > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 rounded-full bg-[#087b77] px-1 text-[8px] font-black text-white">
+                <span className="absolute -right-0.5 -top-0.5 rounded-full bg-[#087b77] px-1 text-[10px] font-bold text-white">
                   {room.reactions[id]}
                 </span>
               )}
@@ -4953,15 +4955,15 @@ function LearnerLiveLesson({
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-3 border-b border-[#d9e8e6] p-4 lg:border-b-0 lg:border-r sm:p-5">
-          <div className="flex items-center gap-2 text-[12px] font-extrabold uppercase tracking-[0.09em] text-[#087b77]">
+          <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.09em] text-[#087b77]">
             <Sparkles size={15} /> {t('Интерактивы')}
           </div>
           {room.polls.map((poll) => (
             <article key={poll.id} className="rounded-2xl border border-[#dce9e7] bg-white p-4">
               <div className="flex items-start justify-between gap-3">
-                <h4 className="text-sm font-extrabold leading-5 text-ink-900">{poll.prompt}</h4>
+                <h4 className="text-sm font-bold leading-5 text-ink-900">{poll.prompt}</h4>
                 <span
-                  className={`rounded-full px-2 py-1 text-[9px] font-extrabold uppercase ${poll.active ? 'bg-[#dcf4f0] text-[#087b77]' : 'bg-ink-100 text-ink-500'}`}
+                  className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${poll.active ? 'bg-[#dcf4f0] text-[#087b77]' : 'bg-ink-100 text-ink-500'}`}
                 >
                   {poll.active ? t('Открыт') : t('Закрыт')}
                 </span>
@@ -4999,7 +5001,7 @@ function LearnerLiveLesson({
         <div className="flex min-h-[430px] flex-col bg-white">
           <div className="flex items-center justify-between border-b border-ink-100 px-4 py-3">
             <div>
-              <div className="text-sm font-extrabold text-ink-900">{t('Обсуждение')}</div>
+              <div className="text-sm font-bold text-ink-900">{t('Обсуждение')}</div>
               <div className="text-[10px] text-ink-400">{t('Комментарии и вопросы')}</div>
             </div>
             <MessageCircle size={18} className="text-[#15958f]" />
@@ -5011,14 +5013,14 @@ function LearnerLiveLesson({
                 className={`rounded-xl border p-3 ${entry.pinned ? 'border-[#efc47e] bg-[#fffaf0]' : entry.mine ? 'border-[#bfe3df] bg-[#f2fbf9]' : 'border-ink-100'}`}
               >
                 <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                  <span className="font-extrabold text-ink-800">{entry.authorName}</span>
+                  <span className="font-bold text-ink-800">{entry.authorName}</span>
                   {entry.authorType === 'admin' && (
-                    <span className="rounded bg-[#dff4f1] px-1.5 py-0.5 text-[8px] font-extrabold uppercase text-[#087b77]">
+                    <span className="rounded bg-[#dff4f1] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#087b77]">
                       {t('Ведущий')}
                     </span>
                   )}
                   {entry.kind === 'question' && (
-                    <span className="rounded bg-[#fff0dc] px-1.5 py-0.5 text-[8px] font-extrabold uppercase text-[#9d6314]">
+                    <span className="rounded bg-[#fff0dc] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#9d6314]">
                       {t('Вопрос')}
                     </span>
                   )}
@@ -5026,7 +5028,7 @@ function LearnerLiveLesson({
                 <p className="mt-1.5 whitespace-pre-wrap text-[11px] leading-5 text-ink-700">
                   {entry.body}
                 </p>
-                <div className="mt-1.5 text-[9px] text-ink-400">
+                <div className="mt-1.5 text-[10px] text-ink-400">
                   {new Date(entry.createdAt).toLocaleTimeString('ru-RU', {
                     hour: '2-digit',
                     minute: '2-digit',
@@ -5049,14 +5051,14 @@ function LearnerLiveLesson({
                 <div className="mb-2 grid grid-cols-2 rounded-lg bg-paper-hover p-1">
                   <button
                     type="button"
-                    className={`rounded-md px-2 py-1.5 text-[10px] font-extrabold ${messageKind === 'comment' ? 'bg-white text-[#087b77] shadow-sm' : 'text-ink-500'}`}
+                    className={`rounded-md px-2 py-1.5 text-[10px] font-bold ${messageKind === 'comment' ? 'bg-white text-[#087b77] shadow-sm' : 'text-ink-500'}`}
                     onClick={() => setMessageKind('comment')}
                   >
                     {t('Комментарий')}
                   </button>
                   <button
                     type="button"
-                    className={`rounded-md px-2 py-1.5 text-[10px] font-extrabold ${messageKind === 'question' ? 'bg-white text-[#a86617] shadow-sm' : 'text-ink-500'}`}
+                    className={`rounded-md px-2 py-1.5 text-[10px] font-bold ${messageKind === 'question' ? 'bg-white text-[#a86617] shadow-sm' : 'text-ink-500'}`}
                     onClick={() => setMessageKind('question')}
                   >
                     {t('Вопрос')}
@@ -5110,12 +5112,12 @@ function LiveLessonPlaceholder({
   action?: React.ReactNode
 }) {
   return (
-    <div className="absolute inset-0 grid place-items-center bg-[radial-gradient(circle_at_50%_15%,#0d5559_0,#041f22_65%)] p-6 text-center text-white">
+    <div className="absolute inset-0 grid place-items-center bg-[#041f22] p-6 text-center text-white">
       <div>
         <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-white/10 bg-white/10 text-[#8ce0d8]">
           {icon}
         </span>
-        <h3 className="mt-4 text-xl font-extrabold">{title}</h3>
+        <h3 className="mt-4 text-xl font-bold">{title}</h3>
         <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-white/55">{body}</p>
         {action}
       </div>
@@ -5131,7 +5133,7 @@ function LiveLessonPreview({ lesson }: { lesson: Lesson }) {
   const t = useLearnerT()
   return (
     <section
-      className="overflow-hidden rounded-3xl border border-[#d4e7e5] bg-[#f2f8f7]"
+      className="overflow-hidden rounded-[20px] border border-[#d4e7e5] bg-[#f2f8f7]"
       data-testid="learner-live-lesson-preview"
     >
       <div className="flex items-center gap-3 bg-[#063f43] px-4 py-3.5 text-white">
@@ -5139,10 +5141,10 @@ function LiveLessonPreview({ lesson }: { lesson: Lesson }) {
           <Radio size={20} />
         </span>
         <div className="min-w-0">
-          <div className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-white/55">
+          <div className="text-[10px] font-bold uppercase tracking-[0.13em] text-white/55">
             {t('Прямой эфир')}
           </div>
-          <div className="text-sm font-extrabold">{formatDateTime(lesson.liveStartAt)}</div>
+          <div className="text-sm font-bold">{formatDateTime(lesson.liveStartAt)}</div>
         </div>
       </div>
       <p className="p-4 text-sm leading-6 text-ink-600">
@@ -5207,10 +5209,10 @@ function EventCard({ event, compact = false }: { event: TrainingEvent; compact?:
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-xs font-extrabold uppercase tracking-wider text-brand-green-700">
+          <div className="text-xs font-bold uppercase tracking-wider text-brand-green-700">
             {t('Очное мероприятие')}
           </div>
-          <h3 className="mt-1 font-extrabold text-ink-900">{event.title}</h3>
+          <h3 className="mt-1 font-bold text-ink-900">{event.title}</h3>
         </div>
         <span className="chip chip-blue">{t('{count} мест', { count: availableSeats })}</span>
       </div>
@@ -5224,7 +5226,7 @@ function EventCard({ event, compact = false }: { event: TrainingEvent; compact?:
       </div>
       {event.mapUrl && (
         <a
-          className="mt-3 inline-flex items-center gap-1 text-sm font-extrabold text-brand-green-700"
+          className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-brand-green-700"
           href={event.mapUrl}
           target="_blank"
           rel="noreferrer"
@@ -5239,29 +5241,29 @@ function EventCard({ event, compact = false }: { event: TrainingEvent; compact?:
 function CertificateCard({ certificate }: { certificate: Certificate }) {
   const content = (
     <>
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-green-100 text-brand-green-700">
-        <Award size={22} />
-      </span>
+      <Award className="mt-0.5 text-brand-green-700" size={24} aria-hidden="true" />
       <span className="min-w-0">
-        <span className="block break-words text-sm font-extrabold leading-5 text-ink-900 sm:text-base">
+        <span className="block break-words text-sm font-bold leading-5 text-ink-900 sm:text-base">
           {certificate.programName}
         </span>
         <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-semibold leading-5 text-ink-400">
           <span className="min-w-0 break-all">№ {certificate.number}</span>
-          <span aria-hidden="true" className="text-ink-200">
-            ·
+          <span aria-hidden="true" className="text-ink-300">
+            •
           </span>
           <span className="whitespace-nowrap">{formatDate(certificate.issuedAt)}</span>
         </span>
       </span>
       <span className="col-start-2 flex shrink-0 items-center gap-2 sm:col-start-auto">
         {certificate.score != null && <span className="chip chip-green">{certificate.score}%</span>}
-        {certificate.pdfUrl && <ExternalLink className="text-ink-400" size={17} />}
+        {certificate.pdfUrl && (
+          <ExternalLink className="text-ink-400" size={17} aria-hidden="true" />
+        )}
       </span>
     </>
   )
   const className =
-    'grid grid-cols-[44px_minmax(0,1fr)] items-start gap-3 rounded-2xl border border-ink-100 bg-white p-4 text-left shadow-card transition hover:border-brand-green-200 hover:bg-paper-hover sm:grid-cols-[44px_minmax(0,1fr)_auto] sm:p-5'
+    'grid grid-cols-[28px_minmax(0,1fr)] items-start gap-3 rounded-[20px] bg-white p-4 text-left shadow-card transition hover:bg-paper sm:grid-cols-[28px_minmax(0,1fr)_auto] sm:p-5'
   return certificate.pdfUrl ? (
     <a className={className} href={certificate.pdfUrl} target="_blank" rel="noreferrer">
       {content}

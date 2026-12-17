@@ -15,7 +15,7 @@ export function PreLaunchNote({ className = '' }: { className?: string }) {
     >
       <Info size={18} className="mt-0.5 shrink-0 text-[#B27A00]" aria-hidden="true" />
       <div className="min-w-0">
-        <div className="text-sm font-extrabold text-[#7A5200]">
+        <div className="text-sm font-bold text-[#7A5200]">
           {t('Бонусы появятся после запуска ePharm')}
         </div>
         <p className="mt-0.5 text-[13px] leading-5">

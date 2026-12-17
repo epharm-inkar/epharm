@@ -78,11 +78,11 @@ export function FinalTest({
 
   if (completed && !result) {
     return (
-      <section className="rounded-3xl border border-brand-green-200 bg-brand-green-50 p-5 text-brand-green-900 sm:p-6">
+      <section className="rounded-2xl border border-brand-green-200 bg-brand-green-50 p-5 text-brand-green-900 sm:p-6">
         <div className="flex items-center gap-3">
           <Award size={28} />
           <div>
-            <div className="text-lg font-extrabold">{t('Тест пройден')}</div>
+            <div className="text-lg font-bold">{t('Тест пройден')}</div>
             {bestScore != null && (
               <div className="text-sm font-semibold">
                 {t('Результат: {score}%', { score: bestScore })}
@@ -99,7 +99,7 @@ export function FinalTest({
     return (
       <section
         aria-live="polite"
-        className={`rounded-3xl border p-5 sm:p-7 ${result.passed ? 'border-brand-green-200 bg-brand-green-50 text-brand-green-900' : 'border-amber-200 bg-amber-50 text-amber-950'}`}
+        className={`rounded-2xl border p-5 sm:p-7 ${result.passed ? 'border-brand-green-200 bg-brand-green-50 text-brand-green-900' : 'border-amber-200 bg-amber-50 text-amber-950'}`}
       >
         <div className="text-center">
           {result.passed ? (
@@ -107,7 +107,7 @@ export function FinalTest({
           ) : (
             <Target className="mx-auto text-amber-600" size={44} />
           )}
-          <div className="mt-2 text-2xl font-extrabold">
+          <div className="mt-2 text-2xl font-bold">
             {result.passed ? t('Тест пройден!') : t('Пока не получилось')}
           </div>
           <div className="mt-1 text-base font-semibold">
@@ -122,7 +122,7 @@ export function FinalTest({
           <div className="mt-5 rounded-2xl bg-white/70 p-4">
             {weak.length > 0 ? (
               <>
-                <div className="text-sm font-extrabold">{t('Повторите эти уроки:')}</div>
+                <div className="text-sm font-bold">{t('Повторите эти уроки:')}</div>
                 <div className="mt-2 grid gap-2">
                   {weak.map((id) => (
                     <button
@@ -179,13 +179,13 @@ export function FinalTest({
 
   if (stage === 'intro') {
     return (
-      <section className="rounded-3xl border border-ink-100 bg-white p-5 shadow-card sm:p-7">
+      <section className="rounded-2xl border border-ink-100 bg-white p-5 sm:p-7">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-blue-100 text-brand-blue-600">
             <ListChecks size={22} />
           </span>
           <div>
-            <div className="text-lg font-extrabold text-ink-900">
+            <div className="text-lg font-bold text-ink-900">
               {isLessonTest ? t('Тест урока') : t('Итоговый тест')}
             </div>
             <div className="text-sm font-semibold text-ink-500">
@@ -232,8 +232,8 @@ export function FinalTest({
 
   if (stage === 'review') {
     return (
-      <section className="rounded-3xl border border-ink-100 bg-white p-5 shadow-card sm:p-7">
-        <div className="text-lg font-extrabold text-ink-900">{t('Проверьте ответы')}</div>
+      <section className="rounded-2xl border border-ink-100 bg-white p-5 sm:p-7">
+        <div className="text-lg font-bold text-ink-900">{t('Проверьте ответы')}</div>
         <p className="mt-1 text-sm text-ink-500">
           {t('Отвечено {answered} из {total}. Нажмите на вопрос, чтобы изменить ответ.', {
             answered,
@@ -246,7 +246,7 @@ export function FinalTest({
               key={question.id}
               type="button"
               aria-label={t('Вопрос {number}', { number: questionIndex + 1 })}
-              className={`flex h-11 items-center justify-center rounded-xl border-2 text-sm font-extrabold ${answers[question.id] != null ? 'border-brand-green-300 bg-brand-green-50 text-brand-green-800' : 'border-amber-300 bg-amber-50 text-amber-800'}`}
+              className={`flex h-11 items-center justify-center rounded-xl border-2 text-sm font-bold ${answers[question.id] != null ? 'border-brand-green-300 bg-brand-green-50 text-brand-green-800' : 'border-amber-300 bg-amber-50 text-amber-800'}`}
               onClick={() => {
                 setIndex(questionIndex)
                 setStage('question')
@@ -286,9 +286,9 @@ export function FinalTest({
   const options = shuffled.get(question.id) ?? []
   const last = index === questions.length - 1
   return (
-    <section className="overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-card">
+    <section className="overflow-hidden rounded-2xl border border-ink-100 bg-white">
       <div className="border-b border-ink-100 p-4 sm:p-5">
-        <div className="flex items-center justify-between text-xs font-extrabold text-ink-500">
+        <div className="flex items-center justify-between text-xs font-bold text-ink-500">
           <span>
             {t('Вопрос {number} из {total}', { number: index + 1, total: questions.length })}
           </span>
@@ -304,7 +304,7 @@ export function FinalTest({
         </div>
       </div>
       <div className="p-4 sm:p-6">
-        <h4 className="text-lg font-extrabold leading-7 text-ink-900">{question.prompt}</h4>
+        <h4 className="text-lg font-bold leading-7 text-ink-900">{question.prompt}</h4>
         <div className="mt-4 grid gap-2.5" role="radiogroup" aria-label={question.prompt}>
           {options.map((option, optionIndex) => {
             const selected = answers[question.id] === option.original
@@ -321,7 +321,7 @@ export function FinalTest({
               >
                 <span
                   aria-hidden="true"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-white text-xs font-extrabold text-ink-500"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-white text-xs font-bold text-ink-500"
                 >
                   {String.fromCharCode(1040 + optionIndex)}
                 </span>

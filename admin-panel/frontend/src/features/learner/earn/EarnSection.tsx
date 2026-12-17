@@ -93,7 +93,7 @@ export function EarnSection({
     <section className="space-y-4" aria-label={t('Бонусы')}>
       <StatusCard summary={today.data} loading={today.loading} />
       {preLaunch ? <PreLaunchEarnNote /> : null}
-      <div className="flex gap-1 rounded-2xl bg-white p-1 shadow-card" role="tablist">
+      <div className="flex gap-1 rounded-xl bg-white p-1 shadow-card" role="tablist">
         {(
           [
             ['products', t('Товары'), Pill],
@@ -108,10 +108,10 @@ export function EarnSection({
             type="button"
             role="tab"
             aria-selected={tab === id}
-            className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-extrabold transition sm:text-sm ${tab === id ? 'bg-brand-green-600 text-white shadow-sm' : 'text-ink-600 hover:bg-paper-hover'}`}
+            className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition sm:text-sm ${tab === id ? 'bg-brand-green-50 text-brand-green-800' : 'text-ink-500 hover:text-ink-900'}`}
             onClick={() => setTab(id)}
           >
-            <Icon size={16} className="shrink-0" />
+            <Icon size={16} className="shrink-0" aria-hidden="true" />
             <span className="truncate">{label}</span>
           </button>
         ))}
@@ -139,38 +139,38 @@ function StatusCard({ summary, loading }: { summary: EarnSummary | null; loading
       ? Math.min(100, Math.round((status.monthEarnedKzt / status.nextLevelKzt) * 100))
       : 100
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-ink-900 p-5 text-white shadow-card sm:p-6">
-      <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand-green-500 opacity-25 blur-2xl" />
-      <div className="relative flex flex-wrap items-start justify-between gap-4">
+    <div className="rounded-[20px] bg-white p-5 shadow-card sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-white/55">
-            {t('Бонус сегодня')}
-          </div>
-          <div className="mt-1 text-4xl font-black tracking-tight" data-testid="earn-today">
+          <div className="text-sm font-semibold text-ink-500">{t('Бонус сегодня')}</div>
+          <div
+            className="mt-1 text-4xl font-bold tracking-tight tabular-nums text-ink-900"
+            data-testid="earn-today"
+          >
             {loading ? '…' : money(summary?.earnedKzt ?? 0)}
           </div>
-          <div className="mt-2 text-sm font-bold text-white/90">
+          <div className="mt-2 text-sm font-semibold text-ink-900">
             {summary ? statusText(t, summary).title : ''}
           </div>
-          <p className="mt-1 max-w-xl text-xs leading-5 text-white/65">
+          <p className="mt-1 max-w-xl text-[13px] leading-5 text-ink-500">
             {summary ? statusText(t, summary).message : ''}
           </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:flex-col sm:items-end">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-extrabold ring-1 ring-white/15">
-            <Crown size={14} className="text-accent-amber" />
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-paper px-2.5 py-1.5 text-xs font-semibold text-ink-700">
+            <Crown size={14} className="text-accent-amber" aria-hidden="true" />
             {t(LEVEL_NAMES[status?.level ?? 'start'] ?? 'Старт')}
           </span>
           {SHOW_RATING && summary?.weekPlace ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-amber/20 px-3 py-1.5 text-xs font-extrabold text-accent-amber">
-              <Trophy size={14} />
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-paper px-2.5 py-1.5 text-xs font-semibold text-ink-700">
+              <Trophy size={14} className="text-accent-amber" aria-hidden="true" />
               {t('{place}-е место за неделю', { place: summary.weekPlace })}
             </span>
           ) : null}
         </div>
       </div>
-      <div className="relative mt-5">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] font-bold text-white/60">
+      <div className="mt-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs font-medium text-ink-500">
           <span>{t('Бонус за месяц: {sum}', { sum: money(status?.monthEarnedKzt ?? 0) })}</span>
           {nextName && status?.nextLevelKzt ? (
             <span>
@@ -183,13 +183,10 @@ function StatusCard({ summary, loading }: { summary: EarnSummary | null; loading
             <span>{t('Высший уровень')}</span>
           )}
         </div>
-        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
+        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-paper">
           <div
-            className="h-full rounded-full transition-all"
-            style={{
-              width: `${progress}%`,
-              background: 'linear-gradient(90deg, var(--learner-accent-400, #46baaf), #F4B73A)',
-            }}
+            className="h-full rounded-full bg-brand-green-500 transition-all"
+            style={{ width: `${progress}%` }}
           />
         </div>
       </div>
@@ -248,7 +245,7 @@ function ProductsTab({ fetchJson }: { fetchJson: EarnFetch }) {
     setShown(PAGE)
   }
   return (
-    <div className="rounded-2xl bg-white p-4 shadow-card sm:p-5">
+    <div className="rounded-[20px] bg-white p-4 shadow-card sm:p-5">
       {month.length ? (
         <div className="mb-4 flex gap-1 rounded-xl bg-paper-hover p-1" role="tablist" aria-label={t('Списки товаров')}>
           {(
@@ -262,12 +259,12 @@ function ProductsTab({ fetchJson }: { fetchJson: EarnFetch }) {
               type="button"
               role="tab"
               aria-selected={current === id}
-              className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-extrabold transition sm:text-sm ${current === id ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}
+              className={`flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition sm:text-sm ${current === id ? 'bg-white text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-800'}`}
               onClick={() => choose(id)}
             >
               <Icon size={15} className={id === 'month' ? 'fill-accent-amber text-accent-amber' : ''} />
               <span className="truncate">{label}</span>
-              <span className="rounded-full bg-ink-100 px-1.5 text-[10px] font-black text-ink-600">{count}</span>
+              <span className="rounded-full bg-ink-100 px-1.5 text-[10px] font-bold text-ink-600">{count}</span>
             </button>
           ))}
         </div>
@@ -299,7 +296,7 @@ function ProductsTab({ fetchJson }: { fetchJson: EarnFetch }) {
               />
             </span>
             <span>
-              <span className="flex items-center gap-1.5 text-sm font-extrabold text-ink-900">
+              <span className="flex items-center gap-1.5 text-sm font-bold text-ink-900">
                 <Store size={15} /> {t('Есть в моей аптеке')}
               </span>
               <span className="mt-0.5 block text-[11px] leading-4 text-ink-500">
@@ -320,7 +317,7 @@ function ProductsTab({ fetchJson }: { fetchJson: EarnFetch }) {
                 key={id}
                 type="button"
                 aria-pressed={sort === id}
-                className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition ${sort === id ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}
+                className={`flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition ${sort === id ? 'bg-white text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-800'}`}
                 onClick={() => {
                   setSort(id)
                   setShown(PAGE)
@@ -349,7 +346,7 @@ function ProductsTab({ fetchJson }: { fetchJson: EarnFetch }) {
           {items.length > shown ? (
             <button
               type="button"
-              className="mx-auto mt-4 flex items-center gap-1.5 rounded-xl border border-ink-200 px-4 py-2 text-xs font-extrabold text-ink-700 transition hover:bg-paper-hover"
+              className="btn btn-outline btn-md mx-auto mt-4 flex"
               onClick={() => setShown((n) => n + PAGE)}
             >
               {t('Показать ещё ({count} из {total})', {
@@ -390,24 +387,24 @@ function ProductCard({ item, onOpen }: { item: EarnProduct; onOpen: () => void }
     <button
       type="button"
       onClick={onOpen}
-      className="group flex h-full w-full gap-3 rounded-2xl border border-ink-100 bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-brand-green-200 hover:shadow-card"
+      className="group flex h-full w-full gap-3 rounded-2xl bg-paper p-3 text-left transition hover:bg-brand-green-50"
       data-testid={`earn-product-${item.productId}`}
     >
-      <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper-hover">
+      <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
         <ProductImage url={item.imageUrl} size={26} className="p-1.5" />
         {item.hit ? (
-          <span className="absolute left-1 top-1 inline-flex items-center gap-0.5 rounded-full bg-accent-danger px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
+          <span className="absolute left-1 top-1 inline-flex items-center gap-0.5 rounded-full bg-accent-danger px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
             <Flame size={10} /> {t('Хит')}
           </span>
         ) : null}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
-          <div className="line-clamp-2 text-sm font-extrabold leading-5 text-ink-900">
+          <div className="line-clamp-2 text-sm font-bold leading-5 text-ink-900">
             {item.name}
           </div>
           {item.bonusKzt > 0 ? (
-            <span className="shrink-0 rounded-lg bg-recommendation-green px-2 py-1 text-xs font-black text-white">
+            <span className="shrink-0 rounded-lg bg-recommendation-green px-2 py-1 text-xs font-bold text-white">
               +{money(item.bonusKzt)}
             </span>
           ) : null}
@@ -477,18 +474,18 @@ function ProductSheet({
             <ProductImage url={image} size={30} className="p-2" />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-lg font-black leading-6 text-ink-900">{product.name}</h3>
+            <h3 className="text-lg font-bold leading-6 text-ink-900">{product.name}</h3>
             <div className="mt-1 text-xs text-ink-500">
               {[product.brand, product.mnn, product.volume].filter(Boolean).join(' · ')}
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {product.monthProduct ? (
-                <span className="inline-flex items-center gap-1 rounded-lg bg-accent-amber/20 px-2 py-1 text-xs font-black text-surface-warning-strong">
+                <span className="inline-flex items-center gap-1 rounded-lg bg-accent-amber/20 px-2 py-1 text-xs font-bold text-surface-warning-strong">
                   <Star size={12} className="fill-current" /> {t('Товар месяца')}
                 </span>
               ) : null}
               {product.bonusKzt > 0 ? (
-                <span className="rounded-lg bg-recommendation-green px-2 py-1 text-xs font-black text-white">
+                <span className="rounded-lg bg-recommendation-green px-2 py-1 text-xs font-bold text-white">
                   {t('Бонус +{sum} за упаковку', { sum: money(product.bonusKzt) })}
                 </span>
               ) : null}
@@ -570,7 +567,7 @@ function ProductSheet({
                 <dl className="space-y-2">
                   {d.qa.map((item) => (
                     <div key={item.q}>
-                      <dt className="font-extrabold text-ink-900">{item.q}</dt>
+                      <dt className="font-bold text-ink-900">{item.q}</dt>
                       <dd>{item.a}</dd>
                     </div>
                   ))}
@@ -622,7 +619,7 @@ function ProductImage({
 function Block({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <div>
-      <h4 className="mb-1.5 flex items-center gap-1.5 text-sm font-black text-ink-900">
+      <h4 className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-ink-900">
         <span className="text-brand-green-600">{icon}</span> {title}
       </h4>
       {children}
@@ -653,7 +650,7 @@ function PeriodSwitch({
           key={id}
           type="button"
           aria-pressed={value === id}
-          className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${value === id ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}
+          className={`rounded-lg min-h-9 px-3 text-xs font-semibold transition ${value === id ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}
           onClick={() => onChange(id)}
         >
           {label}
@@ -669,7 +666,7 @@ function SalesTab({ fetchJson }: { fetchJson: EarnFetch }) {
   const summary = useLoad<EarnSummary>(fetchJson, `/api/mobile/me/earn/summary?period=${period}`)
   const s = summary.data
   return (
-    <div className="rounded-2xl bg-white p-4 shadow-card sm:p-5">
+    <div className="rounded-[20px] bg-white p-4 shadow-card sm:p-5">
       <PeriodSwitch value={period} onChange={setPeriod} />
       {summary.loading ? (
         <Loading text={t('Загружаем продажи…')} />
@@ -683,7 +680,7 @@ function SalesTab({ fetchJson }: { fetchJson: EarnFetch }) {
             <Tile label={t('Чеков')} value={String(s.receipts)} />
             <Tile label={t('Упаковок')} value={qty(s.units)} />
           </div>
-          <h3 className="mt-6 flex items-center gap-1.5 text-sm font-black text-ink-900">
+          <h3 className="mt-6 flex items-center gap-1.5 text-sm font-bold text-ink-900">
             <Coins size={16} className="text-brand-green-600" /> {t('Продажи с бонусом')}
           </h3>
           {s.recentBonusSales.length ? (
@@ -706,7 +703,7 @@ function SalesTab({ fetchJson }: { fetchJson: EarnFetch }) {
                       })}
                     </span>
                   </span>
-                  <span className="shrink-0 font-black text-recommendation-green">
+                  <span className="shrink-0 font-bold text-recommendation-green">
                     +{money(sale.bonusKzt)}
                   </span>
                 </li>
@@ -717,7 +714,7 @@ function SalesTab({ fetchJson }: { fetchJson: EarnFetch }) {
               {t('Пока нет. Когда касса подскажет товар с бонусом, предложите его покупателю.')}
             </p>
           )}
-          <h3 className="mt-6 flex items-center gap-1.5 text-sm font-black text-ink-900">
+          <h3 className="mt-6 flex items-center gap-1.5 text-sm font-bold text-ink-900">
             <ShoppingBag size={16} className="text-brand-green-600" /> {t('Что вы продали')}
           </h3>
           {s.products.length ? (
@@ -734,7 +731,7 @@ function SalesTab({ fetchJson }: { fetchJson: EarnFetch }) {
                     ) : null}
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="block font-extrabold text-ink-900">
+                    <span className="block font-bold text-ink-900">
                       {t('{count} шт.', { count: qty(item.quantity) })}
                     </span>
                     <span className="text-[11px] text-ink-400">{money(item.sumKzt)}</span>
@@ -766,7 +763,7 @@ function Tile({
     <div className={`rounded-xl px-3 py-2.5 ${accent ? 'bg-brand-green-50' : 'bg-paper-hover'}`}>
       <div className="text-[11px] font-bold text-ink-500">{label}</div>
       <div
-        className={`mt-0.5 text-lg font-black ${accent ? 'text-brand-green-700' : 'text-ink-900'}`}
+        className={`mt-0.5 text-lg font-bold ${accent ? 'text-brand-green-700' : 'text-ink-900'}`}
       >
         {value}
       </div>
@@ -788,7 +785,7 @@ export function RatingTab({ fetchJson }: { fetchJson: EarnFetch }) {
   )
   const rows = board.data ? [...board.data.items, ...(board.data.me ? [board.data.me] : [])] : []
   return (
-    <div className="rounded-2xl bg-white p-4 shadow-card sm:p-5">
+    <div className="rounded-[20px] bg-white p-4 shadow-card sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-1 rounded-xl bg-paper-hover p-1">
           {(
@@ -801,7 +798,7 @@ export function RatingTab({ fetchJson }: { fetchJson: EarnFetch }) {
               key={id}
               type="button"
               aria-pressed={scope === id}
-              className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${scope === id ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}
+              className={`flex items-center gap-1 rounded-lg min-h-9 px-3 text-xs font-semibold transition ${scope === id ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}
               onClick={() => setScope(id)}
             >
               <Icon size={14} /> {label}
@@ -822,14 +819,14 @@ export function RatingTab({ fetchJson }: { fetchJson: EarnFetch }) {
           {rows.map((row, index) => (
             <li key={`${row.place}-${row.name}`}>
               {board.data?.me && index === board.data.items.length ? (
-                <div className="py-1 text-center text-xs font-black text-ink-300">···</div>
+                <div className="py-1 text-center text-xs font-bold text-ink-300">···</div>
               ) : null}
               <div
                 className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${row.me ? 'bg-brand-green-50 ring-1 ring-brand-green-200' : 'bg-paper-hover'}`}
                 data-testid={row.me ? 'earn-leader-me' : undefined}
               >
                 <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
                   style={
                     row.place <= 3
                       ? { background: MEDALS[row.place - 1], color: '#fff' }
@@ -839,10 +836,10 @@ export function RatingTab({ fetchJson }: { fetchJson: EarnFetch }) {
                   {row.place}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-extrabold text-ink-900">
+                  <span className="block truncate text-sm font-bold text-ink-900">
                     {row.name}
                     {row.me ? (
-                      <span className="ml-1.5 text-xs font-black text-brand-green-700">
+                      <span className="ml-1.5 text-xs font-bold text-brand-green-700">
                         {t('Вы')}
                       </span>
                     ) : null}
@@ -852,7 +849,7 @@ export function RatingTab({ fetchJson }: { fetchJson: EarnFetch }) {
                   </span>
                 </span>
                 <span className="shrink-0 text-right">
-                  <span className="block text-sm font-black text-ink-900">
+                  <span className="block text-sm font-bold text-ink-900">
                     {money(row.earnedKzt)}
                   </span>
                   <span className="text-[11px] text-ink-400">
@@ -895,7 +892,7 @@ function Failure({ onRetry }: { onRetry: () => void }) {
       </p>
       <button
         type="button"
-        className="mt-3 rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-extrabold text-ink-700 hover:bg-paper-hover"
+        className="mt-3 rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-bold text-ink-700 hover:bg-paper-hover"
         onClick={onRetry}
       >
         {t('Повторить')}

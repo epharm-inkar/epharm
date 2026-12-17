@@ -110,7 +110,7 @@ export function LessonReader({
 
       <div key={part} className="lesson-reader-part">
         {current.title && (
-          <h3 className="mb-4 text-xl font-extrabold leading-7 text-ink-900 sm:text-2xl sm:leading-8">
+          <h3 className="mb-4 text-xl font-bold leading-7 text-ink-900 sm:text-2xl sm:leading-8">
             {current.title}
           </h3>
         )}
@@ -190,7 +190,7 @@ export function LessonBlock({ block }: { block: ContentBlock }) {
             {block.items.map((item, index) => (
               <li key={`${item}-${index}`} className="flex items-start gap-3">
                 <span
-                  className="mt-[0.45rem] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-green-100 text-[11px] font-extrabold text-brand-green-700"
+                  className="mt-[0.45rem] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-green-100 text-[11px] font-bold text-brand-green-700"
                   aria-hidden="true"
                 >
                   {block.ordered ? index + 1 : <Check size={12} strokeWidth={3} />}
@@ -207,7 +207,7 @@ export function LessonBlock({ block }: { block: ContentBlock }) {
         <div className="grid gap-2.5 sm:grid-cols-2">
           {block.items.map((item) => (
             <div key={item.term} className="rounded-2xl border border-ink-100 bg-white p-4">
-              <div className="text-[15px] font-extrabold leading-6 text-ink-900">{item.term}</div>
+              <div className="text-[15px] font-bold leading-6 text-ink-900">{item.term}</div>
               <div className="mt-1 text-[15px] leading-6 text-ink-600">{item.text}</div>
             </div>
           ))}
@@ -224,11 +224,11 @@ export function LessonBlock({ block }: { block: ContentBlock }) {
                   aria-hidden="true"
                 />
               )}
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-green-600 text-sm font-extrabold text-white">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-green-600 text-sm font-bold text-white">
                 {index + 1}
               </span>
               <span className="min-w-0 pt-1">
-                <span className="block text-base font-extrabold leading-6 text-ink-900">
+                <span className="block text-base font-bold leading-6 text-ink-900">
                   {item.title}
                 </span>
                 {item.text && <span className="lesson-text mt-1 block">{item.text}</span>}
@@ -248,7 +248,7 @@ export function LessonBlock({ block }: { block: ContentBlock }) {
       }[block.tone]
       return (
         <aside className={`rounded-2xl border p-4 ${tone.box}`}>
-          <div className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-[0.06em]">
+          <div className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.06em]">
             <tone.Icon size={17} aria-hidden="true" /> {block.title}
           </div>
           <p className="mt-2 text-[15px] leading-6 sm:text-base sm:leading-7">{block.text}</p>

@@ -331,9 +331,15 @@
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   LEARNER PORTAL — responsive pharmacy workspace
-   Keeps the mobile product flow while sharing the selected admin
-   direction: deep teal navigation, hygienic surfaces and calm density.
+   LEARNER PORTAL — the pharmacist cabinet
+   Redesign 17.12.2026 (owner's UI rules, web_balash notes):
+   - colour 60/30/10: a neutral page, white surfaces, the teal accent only on the main action,
+     the active section and progress;
+   - a shadow only on what floats over the page (bottom bar, dialogs, the sticky phone header);
+     surfaces that lie on the page are flat with a thin translucent outline;
+   - no decorative gradients or icon plates; grouping by spacing, not by lines;
+   - buttons at least 44 px with hover, press, focus and disabled states;
+   - nested radius: outer = inner + padding (cards 20, blocks inside 12, chips 8).
    ───────────────────────────────────────────────────────────────── */
 body.learner-portal {
   --learner-accent-50: #eaf7f6;
@@ -345,7 +351,18 @@ body.learner-portal {
   --learner-accent-600: #0d918a;
   --learner-accent-700: #087b77;
   --learner-accent-800: #075f5d;
-  background: #eef5f5;
+  --learner-page: #f3f5f5;
+  --learner-surface: #ffffff;
+  --learner-line: rgba(16, 43, 51, 0.09);
+  --learner-line-strong: rgba(16, 43, 51, 0.16);
+  --learner-muted: #f3f6f6;
+  --learner-ink: #14262b;
+  --learner-ink-2: #4a5f64;
+  --learner-ink-3: #7a8c90;
+  --learner-radius-card: 20px;
+  --learner-radius-block: 12px;
+  --learner-float: 0 12px 32px rgba(10, 40, 45, 0.14);
+  background: var(--learner-page);
 }
 
 /*
@@ -465,36 +482,47 @@ body.learner-portal {
   color: var(--learner-accent-700);
 }
 
-.learner-portal .chip-green,
-.learner-portal .chip-blue {
-  background-color: var(--learner-accent-100);
-  color: var(--learner-accent-700);
+.learner-portal .chip {
+  min-height: 26px;
+  border-radius: 8px;
+  padding: 4px 9px;
 }
 
+.learner-portal .chip-green,
+.learner-portal .chip-blue {
+  background-color: var(--learner-accent-50);
+  color: var(--learner-accent-800);
+}
+
+.learner-portal .chip-ink {
+  background-color: var(--learner-muted);
+  color: var(--learner-ink-2);
+}
+
+/* ── Sign-in ─────────────────────────────────────────────────────── */
 .learner-auth-shell {
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: 24px;
-  background: #eef5f5;
+  background: var(--learner-page, #f3f5f5);
 }
 
 .learner-auth-card {
   display: grid;
-  width: min(1080px, 100%);
-  min-height: 650px;
+  width: min(1040px, 100%);
+  min-height: 620px;
   overflow: hidden;
   border: 1px solid rgba(16, 43, 51, 0.09);
   border-radius: 24px;
   background: #fff;
-  box-shadow: 0 24px 70px rgba(9, 55, 60, 0.13);
 }
 
 .learner-auth-brand-panel {
   display: none;
   flex-direction: column;
   justify-content: space-between;
-  padding: 42px;
+  padding: 44px;
   background: #073f46;
 }
 
@@ -504,58 +532,188 @@ body.learner-portal {
   padding: 40px clamp(24px, 6vw, 72px);
 }
 
+/* A floating label: the label sits inside the field and moves up when the field has focus or a value. */
+.learner-field {
+  position: relative;
+  display: block;
+}
+
+.learner-field-input {
+  display: block;
+  width: 100%;
+  height: 56px;
+  border: 1px solid var(--learner-line-strong);
+  border-radius: 14px;
+  background: #fff;
+  padding: 22px 16px 6px;
+  color: var(--learner-ink);
+  font-size: 16px;
+  font-weight: 600;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.learner-field-input.has-action {
+  padding-right: 56px;
+}
+
+.learner-field-input:hover {
+  border-color: rgba(16, 43, 51, 0.28);
+}
+
+.learner-field-input:focus {
+  outline: none;
+  border-color: var(--learner-accent-600);
+  box-shadow: 0 0 0 3px rgba(13, 145, 138, 0.16);
+}
+
+.learner-field-input[aria-invalid='true'] {
+  border-color: #d9363e;
+}
+
+.learner-field-input[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 3px rgba(217, 54, 62, 0.14);
+}
+
+.learner-field-label {
+  position: absolute;
+  top: 17px;
+  left: 17px;
+  max-width: calc(100% - 72px);
+  overflow: hidden;
+  color: var(--learner-ink-3);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: left top;
+  transition:
+    transform 140ms ease,
+    color 140ms ease;
+}
+
+.learner-field-input:focus + .learner-field-label,
+.learner-field-input:not(:placeholder-shown) + .learner-field-label {
+  color: var(--learner-ink-2);
+  transform: translateY(-10px) scale(0.75);
+}
+
+.learner-field-input:focus + .learner-field-label {
+  color: var(--learner-accent-700);
+}
+
+.learner-field-action {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: var(--learner-ink-3);
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.learner-field-action:hover {
+  background: var(--learner-muted);
+  color: var(--learner-ink);
+}
+
+.learner-field-hint {
+  margin-top: 6px;
+  padding-left: 4px;
+  color: var(--learner-ink-3);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.learner-field-error {
+  margin-top: 6px;
+  padding-left: 4px;
+  color: #c4262e;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+/* ── Shell ───────────────────────────────────────────────────────── */
 .learner-app-frame {
   width: 100%;
-  max-width: 1480px;
+  max-width: 1440px;
   margin-inline: auto;
 }
 
 .learner-portal-shell {
-  background:
-    radial-gradient(circle at 8% 0%, rgba(46, 181, 170, 0.09), transparent 28rem),
-    linear-gradient(180deg, #f4f8f8 0%, #edf4f4 100%);
+  background: var(--learner-page);
 }
 
+/* The phone bottom bar floats over the content: the one place with a shadow besides dialogs. */
 .learner-navigation {
   position: fixed;
   z-index: 40;
   right: 0;
   bottom: 0;
   left: 0;
-  padding: 8px 8px max(8px, env(safe-area-inset-bottom));
-  border-top: 1px solid #dce8e8;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 -8px 28px rgba(13, 56, 62, 0.08);
+  padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--learner-line);
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 -6px 24px rgba(13, 56, 62, 0.07);
   backdrop-filter: blur(14px);
 }
 
 .learner-nav-item {
+  position: relative;
   display: flex;
   min-width: 0;
-  min-height: 48px;
+  min-height: 52px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  border-radius: 11px;
+  border-radius: 12px;
   padding: 5px 2px;
-  color: #829a9e;
-  font-size: 10px;
-  font-weight: 800;
+  color: var(--learner-ink-3);
+  font-size: 10.5px;
+  font-weight: 700;
   transition:
     background-color 140ms ease,
-    color 140ms ease,
-    transform 140ms ease;
+    color 140ms ease;
 }
 
 .learner-nav-item:hover {
-  background: #ecf4f4;
-  color: #304a51;
+  color: var(--learner-ink);
+}
+
+.learner-nav-item:active {
+  background: var(--learner-muted);
 }
 
 .learner-nav-item.is-active {
-  background: #ddf5f2;
-  color: #066c67;
+  color: var(--learner-accent-700);
+}
+
+.learner-nav-item.is-active svg {
+  stroke-width: 2.4;
+}
+
+.learner-nav-item.is-active::before {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 24px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--learner-accent-600);
+  content: '';
+  transform: translateX(-50%);
 }
 
 .learner-page-header {
@@ -563,72 +721,49 @@ body.learner-portal {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 22px;
-  padding: 17px 20px;
-  border: 1px solid rgba(16, 43, 51, 0.08);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 8px 28px rgba(7, 63, 70, 0.055);
-  backdrop-filter: blur(16px);
+  margin-bottom: 20px;
+  padding: 4px 0;
+}
+
+.learner-skeleton {
+  border-radius: 10px;
+  background: linear-gradient(90deg, #e8eded 0%, #f2f5f5 50%, #e8eded 100%);
+  background-size: 200% 100%;
+  animation: learner-shimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes learner-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
 }
 
 .learner-balance-card {
   position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 100% 0%, rgba(116, 227, 216, 0.24), transparent 13rem),
-    linear-gradient(145deg, #075a5d 0%, #087b77 58%, #0b8e85 100%);
-  box-shadow: 0 18px 42px rgba(5, 91, 90, 0.18);
-}
-
-.learner-balance-card::after {
-  position: absolute;
-  right: -32px;
-  bottom: -64px;
-  width: 160px;
-  height: 160px;
-  border: 22px solid rgba(255, 255, 255, 0.05);
-  border-radius: 999px;
-  content: '';
-  pointer-events: none;
 }
 
 .learner-rating-card {
-  background: linear-gradient(145deg, #fff 0%, #fbfefe 100%);
+  background: #fff;
 }
 
 .learner-course-card {
   position: relative;
-  overflow: hidden;
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
-}
-
-.learner-course-card::before {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 3px;
-  background: linear-gradient(90deg, #087b77, #3bc0b4 65%, #9fe5df);
-  content: '';
+  transition: border-color 140ms ease;
 }
 
 .learner-course-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 18px 38px rgba(7, 84, 81, 0.11);
+  box-shadow: inset 0 0 0 1px var(--learner-accent-200);
 }
 
 .learner-lesson-card {
-  border: 1px solid rgba(16, 43, 51, 0.07);
+  border: 1px solid var(--learner-line);
 }
 
 .learner-lesson-hero {
-  background:
-    radial-gradient(circle at 100% 0%, rgba(65, 190, 178, 0.11), transparent 22rem),
-    linear-gradient(135deg, #fff 0%, #f7fbfb 100%);
+  background: #fff;
 }
 
 .lesson-section-reader {
@@ -642,7 +777,7 @@ body.learner-portal {
 
 .lesson-text {
   max-width: 68ch;
-  color: #2b4148;
+  color: #24393f;
   font-size: 16px;
   line-height: 1.7;
   overflow-wrap: anywhere;
@@ -655,7 +790,7 @@ body.learner-portal {
 }
 
 .lesson-reader-part {
-  animation: lesson-part-in 260ms ease-out;
+  animation: lesson-part-in 220ms ease-out;
 }
 
 @keyframes lesson-part-in {
@@ -670,7 +805,8 @@ body.learner-portal {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lesson-reader-part {
+  .lesson-reader-part,
+  .learner-skeleton {
     animation: none;
   }
 }
@@ -693,7 +829,7 @@ body.learner-portal {
   gap: 10px;
   scroll-snap-align: start;
   border: 1px solid #d9e7e6;
-  border-radius: 15px;
+  border-radius: 14px;
   padding: 10px 12px;
   background: #fff;
   color: #587075;
@@ -704,21 +840,18 @@ body.learner-portal {
   transition:
     border-color 140ms ease,
     background-color 140ms ease,
-    color 140ms ease,
-    transform 140ms ease;
+    color 140ms ease;
 }
 
 .lesson-section-tab:hover {
   border-color: var(--learner-accent-300);
   color: #173b42;
-  transform: translateY(-1px);
 }
 
 .lesson-section-tab.is-active {
   border-color: var(--learner-accent-600);
   background: #e7f6f4;
   color: #075f5d;
-  box-shadow: inset 0 0 0 1px rgba(13, 145, 138, 0.08);
 }
 
 .lesson-section-number {
@@ -744,24 +877,115 @@ body.learner-portal {
   border: 1px solid #dce8e7;
   border-radius: 20px;
   padding: 22px;
-  background: rgba(255, 255, 255, 0.92);
+  background: #fff;
 }
 
-.learner-portal .btn,
-.learner-portal .inp {
+/* The warm admin canvas colour reads as beige next to the cool learner page: use the learner muted tone. */
+.learner-portal .bg-paper {
+  background-color: var(--learner-muted);
+}
+
+.learner-portal .hover\:bg-paper:hover {
+  background-color: var(--learner-muted);
+}
+
+.learner-lesson-finish {
+  background: #fff;
+}
+
+@media (max-width: 639px) {
+  /* The lesson's finish button floats at the bottom of a phone screen while the lesson is read. */
+  .learner-lesson-finish {
+    position: sticky;
+    z-index: 20;
+    bottom: 0;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--learner-line);
+    box-shadow: 0 -8px 24px rgba(13, 56, 62, 0.08);
+  }
+}
+
+/* ── Buttons and fields ──────────────────────────────────────────── */
+.learner-portal .btn {
+  border-radius: 12px;
+  font-weight: 700;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease-out;
+}
+
+.learner-portal .btn:active {
+  transform: scale(0.98);
+}
+
+.learner-portal .btn-sm {
+  min-height: 36px;
   border-radius: 10px;
 }
 
+.learner-portal .btn-md {
+  min-height: 44px;
+  padding-inline: 18px;
+}
+
+.learner-portal .btn-lg {
+  min-height: 52px;
+  padding-inline: 22px;
+  font-size: 15px;
+}
+
+.learner-portal .btn-icon {
+  width: 44px;
+  height: 44px;
+}
+
+.learner-portal .btn:disabled,
+.learner-portal .btn[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
 .learner-portal .btn-primary {
-  border-color: rgba(8, 123, 119, 0.25);
+  border: 1px solid transparent;
   background-color: var(--learner-accent-600);
   color: #fff;
-  box-shadow: 0 5px 14px rgba(7, 135, 127, 0.17);
+  box-shadow: none;
 }
 
 .learner-portal .btn-primary:hover {
   background-color: var(--learner-accent-700);
-  box-shadow: 0 7px 18px rgba(7, 135, 127, 0.23);
+  box-shadow: 0 0 0 4px rgba(13, 145, 138, 0.12);
+}
+
+.learner-portal .btn-primary:active {
+  background-color: var(--learner-accent-800);
+  box-shadow: none;
+}
+
+.learner-portal .btn-outline {
+  border-color: var(--learner-line-strong);
+  background: #fff;
+  color: var(--learner-ink);
+}
+
+.learner-portal .btn-outline:hover {
+  border-color: rgba(16, 43, 51, 0.3);
+  background: var(--learner-muted);
+}
+
+.learner-portal .btn-ghost {
+  color: var(--learner-ink-2);
+}
+
+.learner-portal .btn-ghost:hover {
+  background: rgba(16, 43, 51, 0.06);
+  color: var(--learner-ink);
+}
+
+.learner-portal .inp {
+  border-radius: 12px;
 }
 
 .learner-portal .inp:focus {
@@ -769,17 +993,21 @@ body.learner-portal {
   box-shadow: 0 0 0 3px rgba(13, 145, 138, 0.18);
 }
 
+/* Surfaces that lie on the page: a thin translucent outline instead of a shadow. */
 .learner-portal .shadow-card {
-  box-shadow:
-    0 1px 2px rgba(7, 84, 81, 0.025),
-    0 0 0 1px rgba(16, 43, 51, 0.08);
+  box-shadow: inset 0 0 0 1px var(--learner-line);
 }
 
 .learner-portal button:focus-visible,
 .learner-portal a:focus-visible,
-.learner-portal input:focus-visible {
-  outline: 3px solid rgba(50, 188, 175, 0.3);
+.learner-portal input:focus-visible,
+.learner-portal textarea:focus-visible {
+  outline: 3px solid rgba(13, 145, 138, 0.35);
   outline-offset: 2px;
+}
+
+.learner-portal .learner-field-input:focus-visible {
+  outline: none;
 }
 
 /* The phone bottom bar scrolls sideways when enlarged text needs it, and a scroll box clips anything
@@ -788,11 +1016,34 @@ body.learner-portal {
   .learner-navigation .learner-nav-item:focus-visible {
     outline-offset: -3px;
   }
+
+  /* The phone header stays at hand: it hides while the page scrolls down and returns on scroll up. */
+  .learner-page-header {
+    position: sticky;
+    z-index: 30;
+    top: 0;
+    transition:
+      transform 200ms ease,
+      box-shadow 200ms ease;
+  }
+
+  .learner-page-header.is-hidden {
+    transform: translateY(-110%);
+  }
+
+  /* Keyboard focus inside the header brings it back. */
+  .learner-page-header.is-hidden:focus-within {
+    transform: none;
+  }
+
+  .learner-page-header.is-floating {
+    box-shadow: 0 6px 20px rgba(13, 56, 62, 0.08);
+  }
 }
 
 @media (min-width: 768px) {
   .learner-auth-card {
-    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   }
 
   .learner-auth-brand-panel {
@@ -803,35 +1054,33 @@ body.learner-portal {
 @media (min-width: 1024px) {
   .learner-app-frame {
     display: grid;
-    grid-template-columns: 248px minmax(0, 1fr);
-    gap: 28px;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 32px;
     align-items: start;
   }
 
+  /* Desktop: a light sidebar, one theme with the page (no dark rail next to a light page). */
   .learner-navigation {
     position: fixed;
     top: 20px;
     bottom: 20px;
-    left: max(20px, calc((100vw - 1480px) / 2));
+    left: max(20px, calc((100vw - 1440px) / 2 + 20px));
     display: flex;
-    width: 248px;
+    width: 240px;
     min-height: 0;
     flex-direction: column;
     overflow-y: auto;
-    padding: 18px 12px;
-    border: 0;
-    border-radius: 24px;
-    background:
-      radial-gradient(circle at 20% 0%, rgba(72, 200, 188, 0.16), transparent 15rem),
-      linear-gradient(180deg, #073f46 0%, #06373d 100%);
-    box-shadow:
-      inset -1px 0 0 rgba(171, 232, 226, 0.1),
-      0 22px 52px rgba(6, 63, 70, 0.17);
+    padding: 20px 12px 14px;
+    border: 1px solid var(--learner-line);
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: none;
     backdrop-filter: none;
   }
 
   .learner-content {
     grid-column: 2;
+    padding-top: 8px;
   }
 
   .learner-content.is-focus {
@@ -845,23 +1094,29 @@ body.learner-portal {
     justify-content: flex-start;
     gap: 12px;
     padding: 0 12px;
-    color: rgba(255, 255, 255, 0.66);
-    font-size: 13px;
+    color: var(--learner-ink-2);
+    font-size: 14px;
+    font-weight: 600;
   }
 
   .learner-nav-item:hover {
-    background: rgba(126, 222, 213, 0.085);
-    color: #fff;
+    background: var(--learner-muted);
+    color: var(--learner-ink);
   }
 
   .learner-nav-item.is-active {
-    background: rgba(95, 208, 198, 0.14);
-    color: #fff;
-    box-shadow: inset 3px 0 0 #32bcaf;
+    background: var(--learner-accent-50);
+    color: var(--learner-accent-800);
+    font-weight: 700;
   }
 
-  .learner-page-header {
-    min-height: 82px;
+  .learner-nav-item.is-active::before {
+    top: 10px;
+    left: 0;
+    width: 3px;
+    height: 24px;
+    border-radius: 0 3px 3px 0;
+    transform: none;
   }
 }
 
@@ -885,24 +1140,20 @@ body.learner-portal {
     min-height: 100vh;
     border: 0;
     border-radius: 0;
-    box-shadow: none;
   }
 
   .learner-auth-form-panel {
     width: 100%;
     align-items: flex-start;
-    padding: max(68px, env(safe-area-inset-top)) 20px 32px;
+    padding: max(56px, env(safe-area-inset-top)) 20px 32px;
   }
 
   .learner-page-header {
-    margin-right: -12px;
-    margin-left: -12px;
-    padding: 10px 12px 14px;
-    border-width: 0 0 1px;
-    border-radius: 0;
-    background: rgba(255, 255, 255, 0.78);
+    margin: -12px -12px 16px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--learner-line);
+    background: rgba(255, 255, 255, 0.94);
     backdrop-filter: blur(12px);
-    box-shadow: none;
   }
 
   .learner-page-header h1 {
@@ -911,17 +1162,8 @@ body.learner-portal {
   }
 
   .learner-navigation {
-    padding-right: max(10px, env(safe-area-inset-right));
-    padding-left: max(10px, env(safe-area-inset-left));
-  }
-
-  .learner-nav-item {
-    min-height: 52px;
-    font-size: 10px;
-  }
-
-  .learner-portal .btn-md {
-    min-height: 44px;
+    padding-right: max(8px, env(safe-area-inset-right));
+    padding-left: max(8px, env(safe-area-inset-left));
   }
 
   .lesson-section-tabs {
@@ -939,6 +1181,7 @@ body.learner-portal {
     font-size: 11px;
   }
 }
+
 
 /* ─────────────────────────────────────────────────────────────────
    UTILITIES — extension layer

@@ -138,7 +138,7 @@ export function ImageViewer({
       aria-label={image.title}
     >
       <div className="flex items-center gap-3 px-4 py-3">
-        <span className="shrink-0 text-sm font-extrabold">
+        <span className="shrink-0 text-sm font-bold">
           {t('{current} из {total}', { current: index + 1, total: images.length })}
         </span>
         <span className="min-w-0 flex-1 truncate text-sm text-white/75">{image.title}</span>

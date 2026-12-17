@@ -85,7 +85,7 @@ export function CoursePath({
               aria-hidden="true"
             />
             <span
-              className={`absolute left-0 top-3 flex h-10 w-10 items-center justify-center rounded-full border-4 border-white text-sm font-extrabold shadow-sm ${
+              className={`absolute left-0 top-3 flex h-10 w-10 items-center justify-center rounded-full border-4 border-white text-sm font-bold shadow-sm ${
                 lesson.done
                   ? 'bg-brand-green-600 text-white'
                   : current
@@ -116,7 +116,7 @@ export function CoursePath({
             >
               <span className="min-w-0 flex-1">
                 <span
-                  className={`block text-[15px] font-extrabold leading-5 ${lesson.locked ? 'text-ink-400' : 'text-ink-900'}`}
+                  className={`block text-[15px] font-bold leading-5 ${lesson.locked ? 'text-ink-400' : 'text-ink-900'}`}
                 >
                   {lesson.title}
                 </span>
@@ -129,7 +129,7 @@ export function CoursePath({
                 </span>
               </span>
               {current ? (
-                <span className="btn btn-primary btn-sm shrink-0">
+                <span className="btn btn-outline btn-sm shrink-0">
                   {index === 0 ? t('Начать') : t('Продолжить')}
                 </span>
               ) : lesson.locked ? null : (
@@ -149,7 +149,7 @@ export function CoursePath({
         </span>
         {certificateReady && certificateUrl ? (
           <a
-            className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-[15px] font-extrabold text-amber-900 sm:p-4"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-[15px] font-bold text-amber-900 sm:p-4"
             href={certificateUrl}
             target="_blank"
             rel="noreferrer"
@@ -157,7 +157,7 @@ export function CoursePath({
             {t('Сертификат готов: открыть')} <ChevronRight size={18} />
           </a>
         ) : (
-          <div className="p-3.5 text-[15px] font-extrabold text-ink-400 sm:p-4">
+          <div className="p-3.5 text-[15px] font-bold text-ink-400 sm:p-4">
             {t('Сертификат после итогового теста')}
           </div>
         )}
