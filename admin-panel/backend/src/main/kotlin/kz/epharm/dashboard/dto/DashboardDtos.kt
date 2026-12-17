@@ -31,7 +31,12 @@ data class DashboardSummaryDto(
     val daily: List<HintDayDto> = emptyList(),
     /** 01.12.2026: every sale of the active promo products in the period, by receipts (not only the tips). */
     val promo: PromoSalesDto? = null,
+    /** 17.12.2026: set while the daily sums of the period are still being computed; [promo] is null then. */
+    val promoPending: PromoPendingDto? = null,
 )
+
+/** How many days of the period the daily job has computed for the current promo list, of how many. */
+data class PromoPendingDto(val readyDays: Int, val days: Int)
 
 /** Sales of the active promo products by receipts: the whole period and each Almaty day. */
 data class PromoSalesDto(

@@ -326,6 +326,14 @@ describe('DashboardPage — период для всей страницы', () =
     expect(promo.compareDocumentPosition(screen.getByTestId('an-hints')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('пока подневные суммы досчитываются, вместо промо-блока одна строка, остальная сводка на месте', () => {
+    setSummary(mkSummary({ promo: null, promoPending: { readyDays: 12, days: 30 } }))
+    renderPage()
+    expect(screen.queryByTestId('an-promo')).not.toBeInTheDocument()
+    expect(screen.getByTestId('an-promo-pending')).toHaveTextContent('досчитываются: готово 12 из 30 дн.')
+    expect(screen.getByTestId('an-hints')).toBeInTheDocument()
+  })
+
   it('под долей чеков с промо стоит график чеков по нашей рекомендации, наведение отмечает день на обоих', async () => {
     const day = (date: string, tipReceipts: number) => ({
       date, receipts: 100, revenue: 1000, promoReceipts: 5, packs: 5, amount: 500, bonus: 50, tipReceipts,

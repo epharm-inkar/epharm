@@ -52,6 +52,11 @@ export default function DashboardPage() {
 
       {/* Продажи промо-товаров по чекам: главное для команды, сразу под периодом */}
       {s?.promo && <PromoBlock p={s.promo} />}
+      {s && !s.promo && s.promoPending && (
+        <p className="card p-4 text-[13px] text-ink-500" role="status" data-testid="an-promo-pending">
+          {t('an.promoPending', { ready: s.promoPending.readyDays, days: s.promoPending.days })}
+        </p>
+      )}
 
       {/* Сколько касс с ePharm выходили на связь и какая доля аптек это (владелец, 02.12.2026) */}
       <TillsOnline period={period} />

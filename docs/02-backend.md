@@ -779,6 +779,12 @@ sale attribution or wallet eligibility. Redis/local presence expiry applies norm
   всем чекам (с продавцом и без), без возвратов; строка чека → промо по штрихкоду, иначе по точному названию
   (`PromoProductsSql`, у кода двух промо побеждает изменённое последним). `pharmacist_sales_days.promo_products` = день
   посчитан и для промо; ключ списка промо включает id промо. Через `ReportGate`
+- Блок «Промо-товары: все продажи по чекам» в `/api/admin/dashboard/summary` (`PromoSalesQuery`, 17.12.2026): тоже из
+  дневных сумм, а не из чеков (было 17 с на 30 дней, выше лимита 15 с, и вся сводка падала). Чеки и выручка из
+  `pharmacist_sales_daily`, упаковки, сумма и бонус из `promo_sales_daily`, чеки хотя бы с одним промо из
+  `promo_receipts_daily` (V149, та же задача; `pharmacist_sales_days.promo_receipts` = день посчитан и для неё), без
+  возвратов. Пока хоть один день периода не посчитан для текущего списка промо, `promo` = null, а
+  `promoPending = {readyDays, days}`: страница пишет «досчитываются: готово N из M дн.» и обновляется сама
 - `/api/admin/dashboard/pharmacist-report/events?pharmacistId&kind=all|shown|accepted|sales|promo&page&size&from&to` —
   каждый показ и каждый чек за строкой отчёта, с теми же правилами и счётчиками
 - `/api/admin/dashboard/recommendations` — конверсия показ→продажа + время до продажи (V032)

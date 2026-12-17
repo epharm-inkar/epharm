@@ -768,6 +768,8 @@ export interface DashboardSummaryDto {
   daily?: HintDayDto[]
   /** 01.12.2026: every sale of the active promo products by receipts. */
   promo?: PromoSalesDto | null
+  /** 17.12.2026: the daily promo sums of the period are still being computed; `promo` is null meanwhile. */
+  promoPending?: { readyDays: number; days: number } | null
 }
 
 export interface PromoSalesDto {

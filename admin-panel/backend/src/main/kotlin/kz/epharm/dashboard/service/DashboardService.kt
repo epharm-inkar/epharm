@@ -135,6 +135,7 @@ class DashboardService(
             .sortedByDescending { it.rulesAccepted }
             .take(5)
 
+        val promo = promoSalesQuery.between(period)
         return DashboardSummaryDto(
             impressions = impressions,
             accepts = accepts,
@@ -155,7 +156,8 @@ class DashboardService(
             pharmacies = totals.pharmacies.toInt(),
             medianSecondsToSale = totals.medianSeconds?.let { Math.round(it).toInt() },
             daily = daily(period),
-            promo = promoSalesQuery.between(period),
+            promo = promo.sales,
+            promoPending = promo.pending,
         )
     }
 

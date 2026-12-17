@@ -50,11 +50,13 @@ class PharmacistSalesDaily(
     fun nextDay(promoKey: String, skip: Set<LocalDate>): LocalDate? {
         val now = clock.instant()
         val today = now.atZone(AnalyticsPeriod.ALMATY).toLocalDate()
-        val done = jdbc.query("SELECT day, promo_key, computed_at, promo_products FROM pharmacist_sales_days") { rs, _ ->
+        val done = jdbc.query(
+            "SELECT day, promo_key, computed_at, promo_products, promo_receipts FROM pharmacist_sales_days",
+        ) { rs, _ ->
             rs.getObject("day", LocalDate::class.java) to Computed(
                 rs.getString("promo_key"),
                 rs.getTimestamp("computed_at").toInstant(),
-                rs.getBoolean("promo_products"),
+                rs.getBoolean("promo_products") && rs.getBoolean("promo_receipts"),
             )
         }.toMap()
         // Newest first: the days people look at are ready first.
@@ -92,12 +94,14 @@ class PharmacistSalesDaily(
         jdbc.update(INSERT, params)
         jdbc.update("DELETE FROM promo_sales_daily WHERE day = CAST(:day AS date)", params)
         jdbc.update(INSERT_PROMO, params)
+        jdbc.update("DELETE FROM promo_receipts_daily WHERE day = CAST(:day AS date)", params)
+        jdbc.update(INSERT_PROMO_RECEIPTS, params)
         jdbc.update(
             """
-            INSERT INTO pharmacist_sales_days (day, promo_key, computed_at, promo_products)
-            VALUES (CAST(:day AS date), :promoKey, :now, TRUE)
+            INSERT INTO pharmacist_sales_days (day, promo_key, computed_at, promo_products, promo_receipts)
+            VALUES (CAST(:day AS date), :promoKey, :now, TRUE, TRUE)
             ON CONFLICT (day) DO UPDATE SET promo_key = EXCLUDED.promo_key, computed_at = EXCLUDED.computed_at,
-                                            promo_products = TRUE
+                                            promo_products = TRUE, promo_receipts = TRUE
             """.trimIndent(),
             params,
         )
@@ -160,6 +164,24 @@ class PharmacistSalesDaily(
             JOIN products pp ON pp.barcode = l.barcode AND pp.name = l.name
             WHERE pp.promo_id IS NOT NULL
             GROUP BY pp.promo_id, l.pharmacy_id
+        """.trimIndent()
+
+        // 17.12.2026: receipts with at least one promo product, for the share of promo receipts on Analytics. A receipt
+        // counts once however many promos it holds, so it cannot come from promo_sales_daily.
+        val INSERT_PROMO_RECEIPTS = """
+            INSERT INTO promo_receipts_daily (day, promo_receipts)
+            WITH ${PromoProductsSql.CTE}, lines AS MATERIALIZED (
+                SELECT s.id, COALESCE(it ->> 'barcode', '') AS barcode, COALESCE(it ->> 'name', '') AS name
+                FROM pos_sales s
+                CROSS JOIN LATERAL jsonb_array_elements(s.items) it
+                WHERE s.printed_at >= :since AND s.printed_at < :until AND ${PromoProductsSql.notRefund("s")}
+            ), products AS (
+                SELECT p.barcode, p.name FROM (SELECT DISTINCT barcode, name FROM lines) p
+                WHERE ${PromoProductsSql.isPromo("p.barcode", "p.name")}
+            )
+            SELECT CAST(:day AS date), COUNT(DISTINCT l.id)
+            FROM lines l
+            JOIN products pp ON pp.barcode = l.barcode AND pp.name = l.name
         """.trimIndent()
     }
 }

@@ -377,6 +377,17 @@ class DashboardIntegrationTest {
         sale("dash_s1", 0, 3_500, """[{"qty": 1.0, "barcode": "112", "name": "Promo pr_dash_active", "total": 1500}, {"qty": 1.0, "barcode": "8811", "name": "promo PR_dash active", "total": 1500}, {"qty": 1.0, "barcode": "999", "name": "Другой", "total": 500}]""")
         sale("dash_s2", 0, 1_000, """[{"qty": 1.0, "barcode": "222", "total": 1000}]""")
         sale("dash_s3", 20, 1_500, """[{"qty": 1.0, "barcode": "111", "total": 1500}]""")
+        // 17.12.2026: the block reads the daily sums; before the day is computed for this promo list it only says so.
+        mockMvc.perform(
+            get("/api/admin/dashboard/summary").param("from", today.toString()).param("to", today.toString())
+                .header("Authorization", bearer),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.promo").doesNotExist())
+            .andExpect(jsonPath("$.promoPending.readyDays").value(0))
+            .andExpect(jsonPath("$.promoPending.days").value(1))
+            .andExpect(jsonPath("$.impressions").exists())
+        salesDaily.compute(today, salesDaily.promoKey())
 
         mockMvc.perform(
             get("/api/admin/dashboard/summary").param("from", today.toString()).param("to", today.toString())
@@ -394,6 +405,7 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$.promo.daily.length()").value(1))
             .andExpect(jsonPath("$.promo.daily[0].packs").value(2.0))
             .andExpect(jsonPath("$.promo.daily[0].receipts").value(2))
+            .andExpect(jsonPath("$.promoPending").doesNotExist())
         jdbcTemplate.update("DELETE FROM promos WHERE id LIKE 'pr_dash_%'")
     }
 
@@ -1084,7 +1096,8 @@ class DashboardIntegrationTest {
         jdbcTemplate.update("UPDATE recommendation_events SET sale_id = 'rep_s1', seconds_to_sale = 60 WHERE id = 'rep_t2'")
         substitution("rep_t3", "", "rs9", "p_other", shownAt = noon)
         val day = noon.atZone(AnalyticsPeriod.ALMATY).toLocalDate()
-        listOf(0L, 1L, 10L, 40L).forEach { salesDaily.compute(day.minusDays(it), "k") }
+        val promoKey = salesDaily.promoKey()
+        listOf(0L, 1L, 10L, 40L).forEach { salesDaily.compute(day.minusDays(it), promoKey) }
         // Her wallet: in the period a premium, its correction, a tip bonus, a payout and a hand correction; one more
         // premium ten days before. Only earnings of the period count: 1 000 - 200 + 300.
         val wallet = listOf(
