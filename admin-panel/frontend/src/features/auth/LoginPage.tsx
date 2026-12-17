@@ -1,10 +1,12 @@
 // LoginPage — экран входа админа.
-// Centered card на paper canvas, вне AppShell (без Sidebar / Topbar).
+// Two columns on a computer (brand panel + form), the form alone on a phone; outside AppShell.
 // Async submit — реально дёргает backend через store.login() → POST /api/admin/auth/login.
 
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
+import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Button, Field, Input, IconLMS, IconPharmacy, IconShield } from '@/ui'
+import { Button } from '@/ui'
+import { AuthField } from './AuthField'
 import { Logo } from '@/layout/Logo'
 import { useUiStore } from '@/app/store'
 import { useT } from '@/i18n'
@@ -21,10 +23,16 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  // A field's problem shows once the person has left it with text in it, or after a submit.
+  const [emailChecked, setEmailChecked] = useState(false)
+  const [passwordChecked, setPasswordChecked] = useState(false)
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError(null)
+    setEmailChecked(true)
+    setPasswordChecked(true)
 
     if (!email.trim() || !password) {
       setError('Заполните email и пароль')
@@ -40,8 +48,7 @@ export default function LoginPage() {
       const result = await login(email, password)
       if (result.ok) {
         const from = location.state?.from as
-          | { pathname?: unknown; search?: unknown; hash?: unknown }
-          | undefined
+          { pathname?: unknown; search?: unknown; hash?: unknown } | undefined
         const pathname = typeof from?.pathname === 'string' ? from.pathname : ''
         const target =
           pathname.startsWith('/') && !pathname.startsWith('//') && pathname !== '/login'
@@ -62,68 +69,63 @@ export default function LoginPage() {
     }
   }
 
+  const emailProblem = emailChecked ? emailProblemOf(email) : ''
+  const passwordProblem = passwordChecked && !password ? 'Введите пароль' : ''
+
   return (
-    <div className="grid min-h-screen bg-paper lg:grid-cols-[minmax(420px,0.9fr)_minmax(560px,1.1fr)]">
+    <div className="admin-auth grid min-h-screen bg-paper-card lg:grid-cols-[minmax(400px,0.85fr)_minmax(560px,1.15fr)]">
       <section className="sidebar-bg hidden min-h-screen flex-col justify-between px-12 py-10 text-white lg:flex">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/10">
             <Logo size={28} />
           </span>
           <div>
-            <div className="text-[22px] font-extrabold tracking-[-0.03em]">ePharm</div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-brand-green-200/70">
+            <div className="text-[22px] font-bold tracking-[-0.02em]">ePharm</div>
+            <div className="text-[12px] font-semibold text-white/60">
               Фармацевтическая операционная
             </div>
           </div>
         </div>
 
-        <div className="max-w-[520px]">
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-green-300">
-            Единая рабочая среда
-          </div>
-          <h1 className="mt-4 text-[38px] font-extrabold leading-[1.14] tracking-[-0.035em]">
+        <div className="max-w-[460px]">
+          <h1 className="text-[34px] font-bold leading-[1.15] tracking-[-0.025em]">
             Обучение и управление аптечной сетью
           </h1>
-          <p className="mt-4 max-w-[480px] text-[15px] leading-7 text-white/68">
+          <p className="mt-4 text-[15px] leading-7 text-white/70">
             Назначайте обучение, контролируйте прогресс фармацевтов и работайте с данными сети в
             одном защищённом пространстве.
           </p>
-          <div className="mt-9 grid grid-cols-3 gap-3">
-            <LoginFeature icon={<IconLMS size={19} />} label="Обучение" />
-            <LoginFeature icon={<IconPharmacy size={19} />} label="Аптечная сеть" />
-            <LoginFeature icon={<IconShield size={19} />} label="Безопасность" />
-          </div>
         </div>
 
-        <div className="text-[11px] font-semibold text-white/40">
+        <div className="text-[12px] font-semibold text-white/45">
           ePharm Console · защищённый доступ
         </div>
       </section>
 
       <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-8 lg:px-12 lg:py-12">
-        <div className="w-full max-w-[420px]">
-          <div className="mb-7">
-            <div className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-brand-green-700">
-              Административная панель
-            </div>
-            <div className="mt-2 text-[28px] font-extrabold tracking-[-0.025em] text-ink-900">
+        <div className="w-full max-w-[400px]">
+          <div className="mb-8">
+            <span className="mb-6 flex h-11 w-11 items-center justify-center sidebar-bg rounded-lg lg:hidden">
+              <Logo size={28} />
+            </span>
+            <div className="text-[28px] font-bold tracking-[-0.02em] text-ink-900">
               Вход в ePharm
             </div>
-            <div className="mt-2 text-[13px] font-medium text-ink-500">
+            <div className="mt-2 text-[14px] font-medium text-ink-500">
               Вход для HQ Inkar и категорийной команды
             </div>
           </div>
 
           <form
             onSubmit={onSubmit}
-            className="card flex flex-col gap-4 rounded-2xl p-7"
+            className="flex flex-col gap-4"
             aria-label="Форма входа"
             noValidate
           >
             {passwordChangedNotice && (
               <p
                 role="status"
-                className="rounded-md bg-paper-hover p-3 text-sm text-brand-green-700"
+                className="rounded-lg bg-paper-hover p-3 text-sm font-semibold text-ink-700"
               >
                 {t('account.passwordChanged')}
               </p>
@@ -131,48 +133,66 @@ export default function LoginPage() {
             {sessionExpiredNotice && (
               <p
                 role="status"
-                className="rounded-md bg-paper-hover p-3 text-sm font-semibold text-ink-700"
+                className="rounded-lg bg-paper-hover p-3 text-sm font-semibold text-ink-700"
               >
                 Сессия истекла. Войдите снова — после входа мы вернём вас на предыдущую страницу.
               </p>
             )}
-            <Field label="Email">
-              <Input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@inkar.kz"
-                autoComplete="username"
-                autoFocus
-                disabled={submitting}
-              />
-            </Field>
+            <AuthField
+              label="Email"
+              type="email"
+              inputMode="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onBlur={() => setEmailChecked(email.trim() !== '')}
+              autoComplete="username"
+              autoFocus
+              disabled={submitting}
+              problem={emailProblem}
+            />
 
-            <Field label="Пароль">
-              <Input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                autoComplete="current-password"
-                disabled={submitting}
-              />
-            </Field>
+            <AuthField
+              label="Пароль"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              disabled={submitting}
+              problem={passwordProblem}
+              action={
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-icon h-11 w-11"
+                  aria-label={showPassword ? 'Скрыть символы' : 'Показать символы'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((shown) => !shown)}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              }
+            />
 
             {error && (
               <div
                 role="alert"
-                className="rounded-md bg-surface-danger px-3 py-2 text-[13px] font-semibold text-surface-danger-strong"
+                className="flex items-start gap-2 rounded-lg bg-surface-danger px-3 py-2.5 text-[13px] font-semibold text-surface-danger-strong"
               >
+                <AlertCircle size={16} aria-hidden="true" className="mt-px shrink-0" />
                 {error}
               </div>
             )}
 
-            <Button type="submit" size="lg" disabled={submitting} className="w-full justify-center">
+            <Button
+              type="submit"
+              size="lg"
+              disabled={submitting}
+              className="mt-1 h-12 w-full justify-center"
+            >
+              {submitting && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
               {submitting ? 'Входим…' : 'Войти'}
             </Button>
           </form>
-          <p className="mt-5 text-center text-[11px] leading-5 text-ink-400">
+          <p className="mt-6 text-[12px] leading-5 text-ink-400">
             Доступ предоставляется администратором системы. Все действия фиксируются в журнале
             безопасности.
           </p>
@@ -182,11 +202,9 @@ export default function LoginPage() {
   )
 }
 
-function LoginFeature({ icon, label }: { icon: ReactNode; label: string }) {
-  return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.055] px-3 py-3">
-      <div className="text-brand-green-300">{icon}</div>
-      <div className="mt-2 text-[11px] font-bold text-white/75">{label}</div>
-    </div>
-  )
+/** The email problem shown after the field is left: empty while the address looks right. */
+function emailProblemOf(value: string): string {
+  const trimmed = value.trim()
+  if (!trimmed) return 'Введите email'
+  return trimmed.includes('@') ? '' : 'Проверьте email: нужен вид name@inkar.kz'
 }

@@ -26,7 +26,8 @@ test('HQ shell uses the restrained shared visual system', async ({ page }) => {
   const card = page.locator('main .card').first()
   const search = page.getByRole('button', { name: /Найти раздел или аптеку/i })
 
-  await expect(sidebar).toHaveCSS('background-image', /linear-gradient/)
+  // Solid sidebar, no gradient (owner's UI rules, 17.12.2026).
+  await expect(sidebar).toHaveCSS('background-image', 'none')
   await expect(sidebar).toHaveCSS('background-color', 'rgb(7, 63, 70)')
   await expect(card).toHaveCSS('border-radius', '12px')
   await expect(search).toHaveCSS('border-radius', '8px')
@@ -48,5 +49,5 @@ test('Learning admin inherits the same system and keeps its navigation', async (
   await page.mouse.move(1, 1)
   await expect(primary).toHaveCSS('background-color', 'rgb(185, 83, 54)')
   await expect(primary).toHaveCSS('border-radius', '8px')
-  await expect(page.locator('aside')).toHaveCSS('background-image', /linear-gradient/)
+  await expect(page.locator('aside')).toHaveCSS('background-image', 'none')
 })

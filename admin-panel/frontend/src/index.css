@@ -200,7 +200,7 @@
   /* ── Sidebar / Topbar surfaces ────────────────────────────────── */
   /* Cursor-like application rail in the selected pharmacy-teal direction. */
   .sidebar-bg {
-    background: linear-gradient(180deg, rgba(16, 94, 96, 0.2), transparent 28%), #073f46;
+    background: #073f46;
     box-shadow: inset -1px 0 0 rgba(171, 232, 226, 0.09);
   }
   .cursor-sidebar {
@@ -284,11 +284,63 @@
   .scrollbar-thin::-webkit-scrollbar-track {
     background: transparent;
   }
+
+  /* ── Admin redesign 17.12.2026 (owner's UI rules) ─────────────────
+     Scoped to the HQ shell and its sign-in page, so the pharmacist cabinet and the public portals,
+     which share .btn and .card, stay as they are. :where() keeps the specificity of a plain class,
+     so a utility such as shadow-elevated on a floating menu still wins. */
+
+  /* Cards lie on the page: a hairline instead of a shadow; shadows stay on floating things. */
+  :where(.admin-console) .card,
+  :where(.admin-console) .card-soft {
+    box-shadow: 0 0 0 1px rgba(16, 43, 51, 0.09);
+  }
+
+  /* Buttons: flat, a press response and a visible keyboard focus. */
+  :where(.admin-console, .admin-auth) .btn {
+    transition-property: background-color, color, border-color, box-shadow, transform;
+  }
+  :where(.admin-console, .admin-auth) .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  :where(.admin-console, .admin-auth) .btn-primary {
+    box-shadow: none;
+  }
+  :where(.admin-console, .admin-auth) .btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(185, 83, 54, 0.28);
+  }
+
+  /* Sign-in field: 56 px, the label inside it floats up on focus or text. */
+  .auth-field-input {
+    @apply block h-14 w-full rounded-lg border border-ink-200 bg-paper-card px-4 pb-1.5 pt-5
+           text-[15px] font-medium text-ink-900
+           transition-[border-color,box-shadow] duration-100
+           focus:outline-none focus:border-brand-green-600 focus:ring-[3px] focus:ring-brand-green-600/20
+           disabled:bg-paper-input disabled:text-ink-500;
+  }
+  .auth-field-input[aria-invalid='true'] {
+    @apply border-accent-danger focus:ring-accent-danger/20;
+  }
+  .auth-field-label {
+    @apply pointer-events-none absolute left-4 top-1/2 origin-left -translate-y-1/2 text-[15px] font-medium
+           text-ink-500 transition-[top,transform,font-size] duration-100;
+  }
+  .auth-field-input:focus + .auth-field-label,
+  .auth-field-input:not(:placeholder-shown) + .auth-field-label {
+    @apply top-2.5 translate-y-0 text-xs;
+  }
+  .auth-field-action {
+    @apply absolute right-1.5 top-1/2 -translate-y-1/2;
+  }
+  .auth-field-problem {
+    @apply mt-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-surface-danger-strong;
+  }
 }
 
 /* Shared density and hierarchy for both HQ and Learning admin tables. */
 .admin-console main table thead {
-  background: #f2f7f7;
+  background: #f6f8f8;
 }
 
 .admin-console main table th {
@@ -301,11 +353,20 @@
 }
 
 .admin-console main table tbody tr:hover {
-  background: #eff8f7;
+  background: #f2f6f6;
 }
 
+/* 60/30/10: a neutral canvas, white surfaces and the dark sidebar, coral only on the main action. */
 .admin-console main {
-  background-color: #f2f7f7;
+  background-color: #f4f6f6;
+}
+
+/* Phones: a button or a field is at least 44 px tall (Fitts's law). */
+@media (max-width: 767px) {
+  .admin-console .btn-md,
+  .admin-console .inp {
+    min-height: 44px;
+  }
 }
 
 /* A wide dataset scrolls inside its own region instead of widening the whole HQ shell. */
