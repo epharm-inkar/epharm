@@ -1,37 +1,56 @@
-// The assistant studio (INK-542): a page of its own at /helper, outside the admin shell and its components.
-// What the viewer looks at lives in the address: ?s=section&role=…&id=…&days=7|28.
+// The assistant (INK-542), third version (17.12.2026): for division heads and managers, shown on a TV at a meeting
+// (Sasha: «хлоп, как у этого дивизионера дела, переключились на него, потом на другого»). A page of its own at /helper,
+// outside the admin shell. What is shown lives in the address: ?s=section&role&id&days=7|28&p=product&tv=1.
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import './studio.css'
 import { useHelperAccess, useHelperBrief, useHelperPeople, useHelperReport, type HelperRole } from './api'
-import { AiKeyForm, Modal, RolePicker } from './Chrome'
-import { periodText } from './period'
+import { AiKeyForm, Modal, Picker } from './Chrome'
 import { demoListening, demoReviews } from './demo'
-import type { Group, Section, View } from './model'
+import { peersOf, stepPeer, type Group, type Section, type View } from './model'
+import { periodText } from './period'
 import { Listening } from './screens/Listening'
+import { ProductPanel } from './screens/ProductPanel'
 import { Products } from './screens/Products'
 import { Sales } from './screens/Sales'
 import { Voice } from './screens/Voice'
 
-const SECTIONS: { id: Section; title: string; short: string; icon: string }[] = [
-  { id: 'sales', title: 'Продажи', short: 'Продажи', icon: '◉' },
-  { id: 'products', title: 'Товары', short: 'Товары', icon: '◆' },
-  { id: 'voice', title: 'Отзывы', short: 'Отзывы', icon: '★' },
-  { id: 'listening', title: 'Прослушка', short: 'Прослушка', icon: '◖' },
+const SECTIONS: { id: Section; title: string; demo?: boolean }[] = [
+  { id: 'sales', title: 'Продажи' },
+  { id: 'products', title: 'Товары' },
+  { id: 'voice', title: 'Отзывы', demo: true },
+  { id: 'listening', title: 'Прослушка', demo: true },
 ]
 const ROLES: HelperRole[] = ['director', 'division', 'manager', 'pharmacy']
 
-function readView(sp: URLSearchParams): { view: View; section: Section } {
-  const role = (ROLES as string[]).includes(sp.get('role') ?? '') ? (sp.get('role') as HelperRole) : 'director'
-  const id = role === 'director' ? null : sp.get('id')
-  const section = (SECTIONS.find((s) => s.id === sp.get('s'))?.id ?? 'sales') as Section
-  return { view: { role: id || role === 'director' ? role : 'director', id, days: sp.get('days') === '28' ? 28 : 7 }, section }
+interface State extends View {
+  s: Section
+  p: number | null
+  tv: boolean
 }
+
+function readState(sp: URLSearchParams): State {
+  const asked = (ROLES as string[]).includes(sp.get('role') ?? '') ? (sp.get('role') as HelperRole) : 'director'
+  const id = asked === 'director' ? null : sp.get('id')
+  const role = id ? asked : 'director'
+  const p = Number(sp.get('p'))
+  return {
+    role,
+    id: role === 'director' ? null : id,
+    days: sp.get('days') === '7' ? 7 : 28,
+    s: SECTIONS.find((x) => x.id === sp.get('s'))?.id ?? 'sales',
+    p: Number.isInteger(p) && p > 0 ? p : null,
+    tv: sp.get('tv') === '1',
+  }
+}
+
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
 export default function HelperApp() {
   const [sp, setSp] = useSearchParams()
-  const { view, section } = readView(sp)
+  const state = readState(sp)
+  const view: View = { role: state.role, id: state.id, days: state.days }
   const [aiOpen, setAiOpen] = useState(false)
   const setup = sp.get('setup') === '1'
   const access = useHelperAccess()
@@ -40,141 +59,178 @@ export default function HelperApp() {
   const brief = useHelperBrief(view)
 
   const set = useCallback(
-    (next: Partial<View> & { s?: Section }) => {
-      const merged = { ...view, s: section, ...next }
+    (next: Partial<State>) => {
+      const m = { ...state, ...next }
       const q = new URLSearchParams()
-      if (merged.s !== 'sales') q.set('s', merged.s)
-      if (sp.get('setup')) q.set('setup', '1')
-      if (merged.role !== 'director') q.set('role', merged.role)
-      if (merged.id) q.set('id', merged.id)
-      if (merged.days === 28) q.set('days', '28')
+      if (m.s !== 'sales') q.set('s', m.s)
+      if (m.role !== 'director' && m.id) {
+        q.set('role', m.role)
+        q.set('id', m.id)
+      }
+      if (m.days === 7) q.set('days', '7')
+      if (m.p) q.set('p', String(m.p))
+      if (m.tv) q.set('tv', '1')
+      if (setup) q.set('setup', '1')
       setSp(q)
-      document.querySelector('.hs')?.scrollTo({ top: 0, behavior: 'smooth' })
+      if (!('p' in next)) document.querySelector('.hs')?.scrollTo({ top: 0 })
     },
-    [view, section, setSp, sp],
+    [state, setSp, setup],
   )
-  const openGroup = useCallback((g: Group) => set({ role: g.role, id: g.id }), [set])
+  const openGroup = useCallback((g: Group) => set({ role: g.role, id: g.id, p: null }), [set])
+  const openProduct = useCallback((id: number) => set({ p: id }), [set])
+
+  const peers = useMemo(() => peersOf(view, people.data), [view.role, view.id, people.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  const prev = stepPeer(peers, view, -1)
+  const next = stepPeer(peers, view, 1)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (state.p || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return
+      const to = e.key === 'ArrowLeft' ? prev : e.key === 'ArrowRight' ? next : null
+      if (to) {
+        e.preventDefault()
+        set({ role: to.role, id: to.id })
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [prev, next, set, state.p])
+
+  const toggleTv = () => {
+    const on = !state.tv
+    set({ tv: on })
+    try {
+      if (on && !document.fullscreenElement) void document.documentElement.requestFullscreen?.()
+      if (!on && document.fullscreenElement) void document.exitFullscreen?.()
+    } catch {
+      // A browser without fullscreen keeps the larger text all the same.
+    }
+  }
 
   const data = report.data
   const seed = `${view.role}|${view.id ?? ''}`
   const reviews = useMemo(() => demoReviews(data?.pharmacies ?? [], seed), [data, seed])
   const listening = useMemo(() => demoListening(data?.pharmacies ?? [], seed), [data, seed])
-  const stale = report.isPlaceholderData
 
   if (access.isError || access.data?.allowed === false) {
     return (
-      <Studio>
-        <div className="hs-scan">
-          <div className="hs-orb" />
-          <b style={{ fontSize: 20 }}>Помощник пока открыт только общей учётке HQ</b>
+      <Root tv={false}>
+        <div className="hs-center">
+          <b style={{ fontSize: '1.3em' }}>Помощник пока открыт только общей учётке HQ</b>
           <a className="hs-btn" href="/">Вернуться в админку</a>
         </div>
-      </Studio>
+      </Root>
     )
   }
 
-  const crumbs = crumbsOf(view, data?.scope.title ?? '', data?.pharmacies[0]?.division ?? null)
+  const title = data?.scope.title ?? (view.role === 'director' ? 'Вся сеть' : view.id ?? '')
+  const section = SECTIONS.find((x) => x.id === state.s)!
 
   return (
-    <Studio>
-      <header className="hs-glass hs-top">
-        <a className="hs-brand" href="/" title="Вернуться в админку" style={{ textDecoration: 'none' }}>
-          <span className="hs-orb" /> <span>Помощник</span>
-        </a>
-        <Tabs section={section} go={(id) => set({ s: id })} fresh={reviews.some((r) => r.status === 'new')} />
-        <div className="hs-top-right" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <RolePicker people={people.data} view={view} title={shortTitle(view, data?.scope.title)} pick={(v) => set(v)} />
+    <Root tv={state.tv}>
+      <header className="hs-top">
+        <div className="hs-top-in">
+          <a className="hs-brand hs-tv-hide" href="/" title="Вернуться в админку">
+            <i aria-hidden="true" /> Помощник ePharm
+          </a>
+          <div className="hs-who">
+            <button className="hs-arrow" disabled={!prev} onClick={() => prev && set({ role: prev.role, id: prev.id })} aria-label={prev ? `Предыдущий: ${prev.title}` : 'Предыдущего нет'} title={prev?.title}>
+              ←
+            </button>
+            <Picker people={people.data} view={view} title={title} pick={(v) => set({ ...v, p: null })} />
+            <button className="hs-arrow" disabled={!next} onClick={() => next && set({ role: next.role, id: next.id })} aria-label={next ? `Следующий: ${next.title}` : 'Следующего нет'} title={next?.title}>
+              →
+            </button>
+          </div>
+          <div className="hs-seg" role="group" aria-label="Период">
+            <button aria-pressed={view.days === 7} onClick={() => set({ days: 7 })}>Неделя</button>
+            <button aria-pressed={view.days === 28} onClick={() => set({ days: 28 })}>4 недели</button>
+          </div>
+          <button className="hs-btn hs-wide-only" onClick={toggleTv} aria-pressed={state.tv}>
+            {state.tv ? 'Обычный вид' : 'На телевизор'}
+          </button>
+          {setup && (
+            <button className="hs-btn" onClick={() => setAiOpen(true)}>
+              {access.data?.ai?.connected ? 'Ключ ИИ подключён' : 'Подключить ИИ'}
+            </button>
+          )}
         </div>
+        <Tabs current={state.s} go={(s) => set({ s })} className="hs-tabs hs-top-tabs" />
       </header>
 
-      <div className="hs-crumbs">
-        {crumbs.map((c, i) => (
-          <span key={i} style={{ display: 'contents' }}>
-            {i > 0 && <span aria-hidden="true">›</span>}
-            {c.go ? <button onClick={() => set(c.go!)}>{c.title}</button> : <span style={{ color: 'var(--ink)' }}>{c.title}</span>}
-          </span>
-        ))}
-      </div>
-      <div className="hs-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
-        <div>
-          <h1 className="hs-h1">{SECTIONS.find((s) => s.id === section)?.title}</h1>
+      <div className="hs-wrap">
+        <div className="hs-head">
+          <Crumbs view={view} division={data?.pharmacies[0]?.division ?? null} go={(v) => set({ ...v, p: null })} />
+          <h1 className="hs-h1">{title}</h1>
           <p className="hs-sub">
-            {data ? `${data.scope.title} · ${periodText(data).sentence}` : 'Собираю данные…'}
-            {section === 'voice' || section === 'listening' ? ' · пример, как это будет работать' : ''}
+            {[data?.scope.subtitle, data ? periodText(data).sentence : 'Собираю данные…'].filter(Boolean).join(' · ')}
+            {section.demo && <span className="hs-demo">пример</span>}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div className="hs-seg" role="group" aria-label="Период">
-            <button aria-pressed={view.days === 7} onClick={() => set({ days: 7 })}>7 дней</button>
-            <button aria-pressed={view.days === 28} onClick={() => set({ days: 28 })}>28 дней</button>
+
+        {report.isError && !data ? (
+          <div className="hs-center">
+            <b>Не получилось собрать отчёт</b>
+            <button className="hs-btn" onClick={() => report.refetch()}>Попробовать ещё раз</button>
           </div>
-          {setup && <button className="hs-chip" onClick={() => setAiOpen(true)}>{access.data?.ai?.connected ? 'Ключ ИИ подключён' : 'Подключить ИИ'}</button>}
-        </div>
+        ) : !data ? (
+          <div className="hs-center">
+            <b style={{ fontSize: '1.2em' }}>Читаю продажи по {people.data?.pharmacies ?? 'всем'} аптекам…</b>
+            <span className="hs-muted">Первый раз до минуты, дальше мгновенно</span>
+          </div>
+        ) : (
+          <main style={{ opacity: report.isPlaceholderData ? 0.5 : 1, transition: 'opacity .2s' }} key={`${seed}|${view.days}|${state.s}`}>
+            {state.s === 'sales' && (
+              <Sales report={data} brief={brief.data} briefLoading={brief.isLoading} go={(s) => set({ s })} openGroup={openGroup} openProduct={openProduct} />
+            )}
+            {state.s === 'products' && <Products report={data} openProduct={openProduct} />}
+            {state.s === 'voice' && <Voice initial={reviews} />}
+            {state.s === 'listening' && <Listening data={listening} />}
+          </main>
+        )}
       </div>
 
-      {report.isError && !data ? (
-        <div className="hs-scan">
-          <b>Не получилось собрать отчёт</b>
-          <button className="hs-btn" onClick={() => report.refetch()}>Попробовать ещё раз</button>
-        </div>
-      ) : !data ? (
-        <div className="hs-scan">
-          <div className="hs-orb" />
-          <b style={{ fontSize: 18 }}>Читаю продажи по {people.data?.pharmacies ?? 'всем'} аптекам…</b>
-          <span className="hs-muted">Первый раз до минуты, дальше мгновенно</span>
-        </div>
-      ) : (
-        <main style={{ opacity: stale ? 0.55 : 1, transition: 'opacity .3s' }} key={`${seed}|${view.days}|${section}`}>
-          {section === 'sales' && <Sales report={data} brief={brief.data} go={(s) => set({ s })} openGroup={openGroup} />}
-          {section === 'products' && <Products report={data} />}
-          {section === 'voice' && <Voice initial={reviews} />}
-          {section === 'listening' && <Listening data={listening} />}
-        </main>
-      )}
+      <Tabs current={state.s} go={(s) => set({ s })} className="hs-tabs hs-bottom" />
 
-      <Tabs section={section} go={(id) => set({ s: id })} fresh={reviews.some((r) => r.status === 'new')} bottom />
-
+      {state.p && <ProductPanel view={view} product={state.p} onClose={() => set({ p: null })} />}
       {aiOpen && (
         <Modal title="Подключить ИИ" onClose={() => setAiOpen(false)}>
           <AiKeyForm onDone={() => setAiOpen(false)} />
         </Modal>
       )}
-    </Studio>
+    </Root>
   )
 }
 
-function Tabs({ section, go, fresh, bottom = false }: { section: Section; go: (s: Section) => void; fresh: boolean; bottom?: boolean }) {
+function Tabs({ current, go, className }: { current: Section; go: (s: Section) => void; className: string }) {
   return (
-    <nav className={bottom ? 'hs-tabs hs-bottom' : 'hs-tabs'} aria-label="Разделы">
+    <nav className={className} aria-label="Разделы">
       {SECTIONS.map((s) => (
-        <button key={s.id} className="hs-tab" aria-current={section === s.id ? 'page' : undefined} onClick={() => go(s.id)}>
-          <span aria-hidden="true">{s.icon}</span> {bottom ? s.short : s.title}
-          {s.id === 'voice' && fresh && <span className="hs-dot" aria-label="есть новые" />}
+        <button key={s.id} className="hs-tab" aria-current={current === s.id ? 'page' : undefined} onClick={() => go(s.id)}>
+          {s.title}
         </button>
       ))}
     </nav>
   )
 }
 
-function Studio({ children }: { children: React.ReactNode }) {
+function Root({ tv, children }: { tv: boolean; children: React.ReactNode }) {
+  return <div className={tv ? 'hs tv' : 'hs'}>{children}</div>
+}
+
+function Crumbs({ view, division, go }: { view: View; division: number | null; go: (v: Partial<View>) => void }) {
+  if (view.role === 'director') return null
+  const items: { title: string; to?: Partial<View> }[] = [{ title: 'Вся сеть', to: { role: 'director', id: null } }]
+  if (view.role !== 'division' && division != null) items.push({ title: `Дивизион ${division}`, to: { role: 'division', id: String(division) } })
   return (
-    <div className="hs">
-      <div className="hs-aurora" aria-hidden="true"><i /><i /><i /></div>
-      <div className="hs-grain" aria-hidden="true" />
-      <div className="hs-wrap">{children}</div>
-    </div>
+    <nav className="hs-crumbs hs-tv-hide" aria-label="Где мы">
+      {items.map((c, i) => (
+        <span key={i} style={{ display: 'contents' }}>
+          {i > 0 && <span aria-hidden="true">›</span>}
+          <button onClick={() => c.to && go(c.to)}>{c.title}</button>
+        </span>
+      ))}
+      <span aria-hidden="true">›</span>
+    </nav>
   )
-}
-
-function shortTitle(view: View, title: string | undefined): string {
-  if (view.role === 'director') return 'Директор'
-  return title ?? '…'
-}
-
-function crumbsOf(view: View, title: string, division: number | null): { title: string; go?: Partial<View> }[] {
-  const root = { title: 'Вся сеть', go: view.role === 'director' ? undefined : { role: 'director' as HelperRole, id: null } }
-  if (view.role === 'director') return [root]
-  if (view.role === 'division') return [root, { title }]
-  const div = division != null ? [{ title: `Дивизион ${division}`, go: { role: 'division' as HelperRole, id: String(division) } }] : []
-  return [root, ...div, { title }]
 }

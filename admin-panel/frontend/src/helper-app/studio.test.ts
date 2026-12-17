@@ -50,11 +50,11 @@ describe('studio numbers', () => {
     expect(plural(12, 'аптека', 'аптеки', 'аптек')).toBe('аптек')
   })
 
-  it('paints falls red, growth green and no data grey', () => {
-    expect(growthColor(-40)).toBe('rgb(255 92 112)')
-    expect(growthColor(40)).toBe('rgb(52 224 161)')
-    expect(growthColor(0)).toBe('rgb(255 196 87)')
-    expect(growthColor(null)).toBe('rgb(148 163 184)')
+  it('paints falls red, growth green, small moves and no data grey', () => {
+    expect(growthColor(-40)).toBe('#b42318')
+    expect(growthColor(40)).toBe('#067647')
+    expect(growthColor(1.5)).toBe('#475467')
+    expect(growthColor(null)).toBe('#98a2b3')
   })
 })
 
@@ -139,5 +139,56 @@ describe('studio table', () => {
     expect(x.rating).toBeLessThanOrEqual(4.9)
     expect(x.complaints).toBeGreaterThanOrEqual(0)
     expect(x.polite).toBeLessThanOrEqual(98)
+  })
+})
+
+describe('opened product', () => {
+  const pp = (id: number, city: string, stock: number, lastSale: string | null, amount: number, amountBefore: number) => ({
+    profileId: id, number: String(id), name: `Аптека ${id}`, city, address: '', division: 1, manager: 'Ким С. Б.',
+    stock, lastSale, amount, amountBefore, quantity: 0,
+  })
+
+  it('tells «ran out» from «sells less» from «is there and does not sell»', async () => {
+    const { availability, stockVerdict } = await import('./stock')
+    expect(availability(pp(1, 'А', 2, '2026-12-16', 100, 200))).toBe('selling')
+    expect(availability(pp(1, 'А', 2, '2026-11-01', 0, 200))).toBe('idle')
+    expect(availability(pp(1, 'А', 0, '2026-12-07', 0, 200))).toBe('out')
+    expect(availability(pp(1, 'А', 0, null, 0, 0))).toBe('never')
+    const out = stockVerdict({ stockReadAt: 'x', pharmacies: [pp(1, 'А', 0, '2026-12-06', 0, 9), pp(2, 'А', 0, '2026-12-08', 0, 9), pp(3, 'Б', 3, '2026-12-16', 5, 9)] })
+    expect(out.kind).toBe('out')
+    expect(out.text).toBe('Закончился в 2 аптеках из 3, последние продажи там 6–8 декабря')
+    const demand = stockVerdict({ stockReadAt: 'x', pharmacies: Array.from({ length: 10 }, (_, i) => pp(i, 'А', 4, '2026-12-16', 5, 9)) })
+    expect(demand.kind).toBe('demand')
+    expect(stockVerdict({ stockReadAt: null, pharmacies: [] }).kind).toBe('none')
+  })
+
+  it('puts the cities with most pharmacies left without it first and says when it last sold', async () => {
+    const { lastSaleText, stockCities } = await import('./stock')
+    const cities = stockCities([pp(1, 'Астана', 3, '2026-12-16', 5, 9), pp(2, 'Павлодар', 0, '2026-12-06', 0, 9), pp(3, '', 0, null, 0, 0)])
+    expect(cities.map((c) => [c.city, c.out, c.withStock])).toEqual([['Павлодар', 1, 0], ['Астана', 0, 1], ['Город не указан', 0, 0]])
+    expect(lastSaleText('2026-12-17', '2026-12-17')).toBe('сегодня')
+    expect(lastSaleText('2026-12-16', '2026-12-17')).toBe('вчера')
+    expect(lastSaleText('2026-12-12', '2026-12-17')).toBe('5 дней назад')
+    expect(lastSaleText('2026-11-02', '2026-12-17')).toBe('2 ноября')
+    expect(lastSaleText(null, '2026-12-17')).toBe('не продавался')
+  })
+})
+
+describe('meeting arrows', () => {
+  it('step through divisions and through the managers of the same division', async () => {
+    const { peersOf, stepPeer } = await import('./model')
+    const people = {
+      divisions: [{ number: 1, director: 'А', pharmacies: 2 }, { number: 2, director: 'Б', pharmacies: 1 }],
+      managers: [{ name: 'Ким С. Б.', divisions: [2], pharmacies: 1 }, { name: 'Эрлих А. В.', divisions: [1], pharmacies: 2 }, { name: 'Ли Р.', divisions: [1], pharmacies: 3 }],
+      pharmacies: 3,
+      dataTo: null,
+    }
+    const div = { role: 'division' as const, id: '1', days: 28 as const }
+    expect(stepPeer(peersOf(div, people), div, 1)?.id).toBe('2')
+    expect(stepPeer(peersOf(div, people), div, -1)).toBeNull()
+    const man = { role: 'manager' as const, id: 'Эрлих А. В.', days: 28 as const }
+    expect(peersOf(man, people).map((p) => p.id)).toEqual(['Эрлих А. В.', 'Ли Р.'])
+    expect(stepPeer(peersOf(man, people), man, 1)?.id).toBe('Ли Р.')
+    expect(peersOf({ role: 'director', id: null, days: 28 }, people)).toEqual([])
   })
 })

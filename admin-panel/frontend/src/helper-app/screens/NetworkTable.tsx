@@ -1,5 +1,5 @@
 // The table the director is used to from Excel: one row per division (manager, pharmacy), sales against the same
-// days before, and next to them what Excel does not have: reviews and how the staff talk to buyers.
+// days before, and next to them what Excel does not have: reviews and how the staff talk to buyers (examples for now).
 
 import { useMemo, useState } from 'react'
 import type { HelperPharmacy, HelperReport } from '../api'
@@ -88,6 +88,7 @@ export function NetworkTable({ report, openGroup }: { report: HelperReport; open
                   <button onClick={() => setSort(nextSort(sort, c.key))}>
                     {c.key === 'name' ? first : c.title}
                     <span aria-hidden="true">{dir === 'asc' ? ' ↑' : dir === 'desc' ? ' ↓' : ''}</span>
+                    {c.demo && <span className="hint">пример</span>}
                   </button>
                 </th>
               )
@@ -99,13 +100,13 @@ export function NetworkTable({ report, openGroup }: { report: HelperReport; open
             <tr key={r.id} className={r.open ? 'click' : undefined} onClick={r.open} tabIndex={r.open ? 0 : undefined} onKeyDown={(e) => e.key === 'Enter' && r.open?.()}>
               <td>
                 <b>{r.name}</b>
-                {r.hint && <span className="hs-muted"> {r.hint}</span>}
+                {r.hint && <span className="hint">{r.hint}</span>}
               </td>
               <td>{money(r.amount)}</td>
               <td className="hs-muted wide">{money(r.before)}</td>
-              <td><b style={{ color: growthColor(r.growth) }}>{signed(r.growth)}</b></td>
+              <td><span className="hs-num" style={{ color: growthColor(r.growth) }}>{signed(r.growth)}</span></td>
               <td className="demo" style={{ color: r.rating >= 4.5 ? 'var(--up)' : r.rating < 4 ? 'var(--down)' : undefined }}>{r.rating.toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ★</td>
-              <td className="demo" style={{ color: r.complaints > 0 ? 'var(--down)' : 'var(--up)' }}>{r.complaints}</td>
+              <td className="demo" style={{ color: r.complaints > 0 ? 'var(--down)' : undefined }}>{r.complaints}</td>
               <td className="demo" style={{ color: r.promo < 40 ? 'var(--down)' : undefined }}>{r.promo}%</td>
               <td className="demo" style={{ color: r.polite < 85 ? 'var(--warn)' : undefined }}>{r.polite}%</td>
             </tr>
@@ -116,7 +117,7 @@ export function NetworkTable({ report, openGroup }: { report: HelperReport; open
             <td><b>Итого</b></td>
             <td><b>{money(t.amount)}</b></td>
             <td className="hs-muted wide">{money(t.amountBefore)}</td>
-            <td><b style={{ color: growthColor(growth(t.amount, t.amountBefore)) }}>{signed(growth(t.amount, t.amountBefore))}</b></td>
+            <td style={{ color: growthColor(growth(t.amount, t.amountBefore)) }}>{signed(growth(t.amount, t.amountBefore))}</td>
             <td className="demo">{avg('rating').toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ★</td>
             <td className="demo">{rows.reduce((s, r) => s + r.complaints, 0)}</td>
             <td className="demo">{Math.round(avg('promo'))}%</td>

@@ -1,4 +1,4 @@
-// The studio's own controls: «Смотреть как», the Telegram preview and connecting the AI.
+// The assistant's own controls: «Кого смотрим» with search, the dialog frame and connecting the AI.
 
 import { useEffect, useRef, useState } from 'react'
 import type { HelperPeople } from './api'
@@ -6,60 +6,88 @@ import { useSetAiKey } from './api'
 import { plural } from './format'
 import type { View } from './model'
 
-export function RolePicker({ people, view, title, pick }: { people: HelperPeople | undefined; view: View; title: string; pick: (v: Partial<View>) => void }) {
-  const [open, setOpen] = useState(false)
-  const [q, setQ] = useState('')
+function useDismiss(open: boolean, close: () => void) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
     const off = (e: MouseEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) setOpen(false)
+      if (box.current && !box.current.contains(e.target as Node)) close()
     }
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close()
     document.addEventListener('mousedown', off)
     document.addEventListener('keydown', esc)
     return () => {
       document.removeEventListener('mousedown', off)
       document.removeEventListener('keydown', esc)
     }
-  }, [open])
+  }, [open, close])
+  return box
+}
+
+export function Picker({ people, view, title, pick }: { people: HelperPeople | undefined; view: View; title: string; pick: (v: Partial<View>) => void }) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const box = useDismiss(open, () => setOpen(false))
   const choose = (v: Partial<View>) => {
     pick(v)
     setOpen(false)
     setQ('')
   }
   const needle = q.trim().toLowerCase()
-  const managers = (people?.managers ?? []).filter((m) => !needle || m.name.toLowerCase().includes(needle)).slice(0, 40)
+  const divisions = (people?.divisions ?? []).filter(
+    (d) => !needle || `дивизион ${d.number} ${d.director}`.toLowerCase().includes(needle),
+  )
+  const managers = (people?.managers ?? []).filter((m) => !needle || m.name.toLowerCase().includes(needle)).slice(0, 60)
 
   return (
-    <div ref={box} style={{ position: 'relative' }}>
-      <button className="hs-chip" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="dialog">
-        <span className="hs-muted hs-wide-only">Смотреть как</span> {title} ▾
+    <div ref={box} className="hs-picker-box">
+      <button className="hs-picker" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="dialog" title="Кого смотрим">
+        <span>{title}</span> <span aria-hidden="true">▾</span>
       </button>
       {open && (
-        <div className="hs-glass hs-menu" role="dialog" aria-label="Чьими глазами смотреть">
-          <div className="hs-label" style={{ margin: '2px 4px 6px' }}>Руководство</div>
-          <button className="item" aria-current={view.role === 'director'} onClick={() => choose({ role: 'director', id: null })}>
-            Генеральный директор <span className="hs-muted">вся сеть</span>
-          </button>
-          <div className="hs-label" style={{ margin: '14px 4px 6px' }}>Дивизионеры</div>
-          {(people?.divisions ?? []).map((d) => (
-            <button key={d.number} className="item" aria-current={view.role === 'division' && view.id === String(d.number)} onClick={() => choose({ role: 'division', id: String(d.number) })}>
+        <div className="hs-menu" role="dialog" aria-label="Кого смотрим">
+          <input
+            className="hs-input"
+            autoFocus
+            placeholder="Дивизион или фамилия МАС"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            aria-label="Найти дивизион или МАС"
+          />
+          {!needle && (
+            <>
+              <div className="group">Сеть</div>
+              <button className="item" aria-current={view.role === 'director'} onClick={() => choose({ role: 'director', id: null })}>
+                <span>Вся сеть</span>
+                <span className="hs-faint">{people?.pharmacies ?? ''}</span>
+              </button>
+            </>
+          )}
+          {divisions.length > 0 && <div className="group">Дивизионы</div>}
+          {divisions.map((d) => (
+            <button
+              key={d.number}
+              className="item"
+              aria-current={view.role === 'division' && view.id === String(d.number)}
+              onClick={() => choose({ role: 'division', id: String(d.number) })}
+            >
               <span>Дивизион {d.number} · {d.director}</span>
-              <span className="hs-muted">{d.pharmacies}</span>
+              <span className="hs-faint">{d.pharmacies}</span>
             </button>
           ))}
-          <div className="hs-label" style={{ margin: '14px 4px 6px' }}>Менеджеры аптечной сети</div>
-          <input className="hs-input" placeholder="Фамилия МАС" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Найти МАС по фамилии" />
-          <div style={{ marginTop: 6 }}>
-            {managers.map((m, i) => (
-              <button key={`${m.name}-${i}`} className="item" aria-current={view.role === 'manager' && view.id === m.name} onClick={() => choose({ role: 'manager', id: m.name })}>
-                <span>{m.name}</span>
-                <span className="hs-muted">{m.pharmacies} {plural(m.pharmacies, 'аптека', 'аптеки', 'аптек')}</span>
-              </button>
-            ))}
-            {managers.length === 0 && <p className="hs-muted" style={{ fontSize: 13, margin: 8 }}>Никого не нашли</p>}
-          </div>
+          {managers.length > 0 && <div className="group">МАС</div>}
+          {managers.map((m, i) => (
+            <button
+              key={`${m.name}-${i}`}
+              className="item"
+              aria-current={view.role === 'manager' && view.id === m.name}
+              onClick={() => choose({ role: 'manager', id: m.name })}
+            >
+              <span>{m.name}</span>
+              <span className="hs-faint">{m.pharmacies} {plural(m.pharmacies, 'аптека', 'аптеки', 'аптек')}</span>
+            </button>
+          ))}
+          {divisions.length === 0 && managers.length === 0 && <p className="hs-faint" style={{ margin: '0.8em 0.5em' }}>Никого не нашли</p>}
         </div>
       )}
     </div>
@@ -73,15 +101,16 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     return () => document.removeEventListener('keydown', esc)
   }, [onClose])
   return (
-    <div className="hs-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="hs-glass hs-modal" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="hs-row" style={{ marginBottom: 14 }}>
-          <b style={{ fontSize: 18 }}>{title}</b>
-          <button className="hs-btn" onClick={onClose} aria-label="Закрыть">✕</button>
+    <>
+      <div className="hs-scrim" onMouseDown={onClose} />
+      <div className="hs-panel" role="dialog" aria-modal="true" aria-label={title} style={{ width: 'min(520px, 100%)' }}>
+        <div className="hs-panel-head">
+          <h2 style={{ flex: 1 }}>{title}</h2>
+          <button className="hs-btn" onClick={onClose} aria-label="Закрыть">Закрыть</button>
         </div>
-        {children}
+        <div className="hs-panel-body">{children}</div>
       </div>
-    </div>
+    </>
   )
 }
 
@@ -94,15 +123,13 @@ export function AiKeyForm({ onDone }: { onDone: () => void }) {
         e.preventDefault()
         if (key.trim()) save.mutate(key.trim(), { onSuccess: onDone })
       }}
-      style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+      style={{ display: 'flex', flexDirection: 'column', gap: '0.8em' }}
     >
-      <p className="hs-muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
-        Ключ OpenRouter (sk-or-…) или OpenAI. Хранится на сервере зашифрованным, выводы станут разбором ИИ.
-      </p>
+      <p className="hs-muted">Ключ OpenRouter (sk-or-…) или OpenAI. Хранится на сервере зашифрованным, выводы станут разбором ИИ.</p>
       <input className="hs-input" type="password" autoComplete="off" placeholder="sk-or-v1-…" value={key} onChange={(e) => setKey(e.target.value)} aria-label="Ключ ИИ" />
-      {save.isError && <p style={{ color: 'var(--down)', margin: 0, fontSize: 13 }}>Ключ не подошёл. Проверьте его и попробуйте ещё раз.</p>}
+      {save.isError && <p className="hs-down">Ключ не подошёл. Проверьте его и попробуйте ещё раз.</p>}
       <button className="hs-btn primary" type="submit" disabled={!key.trim() || save.isPending}>
-        {save.isPending ? 'Проверяю ключ…' : 'Подключить'}
+        {save.isPending ? 'Проверяю ключ…' : 'Подключить ИИ'}
       </button>
     </form>
   )
