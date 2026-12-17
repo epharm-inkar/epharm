@@ -81,7 +81,7 @@ class HelperIntegrationTest {
     @BeforeEach
     fun seed() {
         listOf(
-            "sn_sales_day", "sn_sales_days", "sn_sales_sellers", "sn_products", "sn_suppliers", "sn_profiles",
+            "sn_stock", "sn_sales_day", "sn_sales_days", "sn_sales_sellers", "sn_products", "sn_suppliers", "sn_profiles",
             "pharmacy_divisions", "pharmacy_managers", "helper_briefs", "helper_ai_settings",
         ).forEach { jdbc.update("DELETE FROM $it") }
         jdbc.update("UPDATE promos SET status = 'archived' WHERE status = 'active'")
@@ -122,6 +122,9 @@ class HelperIntegrationTest {
         val today = yesterday.plusDays(1)
         jdbc.update("INSERT INTO sn_sales_days (day, read_at, receipts, final) VALUES (?, now(), 3, false)", Date.valueOf(today))
         PHARMACIES.forEach { profile -> sale(today, profile, listOf(PARA to 1_000L)) }
+        // Stock now: paracetamol in 990301 (5 packs) and 990302 (2.5); Aqualor only in 990301 (it stopped selling in 990302).
+        jdbc.update("INSERT INTO sn_stock (profile_id, product_ids, qty_milli, read_at) VALUES (990301, ?::int[], '{5000,1000}', now())", "{$PARA,$AQUA}")
+        jdbc.update("INSERT INTO sn_stock (profile_id, product_ids, qty_milli, read_at) VALUES (990302, ?::int[], '{2500}', now())", "{$PARA}")
         head = bearer("helper-head@epharm.test", AdminRole.HQ_HEAD)
         other = bearer("helper-other@epharm.test", AdminRole.HQ_HEAD)
     }
@@ -176,6 +179,49 @@ class HelperIntegrationTest {
             .andExpect(jsonPath("$.gaps.stopped[0].where[0]").value("990302"))
             .andExpect(jsonPath("$.signals[0].id").value("sig-test-301"))
             .andExpect(jsonPath("$.pharmacies[0].openSignals").value(1))
+    }
+
+    @Test
+    fun `movers say in how many pharmacies they are in stock`() {
+        mockMvc.perform(get("/api/admin/helper/report").header("Authorization", head).param("days", "7"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.stockReadAt").isNotEmpty)
+            .andExpect(jsonPath("$.risers[0].productId").value(PARA))
+            .andExpect(jsonPath("$.risers[0].stockPharmacies").value(2))
+            .andExpect(jsonPath("$.fallers[0].productId").value(AQUA))
+            .andExpect(jsonPath("$.fallers[0].stockPharmacies").value(1))
+    }
+
+    @Test
+    fun `a product shows every pharmacy with its stock and last sale`() {
+        mockMvc.perform(
+            get("/api/admin/helper/product").header("Authorization", head)
+                .param("role", "division").param("id", "9").param("days", "7").param("product", AQUA.toString()),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.name").value("Аквалор Горло"))
+            .andExpect(jsonPath("$.pharmacies.length()").value(2))
+            // 990302 sold nothing this week and holds none: it is first (the biggest fall) and its last sale is a week ago.
+            .andExpect(jsonPath("$.pharmacies[0].profileId").value(990302))
+            .andExpect(jsonPath("$.pharmacies[0].stock").value(0.0))
+            .andExpect(jsonPath("$.pharmacies[0].lastSale").value(yesterday.minusDays(7).toString()))
+            .andExpect(jsonPath("$.pharmacies[0].amount").value(0))
+            .andExpect(jsonPath("$.pharmacies[0].amountBefore").value(7 * 200))
+            .andExpect(jsonPath("$.pharmacies[1].stock").value(1.0))
+            .andExpect(jsonPath("$.pharmacies[1].lastSale").value(yesterday.toString()))
+            .andExpect(jsonPath("$.amountBefore").value(2 * 7 * 200))
+        // Paracetamol sold today too (the day still being read): the last sale is today.
+        mockMvc.perform(
+            get("/api/admin/helper/product").header("Authorization", head).param("days", "7").param("product", PARA.toString()),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.pharmacies.length()").value(4))
+            .andExpect(jsonPath("$.pharmacies[?(@.profileId == 990302)].stock").value(hasItem(2.5)))
+            .andExpect(jsonPath("$.pharmacies[0].lastSale").value(yesterday.plusDays(1).toString()))
+        mockMvc.perform(get("/api/admin/helper/product").header("Authorization", head).param("product", "1"))
+            .andExpect(status().isNotFound)
+        mockMvc.perform(get("/api/admin/helper/product").header("Authorization", other).param("product", AQUA.toString()))
+            .andExpect(status().isForbidden)
     }
 
     @Test

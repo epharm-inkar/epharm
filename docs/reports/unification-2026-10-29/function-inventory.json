@@ -17843,19 +17843,22 @@
         "GET /api/admin/helper/access",
         "GET /api/admin/helper/people",
         "GET /api/admin/helper/report",
+        "GET /api/admin/helper/product",
         "GET /api/admin/helper/brief",
         "PATCH /api/admin/helper/signals/{id}",
         "PUT /api/admin/helper/ai",
         "DELETE /api/admin/helper/ai"
       ],
       "jobs": [
-        "HelperWarmup"
+        "HelperWarmup",
+        "SnStockJob: снимок остатков WAREBASE_G Стандарт-Н, днём, раз в 6 часов"
       ],
       "data": [
         "sn_sales_day",
         "sn_sales_days",
         "sn_products",
         "sn_profiles",
+        "sn_stock",
         "pharmacy_divisions",
         "pharmacy_managers",
         "promos",
@@ -17866,7 +17869,9 @@
       "files": [
         "admin-panel/backend/src/main/kotlin/kz/epharm/helper/HelperController.kt",
         "admin-panel/backend/src/main/kotlin/kz/epharm/helper/HelperReports.kt",
-        "admin-panel/backend/src/main/kotlin/kz/epharm/helper/HelperBriefs.kt"
+        "admin-panel/backend/src/main/kotlin/kz/epharm/helper/HelperBriefs.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/helper/HelperStock.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/snsales/SnStockJob.kt"
       ]
     },
     "target": {

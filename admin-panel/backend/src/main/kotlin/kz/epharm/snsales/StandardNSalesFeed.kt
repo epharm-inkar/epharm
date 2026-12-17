@@ -46,12 +46,64 @@ data class SnProduct(
 
 data class SnProfile(val id: Long, val caption: String, val city: String, val status: Int?)
 
+/**
+ * The stock of every profile now (WAREBASE_G lots summed by profile and product, positive sums only), compact: about 1.3 M
+ * pairs, so primitive arrays and each product id string once. Entry i is profile [profiles] i, product [wares] of
+ * [ware] i, [qtyMilli] i thousandths of a pack.
+ */
+class SnStockSnapshot private constructor(
+    val wares: List<String>,
+    val profiles: LongArray,
+    val ware: IntArray,
+    val qtyMilli: LongArray,
+) {
+    val size: Int get() = profiles.size
+
+    class Builder {
+        private val index = HashMap<String, Int>()
+        private val wares = ArrayList<String>()
+        private var profiles = LongArray(INITIAL)
+        private var ware = IntArray(INITIAL)
+        private var qty = LongArray(INITIAL)
+        private var size = 0
+
+        fun add(profileId: Long, wareUuid: String, quantity: BigDecimal): Builder {
+            val uuid = wareUuid.trim()
+            val milli = quantity.movePointRight(3).toLong()
+            if (uuid.isEmpty() || milli <= 0) return this
+            if (size == profiles.size) {
+                profiles = profiles.copyOf(size * 2)
+                ware = ware.copyOf(size * 2)
+                qty = qty.copyOf(size * 2)
+            }
+            profiles[size] = profileId
+            ware[size] = index.getOrPut(uuid) { wares.add(uuid); wares.size - 1 }
+            qty[size] = milli
+            size++
+            return this
+        }
+
+        fun build() = SnStockSnapshot(wares.toList(), profiles.copyOf(size), ware.copyOf(size), qty.copyOf(size))
+
+        private companion object {
+            const val INITIAL = 1 shl 16
+        }
+    }
+
+    companion object {
+        val EMPTY = Builder().build()
+    }
+}
+
 /** The central Standard-N database, as far as the stored sales need it. Read only; a failure is [StandardNSourceException]. */
 interface StandardNSalesFeed {
     fun lines(day: LocalDate): List<SnLineGroup>
     fun sellers(day: LocalDate): List<SnSellerGroup>
     fun products(): List<SnProduct>
     fun profiles(): List<SnProfile>
+
+    /** The current stock of every profile; one read of about 40 s (17.12.2026). */
+    fun stock(): SnStockSnapshot = SnStockSnapshot.EMPTY
 }
 
 /** Same switch and read-only credentials as the pharmacist directory and the coverage. */
@@ -115,11 +167,26 @@ class FirebirdStandardNSalesFeed(
         )
     }
 
+    override fun stock(): SnStockSnapshot {
+        val builder = SnStockSnapshot.Builder()
+        each(STOCK_SQL, null) { rs ->
+            builder.add(rs.getLong(1), rs.getString(2).orEmpty(), rs.getBigDecimal(3) ?: BigDecimal.ZERO)
+        }
+        return builder.build()
+    }
+
     private fun <T> read(sql: String, day: LocalDate?, row: (ResultSet) -> T): List<T> {
+        val out = ArrayList<T>()
+        each(sql, day) { out += row(it) }
+        return out
+    }
+
+    /** Runs [sql] (for [day] when given) and hands every row to [row] without keeping it. */
+    private fun each(sql: String, day: LocalDate?, row: (ResultSet) -> Unit) {
         if (!enabled || user.isBlank() || password.isBlank()) {
             throw StandardNSourceException("Standard-N read-only access is not configured")
         }
-        return try {
+        try {
             open().use { c ->
                 c.prepareStatement(sql).use { statement ->
                     statement.queryTimeout = QUERY_TIMEOUT_SECONDS
@@ -128,9 +195,7 @@ class FirebirdStandardNSalesFeed(
                         statement.setDate(2, Date.valueOf(day.plusDays(1)))
                     }
                     statement.executeQuery().use { rs ->
-                        val out = ArrayList<T>()
-                        while (rs.next()) out += row(rs)
-                        out
+                        while (rs.next()) row(rs)
                     }
                 }
             }
@@ -183,6 +248,15 @@ class FirebirdStandardNSalesFeed(
             select w.ID, w.SNAME, a.SIZG_FULL, a.CATEGORY, a.CODE_ATC, w.BARCODE
             from WARES w
             left join WARE_ATTRIBUTE a on a.WARE_ID = w.ID
+        """
+
+        // Minus lots exist (sold before the delivery was entered): the product counts only when the sum is above zero.
+        const val STOCK_SQL = """
+            select b.G${'$'}PROFILE_ID, b.WARE_ID, sum(b.QUANT)
+            from WAREBASE_G b
+            where b.QUANT <> 0
+            group by 1, 2
+            having sum(b.QUANT) > 0
         """
 
         const val PROFILES_SQL = "select ID, CAPTION, CITY, STATUS from G${'$'}PROFILES"

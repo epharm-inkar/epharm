@@ -69,6 +69,8 @@ data class HelperProductDto(
     val amountBefore: Long,
     val quantity: Long,
     val promo: Boolean,
+    /** Pharmacies of the view that hold it now (Standard-N stock); null before the first stock read. */
+    val stockPharmacies: Int? = null,
 )
 
 data class HelperGapDto(
@@ -129,6 +131,46 @@ data class HelperReportDto(
     val promoProducts: List<HelperProductDto>,
     val gaps: HelperGapsDto,
     val signals: List<HelperSignalDto>,
+    /** When the stock behind [HelperProductDto.stockPharmacies] was read; null before the first read. */
+    val stockReadAt: String? = null,
+)
+
+/** One pharmacy of the view and one product: is it there, when did it last sell, and its sales in both periods. */
+data class HelperProductPharmacyDto(
+    val profileId: Long,
+    val number: String,
+    val name: String,
+    val city: String,
+    val address: String,
+    val division: Int?,
+    val manager: String,
+    /** Packs in stock now; 0 when none (or the stock was never read, see [HelperProductReportDto.stockReadAt]). */
+    val stock: Double,
+    /** The last day it sold here within the days held (about three months), null when it did not sell at all. */
+    val lastSale: String?,
+    val amount: Long,
+    val amountBefore: Long,
+    val quantity: Long,
+)
+
+/** A product opened from the report (Sasha, 17.12.2026: «я нажимаю препарат и хоп… по городам… наличие… последняя продажа»). */
+data class HelperProductReportDto(
+    val scope: HelperScopeDto,
+    val productId: Int,
+    val name: String,
+    val manufacturer: String,
+    val promo: Boolean,
+    val days: Int,
+    val from: String,
+    val to: String,
+    val previousFrom: String,
+    val previousTo: String,
+    val amount: Long,
+    val amountBefore: Long,
+    val quantity: Long,
+    val stockReadAt: String?,
+    /** Every pharmacy of the view, also those that neither hold nor sold it: «в каких аптеках есть, в каких нет». */
+    val pharmacies: List<HelperProductPharmacyDto>,
 )
 
 /** One finding of the assistant: what happened, in numbers, and what to do about it. */
