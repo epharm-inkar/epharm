@@ -257,3 +257,49 @@ describe('LoginPage — submit (с моком authApi)', () => {
     expect(screen.getByRole('button', { name: /Входим…/ })).toBeDisabled()
   })
 })
+
+describe('LoginPage — field problems after leaving the field (redesign 17.12.2026)', () => {
+  it('shows nothing when an empty email is left, and a format hint when a wrong one is left', async () => {
+    const user = userEvent.setup()
+    renderLogin()
+    const email = screen.getByLabelText(/Email/i)
+    await user.click(screen.getByLabelText(/Пароль/i))
+    expect(email).not.toHaveAttribute('aria-invalid')
+    expect(screen.queryByText(/Проверьте email/)).not.toBeInTheDocument()
+
+    await user.type(email, 'not-an-email')
+    expect(screen.queryByText(/Проверьте email/)).not.toBeInTheDocument()
+    await user.click(screen.getByLabelText(/Пароль/i))
+    expect(screen.getByText(/Проверьте email/)).toBeVisible()
+    expect(email).toHaveAttribute('aria-invalid', 'true')
+    expect(email).toHaveAccessibleDescription(/Проверьте email/)
+
+    await user.type(email, '@inkar.kz')
+    expect(screen.queryByText(/Проверьте email/)).not.toBeInTheDocument()
+    expect(email).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('marks both empty fields after a submit and keeps one form alert', async () => {
+    const user = userEvent.setup()
+    renderLogin()
+    await user.click(screen.getByRole('button', { name: /Войти/i }))
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByText('Введите email')).toBeVisible()
+    expect(screen.getByText('Введите пароль')).toBeVisible()
+    await user.type(screen.getByLabelText(/Пароль/i), 'x')
+    expect(screen.queryByText('Введите пароль')).not.toBeInTheDocument()
+  })
+
+  it('shows and hides the typed password with one button', async () => {
+    const user = userEvent.setup()
+    renderLogin()
+    const password = screen.getByLabelText(/Пароль/i)
+    await user.type(password, 'secret-1')
+    expect(password).toHaveAttribute('type', 'password')
+    await user.click(screen.getByRole('button', { name: 'Показать символы' }))
+    expect(password).toHaveAttribute('type', 'text')
+    expect(screen.getByRole('button', { name: 'Скрыть символы' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Скрыть символы' }))
+    expect(password).toHaveAttribute('type', 'password')
+  })
+})

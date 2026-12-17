@@ -1,4 +1,4 @@
-// Metric — admin §10.1 — KPI tile (4-up grid на дашборде)
+// Metric — admin §10.1 — KPI tile (4-up grid на дашборде). Flat, one figure big, a plain grey icon.
 import type { ReactNode } from 'react'
 import { HelpTip } from './HelpTip'
 import { IconArrowUp, IconArrowDown } from './icons'
@@ -11,30 +11,14 @@ interface MetricProps {
   sub?: ReactNode
   delta?: number
   icon?: ReactNode
+  /** Kept for callers; the icon is neutral now (owner, 17.12.2026: no coloured icon tiles). */
   accent?: Accent
   meta?: ReactNode
   /** Plain explanation of the figure; shown as a "?" next to the label. */
   help?: ReactNode
 }
 
-const TINT: Record<Accent, string> = {
-  green: 'border-brand-green-100 bg-brand-green-50 text-brand-green-700',
-  blue: 'border-brand-blue-100 bg-brand-green-50 text-brand-blue-700',
-  amber: 'border-amber-200 bg-amber-50 text-amber-700',
-  purple: 'border-purple-200 bg-purple-50 text-purple-700',
-  ink: 'border-ink-200 bg-ink-50 text-ink-700',
-}
-
-export function Metric({
-  label,
-  value,
-  sub,
-  delta,
-  icon,
-  accent = 'green',
-  meta,
-  help,
-}: MetricProps) {
+export function Metric({ label, value, sub, delta, icon, meta, help }: MetricProps) {
   return (
     <div className="card flex flex-col gap-2.5 p-4">
       <div className="flex items-start justify-between gap-2">
@@ -47,7 +31,7 @@ export function Metric({
           )}
         </span>
         {icon && (
-          <span className={`flex h-8 w-8 items-center justify-center rounded-md border ${TINT[accent]}`}>
+          <span className="flex h-5 items-center text-ink-400" aria-hidden="true">
             {icon}
           </span>
         )}

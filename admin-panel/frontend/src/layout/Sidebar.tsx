@@ -165,10 +165,10 @@ export function Sidebar({
               <Logo size={22} />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="text-[16px] font-extrabold leading-4 tracking-[-0.025em] text-white">
+              <div className="text-[16px] font-bold leading-4 tracking-[-0.02em] text-white">
                 ePharm
               </div>
-              <div className="mt-1 truncate text-[8px] font-semibold uppercase leading-none tracking-[0.08em] text-brand-green-200/65">
+              <div className="mt-1 truncate text-[11px] font-semibold leading-none text-white/55">
                 {trainingWorkspace ? 'Центр обучения' : 'Операционный центр'}
               </div>
             </div>

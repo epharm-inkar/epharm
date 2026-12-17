@@ -705,6 +705,15 @@ See [rollout and reporting contract](21-rps-rollout-and-manufacturer-reports.md)
 
 ## UI and Design
 
+Admin redesign 17.12.2026 (owner's UI rules, see «Owner's UI rules» in `admin-panel/design-tokens-admin.md`):
+flat cards with a hairline, shadows only on floating elements, a neutral canvas and a solid sidebar, grey KPI icons,
+one filled button per screen, pressed and keyboard-focus states, a new sign-in page with 56 px floating-label fields
+(`features/auth/AuthField.tsx`), problems shown after leaving a field, and a show/hide password button. Routes, role
+checks and requests are unchanged; the inventory is `docs/reports/admin-redesign-2026-12-17/admin-inventory.md`.
+`artifact-tests/admin-key-screens.spec.ts` signs in and opens Dashboard, Promo, Pharmacies, Pharmacists and Finance
+at 1440 and 375 px on the built app with an in-memory API (build with `VITE_API_BASE_URL=` so requests stay on the
+page's origin, as in the Docker image).
+
 Current design source of truth is `admin-panel/design-tokens-admin.md`:
 
 - coral/cream Claude-style palette;
