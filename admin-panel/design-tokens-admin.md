@@ -28,6 +28,29 @@ and excessive card nesting.
 
 Class names still use `brand-green-*` and `brand-blue-*` for compatibility, but both ramps are coral.
 
+## Owner's UI rules (17.12.2026)
+
+The owner collected UI rules from the designer web_balash. In the admin they mean:
+
+- **60/30/10.** The work area is a neutral canvas (`#F4F6F6`), surfaces are white and the sidebar is solid dark teal
+  (`#073F46`, no gradient). Coral appears only on the main action and the active state.
+- **Shadows only on floating things.** Modals, drawers, menus, toasts and tooltips keep their shadows. Cards and bars
+  that lie on the page get a hairline (`0 0 0 1px rgba(16,43,51,.09)`, set on `.card` inside `.admin-console`).
+- **No AI-dashboard signs.** KPI tiles (`Metric`) show a plain grey icon, never a coloured icon tile. No gradients,
+  no uppercase kicker above a heading.
+- **One filled button per screen.** `Button` is filled by default, so secondary actions (refresh, export, open a
+  list) pass `variant="outline"` or `"ghost"`.
+- **Buttons respond.** Inside the shell and on the sign-in page a button scales to 0.98 when pressed and shows a
+  coral focus ring from the keyboard; `.btn-primary` has no shadow. On a phone `.btn-md` and `.inp` are at least
+  44 px tall.
+- **Sign-in fields.** 56 px, the label inside the field floats up on focus or text (`AuthField`), a problem shows
+  under the field after the person leaves it and goes away as soon as it is fixed; empty fields are marked only
+  after a submit. The password has a show/hide button.
+- **Page header.** The subtitle always takes its own line under the title (`PageHeader`).
+
+These styles are scoped to `.admin-console` and `.admin-auth`, so the pharmacist cabinet `/learn` and the public
+portals, which share `.btn` and `.card`, are not changed by them.
+
 ## Palette
 
 ### Brand Coral (`brand-green-*`)
@@ -134,7 +157,7 @@ Use `gap-4`/`gap-5`, not per-card custom margins.
 
 ### Sidebar
 
-Solid warm graphite background. Active row uses coral inset border and a subtle neutral fill. Collapsed sidebar
+Solid dark teal background (`.sidebar-bg`, no gradient). Active row uses a mint inset rail and a subtle fill. Collapsed sidebar
 has logo expand target plus floating chevron tab.
 
 ### Topbar

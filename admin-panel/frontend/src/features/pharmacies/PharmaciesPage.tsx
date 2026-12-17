@@ -136,7 +136,9 @@ export default function PharmaciesPage() {
               className="!h-9 !w-full"
             />
           </div>
-          <Button onClick={() => refetch()}>{t('ph.refresh')}</Button>
+          <Button variant="outline" onClick={() => refetch()}>
+            {t('ph.refresh')}
+          </Button>
         </div>
         <p className="hairline border-b px-3 py-3 text-xs text-ink-500 sm:px-5">
           {t('ph.inventoryHint')} {t('ph.devicesHint')}
