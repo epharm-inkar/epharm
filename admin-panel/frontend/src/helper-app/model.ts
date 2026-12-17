@@ -1,6 +1,6 @@
 // Shapes the sales report into what the studio draws: clusters of the constellation, groups, rankings.
 
-import type { HelperPharmacy, HelperReport, HelperRole } from './api'
+import type { HelperPeople, HelperPharmacy, HelperReport, HelperRole } from './api'
 import { growth } from './format'
 import { cityPoint } from './geo'
 import type { MapCity } from './viz/KzMap'
@@ -93,4 +93,34 @@ export function citiesOf(pharmacies: HelperPharmacy[]): { mapped: City[]; unmapp
     else unmapped.push(city)
   })
   return { mapped, unmapped }
+}
+
+export interface Peer {
+  role: HelperRole
+  id: string
+  title: string
+}
+
+/**
+ * Who the arrows switch to at a meeting (Sasha 17.12.2026: «переключились на него, потом на другого, потом на третьего»):
+ * the next division for a division, the next manager of the same division for a manager. Nothing for the network.
+ */
+export function peersOf(view: View, people: HelperPeople | undefined): Peer[] {
+  if (!people) return []
+  if (view.role === 'division') {
+    return people.divisions.map((d) => ({ role: 'division' as const, id: String(d.number), title: `Дивизион ${d.number}` }))
+  }
+  if (view.role === 'manager') {
+    const mine = people.managers.find((m) => m.name === view.id)?.divisions ?? []
+    const same = people.managers.filter((m) => mine.length === 0 || m.divisions.some((d) => mine.includes(d)))
+    return same.map((m) => ({ role: 'manager' as const, id: m.name, title: m.name }))
+  }
+  return []
+}
+
+/** The peer [step] places away from the current one, or null at either end. */
+export function stepPeer(peers: Peer[], view: View, step: 1 | -1): Peer | null {
+  const at = peers.findIndex((p) => p.role === view.role && p.id === view.id)
+  if (at < 0) return null
+  return peers[at + step] ?? null
 }

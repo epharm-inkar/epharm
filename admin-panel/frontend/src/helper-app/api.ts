@@ -70,6 +70,8 @@ export interface HelperProduct {
   amountBefore: number
   quantity: number
   promo: boolean
+  /** Pharmacies of the view that hold it now; absent before the first Standard-N stock read. */
+  stockPharmacies?: number | null
 }
 export interface HelperGap {
   productId: number
@@ -127,6 +129,40 @@ export interface HelperReport {
   promoProducts: HelperProduct[]
   gaps: HelperGaps
   signals: HelperSignal[]
+  stockReadAt?: string | null
+}
+
+/** One pharmacy and one opened product: stock now, last sale, sales of both periods. */
+export interface HelperProductPharmacy {
+  profileId: number
+  number: string
+  name: string
+  city: string
+  address: string
+  division: number | null
+  manager: string
+  stock: number
+  lastSale: string | null
+  amount: number
+  amountBefore: number
+  quantity: number
+}
+export interface HelperProductReport {
+  scope: HelperScope
+  productId: number
+  name: string
+  manufacturer: string
+  promo: boolean
+  days: number
+  from: string
+  to: string
+  previousFrom: string
+  previousTo: string
+  amount: number
+  amountBefore: number
+  quantity: number
+  stockReadAt: string | null
+  pharmacies: HelperProductPharmacy[]
 }
 export type FindingKind = 'growth' | 'drop' | 'gap' | 'promo' | 'signal' | 'trend'
 export type HelperTab = 'pharmacies' | 'products' | 'gaps' | 'promo' | 'signals'
@@ -157,6 +193,7 @@ const keys = {
   people: ['helper', 'people'] as const,
   report: (v: HelperView) => ['helper', 'report', v.role, v.id ?? '', v.days] as const,
   brief: (v: HelperView) => ['helper', 'brief', v.role, v.id ?? '', v.days] as const,
+  product: (v: HelperView, product: number) => ['helper', 'product', v.role, v.id ?? '', v.days, product] as const,
 }
 
 const params = (v: HelperView) => ({ role: v.role, id: v.id ?? undefined, days: v.days })
@@ -196,6 +233,19 @@ export function useHelperBrief(view: HelperView) {
       api.get<HelperBrief>('/api/admin/helper/brief', { params: params(view), timeout: 180_000 }).then((r) => r.data),
     staleTime: 10 * 60_000,
     retry: false,
+  })
+}
+
+/** One product of the view, opened from a list (Sasha 17.12.2026: «я нажимаю препарат и хоп… по городам»). */
+export function useHelperProduct(view: HelperView, product: number | null) {
+  return useQuery<HelperProductReport>({
+    queryKey: keys.product(view, product ?? 0),
+    queryFn: () =>
+      api
+        .get<HelperProductReport>('/api/admin/helper/product', { params: { ...params(view), product }, timeout: 120_000 })
+        .then((r) => r.data),
+    enabled: product != null,
+    staleTime: 10 * 60_000,
   })
 }
 
