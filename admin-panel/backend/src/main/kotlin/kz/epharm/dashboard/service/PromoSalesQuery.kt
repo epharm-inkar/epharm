@@ -64,7 +64,7 @@ class PromoSalesQuery(
     fun warm(lastDays: Long) {
         jdbc.jdbcTemplate.execute(StatementLimit.JOB)
         val today = LocalDate.now(clock.withZone(AnalyticsPeriod.ALMATY))
-        daysOf(AnalyticsPeriod(today.minusDays(lastDays - 1), today), shared = true)
+        daysOf(AnalyticsPeriod(today.minusDays(lastDays - 1), today), shared = true, chunkDays = 1)
     }
 
     /**
@@ -72,7 +72,7 @@ class PromoSalesQuery(
      * limit) and kept when [shared]. A read/write transaction may see uncommitted receipts: it neither uses nor fills
      * the kept days.
      */
-    private fun daysOf(period: AnalyticsPeriod, shared: Boolean): Map<LocalDate, Day> {
+    private fun daysOf(period: AnalyticsPeriod, shared: Boolean, chunkDays: Int = CHUNK_DAYS): Map<LocalDate, Day> {
         val key = promoKey()
         val now = clock.instant()
         val today = LocalDate.now(clock.withZone(AnalyticsPeriod.ALMATY))
@@ -83,7 +83,7 @@ class PromoSalesQuery(
             if (kept != null && kept.promoKey == key && isFresh(date, today, kept.at, now)) result[date] = kept.day
             else missing += date
         }
-        for (chunk in missing.chunked(CHUNK_DAYS)) {
+        for (chunk in missing.asReversed().chunked(chunkDays).map { it.asReversed() }) {
             val loaded = scan(AnalyticsPeriod(chunk.first(), chunk.last()))
             for (date in chunk) {
                 val day = loaded[date] ?: EMPTY
