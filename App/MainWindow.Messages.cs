@@ -129,6 +129,7 @@ public partial class MainWindow
         var window = new EpharmMessageWindow(message, _messageSeriesClosed + 1, _messageSeriesClosed + pending.Count, DateTimeOffset.Now, PharmacistScreen());
         window.Displayed += shown => OnHqMessageDisplayed(user, shown);
         window.Dismissed += closed => OnHqMessageDismissed(user, closed);
+        window.CabinetRequested += _ => OnHqMessageCabinetRequested();
         window.Closed += (_, _) =>
         {
             if (!ReferenceEquals(_messageWindow, window)) return;
@@ -170,6 +171,14 @@ public partial class MainWindow
         _ = SendHqMessageAcksAsync();
         // The window is closing now; the next one opens after it.
         Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(ShowNextHqMessage));
+    }
+
+    /// <summary>«Перейти в личный кабинет» in a notice (INK-608): the ePharm window of the till, as from the icon.</summary>
+    private void OnHqMessageCabinetRequested()
+    {
+        if (_hqMessagesDisposed) return;
+        Log("ePharm: из уведомления HQ открыт личный кабинет");
+        Dispatcher.BeginInvoke(new Action(() => _ = OpenStaffSelfAsync()));
     }
 
     /// <summary>Sends owed «shown» and «closed» reports, oldest first; stops at the first network failure.</summary>

@@ -26,7 +26,8 @@ internal static partial class Program
     private static bool _interactiveSession;
     private static Screen _screen = null!;
     // The till sign-in window is gone since 1.0.97, so are its 52 cases: only the recommendation popup is checked here.
-    private const int ExpectedCases = 6;
+    // INK-608: plus the two buttons of the HQ notice.
+    private const int ExpectedCases = 7;
 
     [STAThread]
     public static int Main(string[] args)
@@ -83,6 +84,7 @@ internal static partial class Program
                 await Run("recommendation-cart-refresh-does-not-extend-ttl-but-fresh-response-does", RecommendationLifetime);
                 await Run("recommendation-native-display-event-sees-new-current-rows", RecommendationDisplayUpdate);
                 await Run("recommendation-showcase-renders-realistic-cashier-scenarios", RecommendationShowcase);
+                await Run("hq-notice-cabinet-button-closes-and-opens-cabinet", HqNoticeButtons);
             }
             catch (Exception error)
             {
