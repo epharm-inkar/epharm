@@ -31,21 +31,30 @@ class AdminAuthService(
     private val jdbc: JdbcTemplate,
 ) {
 
+    /**
+     * A hash of a random password, checked when the e-mail is unknown (INK-600, 18.12.2026): the answer then takes as
+     * long as for a real account. It used to come in 35 ms against 420 ms and told which e-mails exist.
+     */
+    private val unknownAccountHash: String by lazy { passwordEncoder.encode(UUID.randomUUID().toString())!! }
+
     @Transactional
     fun login(email: String, password: String): LoginResponse {
-        val user = adminUserRepository.findByEmailForUpdate(email).orElseThrow {
-            AppException(ErrorCode.INVALID_CREDENTIALS, "Invalid email or password", HttpStatus.UNAUTHORIZED)
+        val user = adminUserRepository.findByEmailForUpdate(email).orElse(null)
+        if (user == null) {
+            passwordEncoder.matches(password, unknownAccountHash)
+            throw AppException(ErrorCode.INVALID_CREDENTIALS, "Invalid email or password", HttpStatus.UNAUTHORIZED)
         }
         entityManager.refresh(user)
+        // The password first: whether an account is blocked is told only to whoever knows its password.
+        if (!passwordEncoder.matches(password, user.passwordHash)) {
+            throw AppException(ErrorCode.INVALID_CREDENTIALS, "Invalid email or password", HttpStatus.UNAUTHORIZED)
+        }
         if (user.status != AdminUserStatus.ACTIVE) {
             throw AppException(
                 ErrorCode.USER_NOT_ACTIVE,
                 "User is not active",
                 HttpStatus.FORBIDDEN,
             )
-        }
-        if (!passwordEncoder.matches(password, user.passwordHash)) {
-            throw AppException(ErrorCode.INVALID_CREDENTIALS, "Invalid email or password", HttpStatus.UNAUTHORIZED)
         }
         val now = Instant.now()
         val access = jwtService.issueAccessToken(user, now)

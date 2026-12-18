@@ -13,6 +13,10 @@ spring:
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
 
 app:
+  # Tests sign in many times from one address; the limits themselves are tested in AdminLoginLimitIntegrationTest.
+  admin-login:
+    per-address: 100000
+    per-email: 100000
   pharmacists:
     home-pharmacy:
       # Tests call run() themselves; the hourly job would move cards under other tests.
