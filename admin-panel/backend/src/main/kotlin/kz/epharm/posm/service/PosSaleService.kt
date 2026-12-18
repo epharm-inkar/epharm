@@ -51,7 +51,7 @@ class PosSaleService(
             // The structured sale can arrive before the KKM/OFD adapter publishes the exact file.
             // A retry with the same id may enrich only fiscal evidence; reconciliation and sale
             // attribution must not run twice.
-            validateExistingSaleIdentity(existing, req)
+            validateExistingSaleIdentity(existing, req, deviceId)
             if (existing.sellerSource != sellerSource || sellerSource != null &&
                 (existing.reportedPharmacistId != identity.reportedPharmacistId || existing.deviceId != deviceId ||
                     java.time.Duration.between(existing.printedAt, req.printedAt).abs() > java.time.Duration.ofMillis(1))) {
@@ -215,25 +215,34 @@ class PosSaleService(
         )
     }
 
-    private fun validateExistingSaleIdentity(existing: PosSaleEntity, req: PosSaleRequest) {
+    private fun validateExistingSaleIdentity(existing: PosSaleEntity, req: PosSaleRequest, deviceId: String?) {
         val changedFields = buildList {
             if (existing.pharmacyId != req.pharmacyId) add("pharmacyId")
             if (existing.sessionId != req.sessionId) add("sessionId")
             if (existing.totalAmount != req.totalAmount) add("totalAmount")
             if (existing.sourceDocumentId != req.sourceDocumentId) add("sourceDocumentId")
         }
-        if (changedFields.isNotEmpty()) {
-            // Field names distinguish a checkout-session replay from a monetary conflict.
-            // A pseudonymous fingerprint supports authorized per-sale comparison without
-            // writing raw receipt, account, pharmacy or payload values to routine logs.
-            // This diagnostic does not authorize overwriting an already recorded sale.
-            val fingerprint = HexFormat.of().formatHex(
-                MessageDigest.getInstance("SHA-256").digest(req.saleId.toByteArray(Charsets.UTF_8)), 0, 12,
-            )
-            log.error("pos_sale identity conflict: saleFingerprint={} changedFields={}", fingerprint, changedFields.joinToString(","))
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Sale identity conflicts with the stored sale")
+        if (changedFields.isEmpty()) return
+        // A sale id comes from the till document (DOCS.ID), not from the checkout session: the same receipt
+        // captured again under another checkout (two completion signals, recovery of a missed receipt) is the
+        // same sale. It is acknowledged as an already recorded duplicate: nothing is saved, credited or
+        // re-attributed, and the till stops retrying it. A 409 made each till retry it five times an hour apart.
+        if (changedFields == listOf("sessionId") && existing.sourceDocumentId != null && !req.sessionId.isNullOrBlank()) {
+            log.info("pos_sale replay under another checkout session: saleFingerprint={} device={}",
+                fingerprint(req.saleId), deviceId ?: "-")
+            return
         }
+        // Field names distinguish a checkout-session replay from a monetary conflict.
+        // A pseudonymous fingerprint supports authorized per-sale comparison without
+        // writing raw receipt, account, pharmacy or payload values to routine logs.
+        // This diagnostic does not authorize overwriting an already recorded sale.
+        log.error("pos_sale identity conflict: saleFingerprint={} changedFields={}", fingerprint(req.saleId), changedFields.joinToString(","))
+        throw ResponseStatusException(HttpStatus.CONFLICT, "Sale identity conflicts with the stored sale")
     }
+
+    private fun fingerprint(saleId: String): String = HexFormat.of().formatHex(
+        MessageDigest.getInstance("SHA-256").digest(saleId.toByteArray(Charsets.UTF_8)), 0, 12,
+    )
 
     private fun String?.requiredFiscalField(name: String): String =
         this?.trim()?.takeIf { it.isNotEmpty() }
