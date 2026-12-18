@@ -51,7 +51,9 @@ class PosSaleService(
             // The structured sale can arrive before the KKM/OFD adapter publishes the exact file.
             // A retry with the same id may enrich only fiscal evidence; reconciliation and sale
             // attribution must not run twice.
-            validateExistingSaleIdentity(existing, req, deviceId)
+            // A replay under another checkout carries that checkout in its seller and reward evidence too: the stored
+            // sale stays as it is and the till gets an acknowledgement, not a 409 it retries five times.
+            if (validateExistingSaleIdentity(existing, req, deviceId)) return false
             if (existing.sellerSource != sellerSource || sellerSource != null &&
                 (existing.reportedPharmacistId != identity.reportedPharmacistId || existing.deviceId != deviceId ||
                     java.time.Duration.between(existing.printedAt, req.printedAt).abs() > java.time.Duration.ofMillis(1))) {
@@ -215,14 +217,15 @@ class PosSaleService(
         )
     }
 
-    private fun validateExistingSaleIdentity(existing: PosSaleEntity, req: PosSaleRequest, deviceId: String?) {
+    /** true when [req] is the stored sale replayed under another checkout session. */
+    private fun validateExistingSaleIdentity(existing: PosSaleEntity, req: PosSaleRequest, deviceId: String?): Boolean {
         val changedFields = buildList {
             if (existing.pharmacyId != req.pharmacyId) add("pharmacyId")
             if (existing.sessionId != req.sessionId) add("sessionId")
             if (existing.totalAmount != req.totalAmount) add("totalAmount")
             if (existing.sourceDocumentId != req.sourceDocumentId) add("sourceDocumentId")
         }
-        if (changedFields.isEmpty()) return
+        if (changedFields.isEmpty()) return false
         // A sale id comes from the till document (DOCS.ID), not from the checkout session: the same receipt
         // captured again under another checkout (two completion signals, recovery of a missed receipt) is the
         // same sale. It is acknowledged as an already recorded duplicate: nothing is saved, credited or
@@ -230,7 +233,7 @@ class PosSaleService(
         if (changedFields == listOf("sessionId") && existing.sourceDocumentId != null && !req.sessionId.isNullOrBlank()) {
             log.info("pos_sale replay under another checkout session: saleFingerprint={} device={}",
                 fingerprint(req.saleId), deviceId ?: "-")
-            return
+            return true
         }
         // Field names distinguish a checkout-session replay from a monetary conflict.
         // A pseudonymous fingerprint supports authorized per-sale comparison without
