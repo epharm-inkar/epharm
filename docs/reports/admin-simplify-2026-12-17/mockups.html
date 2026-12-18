@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ePharm: макеты упрощённой админки</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --side: #073f46; --side-ink: rgba(255,255,255,.72); --side-active: rgba(255,255,255,.1);
+    --bg: #f4f6f6; --card: #fff; --line: rgba(16,43,51,.09);
+    --ink: #1c1b19; --ink2: #4d4a45; --ink3: #6b6862; --ink4: #96938d;
+    --accent: #b95336; --accent-soft: #fbf5f2;
+    --good: #24865a; --good-soft: #e8f5ee; --bad: #b83a2b; --bad-soft: #fbecea; --warn: #9a6a00; --warn-soft: #fdf5dc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Manrope, system-ui, sans-serif; color: var(--ink); background: #e9ecec; }
+  .intro { max-width: 1440px; margin: 0 auto; padding: 32px 32px 8px; }
+  .intro h1 { font-size: 28px; margin: 0 0 6px; font-weight: 800; }
+  .intro p { margin: 0 0 6px; color: var(--ink3); font-size: 14px; max-width: 900px; line-height: 1.5; }
+  .jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
+  .jump a { font-size: 13px; font-weight: 600; color: var(--ink2); text-decoration: none; background: #fff; border: 1px solid var(--line); padding: 8px 12px; border-radius: 8px; }
+  .mock { max-width: 1440px; margin: 28px auto 0; padding: 0 32px; }
+  .mock > h2 { font-size: 20px; margin: 0 0 4px; font-weight: 800; }
+  .mock > .why { margin: 0 0 12px; font-size: 13px; color: var(--ink3); max-width: 980px; line-height: 1.5; }
+  .frame { display: grid; grid-template-columns: 232px 1fr; min-height: 760px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(0,0,0,.08); background: var(--bg); }
+  /* sidebar */
+  .side { background: var(--side); color: #fff; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; }
+  .logo { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; }
+  .logo b { font-size: 17px; }
+  .logo span { display: block; font-size: 11px; color: rgba(255,255,255,.55); font-weight: 600; }
+  .logo i { width: 34px; height: 34px; border-radius: 9px; background: rgba(255,255,255,.12); display: grid; place-items: center; font-style: normal; font-weight: 800; }
+  .nav { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--side-ink); }
+  .nav.on { background: var(--side-active); color: #fff; }
+  .nav.off { color: rgba(255,255,255,.3); }
+  .nav small { margin-left: auto; font-size: 10px; font-weight: 700; border: 1px solid rgba(255,255,255,.2); border-radius: 99px; padding: 1px 7px; }
+  .sub { padding: 6px 10px 6px 40px; font-size: 13px; color: rgba(255,255,255,.6); font-weight: 600; }
+  .sub.on { color: #fff; }
+  .side .spacer { flex: 1; }
+  .dot { width: 16px; height: 16px; border-radius: 4px; border: 1.6px solid currentColor; opacity: .8; flex: none; }
+  /* main */
+  .main { padding: 24px 28px 32px; min-width: 0; }
+  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .crumb { font-size: 13px; color: var(--ink4); font-weight: 600; }
+  .search { flex: 1; max-width: 520px; height: 40px; border-radius: 10px; background: #fff; border: 1px solid var(--line); display: flex; align-items: center; padding: 0 12px; font-size: 13px; color: var(--ink4); }
+  .who { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; }
+  .who i { width: 32px; height: 32px; border-radius: 50%; background: #f4b73a; display: grid; place-items: center; font-style: normal; font-size: 12px; }
+  .head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .head h3 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+  .head p { margin: 4px 0 0; font-size: 13px; color: var(--ink3); }
+  .chips { display: flex; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 4px; margin-left: auto; }
+  .chip { font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 7px; color: var(--ink3); }
+  .chip.on { background: var(--ink); color: #fff; }
+  .btn { height: 40px; padding: 0 16px; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 700; border: 1px solid var(--line); background: #fff; color: var(--ink); display: inline-flex; align-items: center; gap: 8px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .card { background: var(--card); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); }
+  .grid { display: grid; gap: 14px; }
+  .g4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .g2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .g21 { grid-template-columns: 2fr 1fr; }
+  .kpi { padding: 18px 18px 16px; }
+  .kpi .l { font-size: 13px; color: var(--ink3); font-weight: 600; }
+  .kpi .v { font-size: 30px; font-weight: 800; margin-top: 8px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .kpi .v small { font-size: 15px; font-weight: 700; color: var(--ink3); }
+  .kpi .s { margin-top: 6px; font-size: 12.5px; color: var(--ink3); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .delta { font-weight: 800; font-size: 12px; padding: 2px 7px; border-radius: 99px; }
+  .up { color: var(--good); background: var(--good-soft); }
+  .down { color: var(--bad); background: var(--bad-soft); }
+  .flat { color: var(--ink3); background: #efefec; }
+  .sec { margin: 22px 0 10px; display: flex; align-items: baseline; gap: 10px; }
+  .sec h4 { margin: 0; font-size: 16px; font-weight: 800; }
+  .sec span { font-size: 12.5px; color: var(--ink4); }
+  .pad { padding: 18px; }
+  .alert { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 13.5px; }
+  .alert:first-of-type { border-top: 0; }
+  .alert b { font-variant-numeric: tabular-nums; }
+  .alert .tag { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--accent); }
+  .bar { height: 8px; border-radius: 99px; background: #eef0ef; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--side); border-radius: 99px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; font-size: 12px; font-weight: 700; color: var(--ink3); padding: 11px 14px; background: #f6f8f8; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 12px 14px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+  td.r, th.r { text-align: right; }
+  .muted { color: var(--ink4); }
+  .pill { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; }
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+  .tab { font-size: 14px; font-weight: 700; color: var(--ink3); padding: 0 0 11px; }
+  .tab.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+  .metric-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+  .metric-tabs > div { padding: 16px 18px; border-right: 1px solid var(--line); }
+  .metric-tabs > div:last-child { border-right: 0; }
+  .metric-tabs > div.on { box-shadow: inset 0 -3px 0 var(--accent); }
+  .metric-tabs .l { font-size: 12.5px; color: var(--ink3); font-weight: 600; }
+  .metric-tabs .v { font-size: 24px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--ink3); font-weight: 600; }
+  .legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .note { font-size: 12px; color: var(--ink4); margin-top: 10px; }
+  .status { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 10px; }
+  .arrow { color: var(--ink4); font-size: 20px; }
+  .input { height: 44px; border-radius: 10px; background: #fff; border: 1px solid var(--line); display: flex; align-items: center; padding: 0 14px; font-size: 14px; color: var(--ink4); flex: 1; }
+  .filters { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .select { height: 44px; border-radius: 10px; background: #fff; border: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 14px; font-weight: 600; color: var(--ink2); }
+  .pager { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink3); }
+  .pager .btn { height: 32px; padding: 0 10px; font-size: 13px; }
+  .course { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .course h5 { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.3; }
+  .course .meta { font-size: 12.5px; color: var(--ink3); }
+  .big { font-size: 34px; font-weight: 800; letter-spacing: -.02em; }
+  .removed { margin-top: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .removed div { background: #fff; border-radius: 10px; padding: 12px 14px; box-shadow: 0 0 0 1px var(--line); font-size: 13px; }
+  .removed b { display: block; margin-bottom: 3px; }
+  .removed span { color: var(--ink3); font-size: 12.5px; }
+  svg text { font-family: Manrope, sans-serif; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Упрощённая админка ePharm: макеты</h1>
+  <p>С прода за 18.11–17.12.2026 взяты: продажи, промо-товары, чеки, бонус, кассы, фармацевты и «прошли из» по курсам. Для примера: сравнения с прошлым периодом, «Что требует внимания», топ товаров, суммы выплат, «начали» по курсам и имена. В рабочей версии всё это будет считаться само.</p>
+  <p>Выберите подход для Аналитики (A, B или C) и отметьте, что нравится на остальных экранах. Потом сделаю так же в коде.</p>
+  <div class="jump">
+    <a href="#nav">Меню после чистки</a><a href="#a">Аналитика: A</a><a href="#b">Аналитика: B</a><a href="#c">Аналитика: C</a>
+    <a href="#pay">Бонусы и выплаты</a><a href="#courses">Обучение: курсы</a><a href="#certs">Обучение: сертификаты</a>
+  </div>
+</div>
+
+<!-- ============ Analytics A ============ -->
+<section class="mock" id="a">
+  <h2>Аналитика, подход A: «Пульт»</h2>
+  <p class="why">Четыре главные цифры с изменением к прошлому периоду, ниже то, что пошло не так, и один график. Всё остальное, то есть подсказки, кассы и замены, уходит в свёрнутые блоки или на вкладки отчётов. Понятно за 5 секунд.</p>
+  <div class="frame">
+    <aside class="side" id="nav">
+      <div class="logo"><i>e</i><div><b>ePharm</b><span>Операционный центр</span></div></div>
+      <div class="nav"><span class="dot"></span>Помощник</div>
+      <div class="nav on"><span class="dot"></span>Аналитика</div>
+      <div class="sub on">Обзор</div><div class="sub">Продажи</div><div class="sub">Фармацевты</div><div class="sub">Промо-товары</div>
+      <div class="nav"><span class="dot"></span>Промо-кампании</div>
+      <div class="nav"><span class="dot"></span>Бонусы и выплаты</div>
+      <div class="nav"><span class="dot"></span>Обучение</div>
+      <div class="nav"><span class="dot"></span>Экраны и кассы</div>
+      <div class="nav off"><span class="dot"></span>Мерчендайзинг<small>скоро</small></div>
+      <div class="spacer"></div>
+      <div class="nav"><span class="dot"></span>Управление</div>
+    </aside>
+    <main class="main">
+      <div class="top"><span class="crumb">Аналитика</span><div class="search">Найти аптеку, фармацевта или раздел…</div><div class="who"><i>HA</i>HQ Admin</div></div>
+      <div class="head">
+        <div><h3>Обзор</h3><p>18.11–17.12 · 30 дней · время Алматы</p></div>
+        <div class="chips"><span class="chip">Сегодня</span><span class="chip">7 дней</span><span class="chip on">30 дней</span><span class="chip">90 дней</span><span class="chip">Период…</span></div>
+      </div>
+      <div class="grid g4">
+        <div class="card kpi"><div class="l">Продажи сети</div><div class="v">2 691 <small>млн ₸</small></div><div class="s"><span class="delta up">+6%</span>780 986 чеков</div></div>
+        <div class="card kpi"><div class="l">Продано промо-товаров</div><div class="v">159,4 <small>млн ₸</small></div><div class="s"><span class="delta up">+12%</span>53 162 упаковки</div></div>
+        <div class="card kpi"><div class="l">Чеки с промо-товаром</div><div class="v">8,9%</div><div class="s"><span class="delta down">−0,4 п.п.</span>69 488 чеков</div></div>
+        <div class="card kpi"><div class="l">Бонус фармацевтам</div><div class="v">7,0 <small>млн ₸</small></div><div class="s"><span class="delta flat">0%</span>997 фармацевтов</div></div>
+      </div>
+
+      <div class="sec"><h4>Что требует внимания</h4><span>сегодня</span></div>
+      <div class="card">
+        <div class="alert"><span class="status" style="background:var(--bad)"></span><span><b>11 касс</b> продавали в Стандарт-Н, но не прислали чеков в ePharm</span><span class="tag">Открыть список</span></div>
+        <div class="alert"><span class="status" style="background:var(--bad)"></span><span><b>Ершов Плюс, мкр. Самал</b>: продажи промо упали на 64% к прошлой неделе</span><span class="tag">Открыть</span></div>
+        <div class="alert"><span class="status" style="background:var(--warn)"></span><span><b>Петровакс</b>: 7,6% фармацевтов прошли курс, срок через 9 дней</span><span class="tag">К курсу</span></div>
+      </div>
+
+      <div class="grid g21" style="margin-top:14px">
+        <div class="card pad">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><b style="font-size:15px">Промо-товары по дням, млн ₸</b><div class="legend" style="margin-left:auto"><span><i style="background:var(--accent)"></i>этот период</span><span><i style="background:#c8c7c1"></i>прошлый</span></div></div>
+          <svg viewBox="0 0 640 220" width="100%" height="220" aria-label="График продаж промо-товаров по дням">
+            <g stroke="#eceeed"><line x1="36" y1="20" x2="630" y2="20"/><line x1="36" y1="80" x2="630" y2="80"/><line x1="36" y1="140" x2="630" y2="140"/><line x1="36" y1="200" x2="630" y2="200"/></g>
+            <g font-size="11" fill="#96938d"><text x="0" y="24">7,5</text><text x="0" y="84">5,0</text><text x="0" y="144">2,5</text><text x="12" y="204">0</text><text x="36" y="216">18.11</text><text x="300" y="216">02.12</text><text x="590" y="216">17.12</text></g>
+            <polyline fill="none" stroke="#c8c7c1" stroke-width="2" points="36,96 56,92 76,104 96,88 116,98 136,90 156,110 176,94 196,90 216,102 236,92 256,86 276,104 296,92 316,88 336,96 356,90 376,100 396,94 416,86 436,98 456,92 476,88 496,100 516,90 536,94 556,88 576,96 596,92 616,90"/>
+            <polyline fill="none" stroke="#b95336" stroke-width="2.5" points="36,92 56,86 76,96 96,78 116,84 136,76 156,98 176,80 196,74 216,88 236,72 256,70 276,90 296,74 316,68 336,80 356,70 376,84 396,72 416,64 436,78 456,70 476,62 496,80 516,66 536,70 556,60 576,72 596,64 616,58"/>
+            <circle cx="616" cy="58" r="4" fill="#b95336"/>
+          </svg>
+        </div>
+        <div class="card">
+          <div class="pad" style="padding-bottom:6px"><b style="font-size:15px">Лучшие промо-товары</b></div>
+          <table><tbody>
+            <tr><td>Нурофен экспресс</td><td class="r"><b>12,1 млн ₸</b></td><td class="r"><span class="delta up">+18%</span></td></tr>
+            <tr><td>Аквамарис спрей</td><td class="r"><b>9,8 млн ₸</b></td><td class="r"><span class="delta up">+4%</span></td></tr>
+            <tr><td>Петровакс таб.</td><td class="r"><b>8,2 млн ₸</b></td><td class="r"><span class="delta down">−9%</span></td></tr>
+            <tr><td>Терафлю порошок</td><td class="r"><b>7,4 млн ₸</b></td><td class="r"><span class="delta up">+31%</span></td></tr>
+            <tr><td>Ингавирин капс.</td><td class="r"><b>6,9 млн ₸</b></td><td class="r"><span class="delta flat">0%</span></td></tr>
+          </tbody></table>
+        </div>
+      </div>
+
+      <div class="grid g3" style="margin-top:14px">
+        <div class="card kpi"><div class="l">Кассы с ePharm на связи</div><div class="v">580 <small>из 587</small></div><div class="bar" style="margin-top:10px"><i style="width:98.8%"></i></div><div class="s">98,1% аптек сети</div></div>
+        <div class="card kpi"><div class="l">Фармацевты работают с ePharm</div><div class="v">959 <small>из 1 058</small></div><div class="bar" style="margin-top:10px"><i style="width:90.6%"></i></div><div class="s">за 7 дней</div></div>
+        <div class="card kpi"><div class="l">Продали по подсказке</div><div class="v">1 284</div><div class="s"><span class="delta up">+9%</span>3,1% подсказок</div></div>
+      </div>
+      <p class="note">Свёрнуто ниже: подсказки по дням, кто делает замены, журнал показов. Открываются по клику, сами не грузятся.</p>
+    </main>
+  </div>
+</section>
+
+<!-- ============ Analytics B ============ -->
+<section class="mock" id="b">
+  <h2>Аналитика, подход B: «Один большой график»</h2>
+  <p class="why">Сверху цифры-вкладки: нажимаете на любую, и большой график показывает её по дням рядом с прошлым периодом. Под графиком таблица промо-товаров с мини-графиками. Меньше блоков, больше глубины.</p>
+  <div class="frame">
+    <aside class="side">
+      <div class="logo"><i>e</i><div><b>ePharm</b><span>Операционный центр</span></div></div>
+      <div class="nav"><span class="dot"></span>Помощник</div>
+      <div class="nav on"><span class="dot"></span>Аналитика</div>
+      <div class="nav"><span class="dot"></span>Промо-кампании</div>
+      <div class="nav"><span class="dot"></span>Бонусы и выплаты</div>
+      <div class="nav"><span class="dot"></span>Обучение</div>
+      <div class="nav"><span class="dot"></span>Экраны и кассы</div>
+      <div class="nav off"><span class="dot"></span>Мерчендайзинг<small>скоро</small></div>
+      <div class="spacer"></div><div class="nav"><span class="dot"></span>Управление</div>
+    </aside>
+    <main class="main">
+      <div class="head"><div><h3>Аналитика</h3></div><div class="chips"><span class="chip">7 дней</span><span class="chip on">30 дней</span><span class="chip">90 дней</span><span class="chip">Период…</span></div></div>
+      <div class="tabs"><span class="tab on">Обзор</span><span class="tab">Продажи</span><span class="tab">Фармацевты</span><span class="tab">Промо-товары</span></div>
+      <div class="card">
+        <div class="metric-tabs">
+          <div class="on"><div class="l">Промо-товары</div><div class="v">159,4 млн ₸</div><span class="delta up">+12%</span></div>
+          <div><div class="l">Продажи сети</div><div class="v">2 691 млн ₸</div><span class="delta up">+6%</span></div>
+          <div><div class="l">Чеки с промо</div><div class="v">8,9%</div><span class="delta down">−0,4 п.п.</span></div>
+          <div><div class="l">Бонус фармацевтам</div><div class="v">7,0 млн ₸</div><span class="delta flat">0%</span></div>
+        </div>
+        <div class="pad">
+          <svg viewBox="0 0 1100 260" width="100%" height="260" aria-label="Большой график">
+            <g stroke="#eceeed"><line x1="40" y1="20" x2="1090" y2="20"/><line x1="40" y1="90" x2="1090" y2="90"/><line x1="40" y1="160" x2="1090" y2="160"/><line x1="40" y1="230" x2="1090" y2="230"/></g>
+            <g font-size="11" fill="#96938d"><text x="0" y="24">7,5 млн</text><text x="0" y="94">5,0</text><text x="0" y="164">2,5</text><text x="40" y="250">18.11</text><text x="540" y="250">02.12</text><text x="1050" y="250">17.12</text></g>
+            <g fill="#b95336">
+              <rect x="44" y="122" width="26" height="108" rx="3"/><rect x="79" y="114" width="26" height="116" rx="3"/><rect x="114" y="128" width="26" height="102" rx="3"/><rect x="149" y="104" width="26" height="126" rx="3"/><rect x="184" y="112" width="26" height="118" rx="3"/><rect x="219" y="100" width="26" height="130" rx="3"/><rect x="254" y="130" width="26" height="100" rx="3"/><rect x="289" y="106" width="26" height="124" rx="3"/><rect x="324" y="98" width="26" height="132" rx="3"/><rect x="359" y="116" width="26" height="114" rx="3"/><rect x="394" y="94" width="26" height="136" rx="3"/><rect x="429" y="92" width="26" height="138" rx="3"/><rect x="464" y="120" width="26" height="110" rx="3"/><rect x="499" y="98" width="26" height="132" rx="3"/><rect x="534" y="90" width="26" height="140" rx="3"/><rect x="569" y="106" width="26" height="124" rx="3"/><rect x="604" y="92" width="26" height="138" rx="3"/><rect x="639" y="112" width="26" height="118" rx="3"/><rect x="674" y="96" width="26" height="134" rx="3"/><rect x="709" y="84" width="26" height="146" rx="3"/><rect x="744" y="104" width="26" height="126" rx="3"/><rect x="779" y="92" width="26" height="138" rx="3"/><rect x="814" y="82" width="26" height="148" rx="3"/><rect x="849" y="106" width="26" height="124" rx="3"/><rect x="884" y="88" width="26" height="142" rx="3"/><rect x="919" y="92" width="26" height="138" rx="3"/><rect x="954" y="78" width="26" height="152" rx="3"/><rect x="989" y="96" width="26" height="134" rx="3"/><rect x="1024" y="84" width="26" height="146" rx="3"/><rect x="1059" y="76" width="26" height="154" rx="3"/>
+            </g>
+            <polyline fill="none" stroke="#373531" stroke-dasharray="4 4" stroke-width="1.5" points="57,128 92,124 127,138 162,118 197,128 232,120 267,142 302,124 337,118 372,132 407,122 442,114 477,136 512,122 547,116 582,126 617,118 652,130 687,124 722,114 757,128 792,120 827,116 862,130 897,118 932,124 967,116 1002,126 1037,120 1072,118"/>
+          </svg>
+          <div class="legend"><span><i style="background:var(--accent)"></i>этот период, по дням</span><span><i style="background:#373531"></i>прошлые 30 дней</span></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <table>
+          <thead><tr><th>Промо-товар</th><th class="r">Продано, ₸</th><th class="r">Упаковок</th><th class="r">К прошлому периоду</th><th>По дням</th><th class="r">Аптек продают</th></tr></thead>
+          <tbody>
+            <tr><td><b>Нурофен экспресс</b></td><td class="r">12,1 млн</td><td class="r">4 118</td><td class="r"><span class="delta up">+18%</span></td><td><svg width="110" height="24"><polyline fill="none" stroke="#24865a" stroke-width="2" points="0,18 15,16 30,17 45,12 60,13 75,9 90,8 110,5"/></svg></td><td class="r">412 из 493</td></tr>
+            <tr><td><b>Аквамарис спрей</b></td><td class="r">9,8 млн</td><td class="r">3 650</td><td class="r"><span class="delta up">+4%</span></td><td><svg width="110" height="24"><polyline fill="none" stroke="#24865a" stroke-width="2" points="0,14 15,15 30,12 45,13 60,11 75,12 90,10 110,10"/></svg></td><td class="r">398 из 493</td></tr>
+            <tr><td><b>Петровакс таб.</b></td><td class="r">8,2 млн</td><td class="r">1 920</td><td class="r"><span class="delta down">−9%</span></td><td><svg width="110" height="24"><polyline fill="none" stroke="#b83a2b" stroke-width="2" points="0,6 15,8 30,7 45,11 60,12 75,14 90,15 110,17"/></svg></td><td class="r">301 из 493</td></tr>
+            <tr><td><b>Терафлю порошок</b></td><td class="r">7,4 млн</td><td class="r">2 470</td><td class="r"><span class="delta up">+31%</span></td><td><svg width="110" height="24"><polyline fill="none" stroke="#24865a" stroke-width="2" points="0,20 15,18 30,16 45,13 60,12 75,8 90,6 110,4"/></svg></td><td class="r">377 из 493</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ============ Analytics C ============ -->
+<section class="mock" id="c">
+  <h2>Аналитика, подход C: «Светофор»</h2>
+  <p class="why">Одна таблица: каждая важная цифра в строке. Колонки: сейчас, было, изменение, тренд и цвет, хорошо это или плохо. Самая плотная и самая быстрая для чтения, похожа на Excel, к которому привыкла команда.</p>
+  <div class="frame">
+    <aside class="side">
+      <div class="logo"><i>e</i><div><b>ePharm</b><span>Операционный центр</span></div></div>
+      <div class="nav"><span class="dot"></span>Помощник</div>
+      <div class="nav on"><span class="dot"></span>Аналитика</div>
+      <div class="nav"><span class="dot"></span>Промо-кампании</div>
+      <div class="nav"><span class="dot"></span>Бонусы и выплаты</div>
+      <div class="nav"><span class="dot"></span>Обучение</div>
+      <div class="nav"><span class="dot"></span>Экраны и кассы</div>
+      <div class="nav off"><span class="dot"></span>Мерчендайзинг<small>скоро</small></div>
+      <div class="spacer"></div><div class="nav"><span class="dot"></span>Управление</div>
+    </aside>
+    <main class="main">
+      <div class="head"><div><h3>Аналитика</h3><p>30 дней против прошлых 30 дней</p></div><div class="chips"><span class="chip">7 дней</span><span class="chip on">30 дней</span><span class="chip">90 дней</span></div></div>
+      <div class="card">
+        <table>
+          <thead><tr><th style="width:34px"></th><th>Показатель</th><th class="r">Сейчас</th><th class="r">Было</th><th class="r">Изменение</th><th>Тренд по дням</th></tr></thead>
+          <tbody>
+            <tr><td><span class="status" style="background:var(--good)"></span></td><td><b>Продажи промо-товаров</b></td><td class="r"><b>159,4 млн ₸</b></td><td class="r muted">142,3 млн ₸</td><td class="r"><span class="delta up">+12%</span></td><td><svg width="140" height="24"><polyline fill="none" stroke="#24865a" stroke-width="2" points="0,18 20,16 40,17 60,12 80,13 100,9 120,8 140,6"/></svg></td></tr>
+            <tr><td><span class="status" style="background:var(--good)"></span></td><td><b>Продажи сети</b></td><td class="r"><b>2 691 млн ₸</b></td><td class="r muted">2 539 млн ₸</td><td class="r"><span class="delta up">+6%</span></td><td><svg width="140" height="24"><polyline fill="none" stroke="#24865a" stroke-width="2" points="0,14 20,13 40,14 60,12 80,12 100,11 120,10 140,10"/></svg></td></tr>
+            <tr><td><span class="status" style="background:var(--bad)"></span></td><td><b>Доля чеков с промо</b></td><td class="r"><b>8,9%</b></td><td class="r muted">9,3%</td><td class="r"><span class="delta down">−0,4 п.п.</span></td><td><svg width="140" height="24"><polyline fill="none" stroke="#b83a2b" stroke-width="2" points="0,8 20,9 40,8 60,11 80,12 100,12 120,14 140,15"/></svg></td></tr>
+            <tr><td><span class="status" style="background:#c8c7c1"></span></td><td><b>Бонус фармацевтам</b></td><td class="r"><b>7,0 млн ₸</b></td><td class="r muted">7,0 млн ₸</td><td class="r"><span class="delta flat">0%</span></td><td><svg width="140" height="24"><polyline fill="none" stroke="#96938d" stroke-width="2" points="0,12 20,12 40,13 60,12 80,11 100,12 120,12 140,12"/></svg></td></tr>
+            <tr><td><span class="status" style="background:var(--good)"></span></td><td><b>Продали по подсказке</b></td><td class="r"><b>1 284</b></td><td class="r muted">1 178</td><td class="r"><span class="delta up">+9%</span></td><td><svg width="140" height="24"><polyline fill="none" stroke="#24865a" stroke-width="2" points="0,16 20,15 40,15 60,13 80,12 100,12 120,10 140,9"/></svg></td></tr>
+            <tr><td><span class="status" style="background:var(--good)"></span></td><td><b>Аптеки с кассами на связи</b></td><td class="r"><b>98,1%</b></td><td class="r muted">97,2%</td><td class="r"><span class="delta up">+0,9 п.п.</span></td><td><svg width="140" height="24"><polyline fill="none" stroke="#24865a" stroke-width="2" points="0,10 20,10 40,9 60,9 80,8 100,8 120,7 140,7"/></svg></td></tr>
+            <tr><td><span class="status" style="background:var(--bad)"></span></td><td><b>Кассы без чеков в ePharm</b></td><td class="r"><b>11</b></td><td class="r muted">6</td><td class="r"><span class="delta down">+5</span></td><td><svg width="140" height="24"><polyline fill="none" stroke="#b83a2b" stroke-width="2" points="0,18 20,17 40,18 60,15 80,14 100,12 120,10 140,9"/></svg></td></tr>
+            <tr><td><span class="status" style="background:var(--good)"></span></td><td><b>Фармацевты в ePharm за 7 дней</b></td><td class="r"><b>959</b></td><td class="r muted">931</td><td class="r"><span class="delta up">+3%</span></td><td><svg width="140" height="24"><polyline fill="none" stroke="#24865a" stroke-width="2" points="0,14 20,13 40,13 60,12 80,12 100,11 120,11 140,10"/></svg></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Клик по строке открывает её график по дням и разбивку по аптекам.</p>
+    </main>
+  </div>
+</section>
+
+<!-- ============ Payouts ============ -->
+<section class="mock" id="pay">
+  <h2>Бонусы и выплаты: начисления и выплаты на одной странице</h2>
+  <p class="why">Сейчас это две страницы, «Начисления» и «Финансы / выплаты», с непонятными словами (батч, флаги). Предлагаю один путь денег слева направо: начислено, ждёт утверждения, выплачено. Ниже кому и сколько, с поиском. Кнопка «Утвердить» одна, и только когда есть что утверждать.</p>
+  <div class="frame">
+    <aside class="side">
+      <div class="logo"><i>e</i><div><b>ePharm</b><span>Операционный центр</span></div></div>
+      <div class="nav"><span class="dot"></span>Помощник</div>
+      <div class="nav"><span class="dot"></span>Аналитика</div>
+      <div class="nav"><span class="dot"></span>Промо-кампании</div>
+      <div class="nav on"><span class="dot"></span>Бонусы и выплаты</div>
+      <div class="nav"><span class="dot"></span>Обучение</div>
+      <div class="nav"><span class="dot"></span>Экраны и кассы</div>
+      <div class="nav off"><span class="dot"></span>Мерчендайзинг<small>скоро</small></div>
+      <div class="spacer"></div><div class="nav"><span class="dot"></span>Управление</div>
+    </aside>
+    <main class="main">
+      <div class="head"><div><h3>Бонусы и выплаты</h3><p>Декабрь 2026</p></div><div style="margin-left:auto;display:flex;gap:8px"><button class="btn">Скачать Excel</button><button class="btn primary">Утвердить выплату 1 184 300 ₸</button></div></div>
+      <div class="card pad">
+        <div class="flow">
+          <div><div class="kpi" style="padding:0"><div class="l">Начислено за месяц</div><div class="v">1 412 650 ₸</div><div class="s">962 фармацевта · продажи, подсказки, курсы</div></div></div>
+          <div class="arrow">→</div>
+          <div><div class="kpi" style="padding:0"><div class="l">Ждёт утверждения</div><div class="v" style="color:var(--accent)">1 184 300 ₸</div><div class="s">811 фармацевтов · 6 спорных строк</div></div></div>
+          <div class="arrow">→</div>
+          <div><div class="kpi" style="padding:0"><div class="l">Выплачено</div><div class="v">228 350 ₸</div><div class="s">151 фармацевт · ноябрь</div></div></div>
+        </div>
+      </div>
+      <div class="filters" style="margin-top:14px"><div class="input">Поиск: ФИО, ИИН, аптека</div><div class="select">Все ▾</div><div class="select">Только спорные (6)</div></div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Фармацевт</th><th>Аптека</th><th class="r">За продажи</th><th class="r">За подсказки</th><th class="r">За курсы</th><th class="r">Итого</th><th>Статус</th></tr></thead>
+          <tbody>
+            <tr><td><b>Иванова Мария</b><div class="muted">ИИН ••••0764</div></td><td>Аптека №12, Конаев</td><td class="r">8 400</td><td class="r">1 200</td><td class="r">2 000</td><td class="r"><b>11 600 ₸</b></td><td><span class="pill" style="background:var(--warn-soft);color:var(--warn)">ждёт</span></td></tr>
+            <tr><td><b>Ахметова Дана</b><div class="muted">ИИН ••••3311</div></td><td>Аптека Лидер, Алматы</td><td class="r">6 100</td><td class="r">900</td><td class="r">—</td><td class="r"><b>7 000 ₸</b></td><td><span class="pill" style="background:var(--bad-soft);color:var(--bad)">спорно: 40 чеков за час</span></td></tr>
+            <tr><td><b>Ким Елена</b><div class="muted">ИИН ••••8890</div></td><td>Ершов Плюс, Самал</td><td class="r">5 300</td><td class="r">300</td><td class="r">2 000</td><td class="r"><b>7 600 ₸</b></td><td><span class="pill" style="background:var(--good-soft);color:var(--good)">выплачено</span></td></tr>
+          </tbody>
+        </table>
+        <div class="pager">1–25 из 962<span style="margin-left:auto"></span><button class="btn">←</button><button class="btn">→</button></div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ============ Training: courses ============ -->
+<section class="mock" id="courses">
+  <h2>Обучение: курсы (программы и курсы стали одним)</h2>
+  <p class="why">Остаются только «Курсы» и «Сертификаты». Программы, назначения, очные мероприятия, посещаемость, результаты, аналитика, настройки и AI-экзаменация убраны. У каждого курса одна цифра крупно: сколько прошли. Тестовые курсы удалены, остались три живых.</p>
+  <div class="frame">
+    <aside class="side">
+      <div class="logo"><i>e</i><div><b>ePharm</b><span>Операционный центр</span></div></div>
+      <div class="nav"><span class="dot"></span>Помощник</div>
+      <div class="nav"><span class="dot"></span>Аналитика</div>
+      <div class="nav"><span class="dot"></span>Промо-кампании</div>
+      <div class="nav"><span class="dot"></span>Бонусы и выплаты</div>
+      <div class="nav on"><span class="dot"></span>Обучение</div>
+      <div class="sub on">Курсы</div><div class="sub">Сертификаты</div>
+      <div class="nav"><span class="dot"></span>Экраны и кассы</div>
+      <div class="nav off"><span class="dot"></span>Мерчендайзинг<small>скоро</small></div>
+      <div class="spacer"></div><div class="nav"><span class="dot"></span>Управление</div>
+    </aside>
+    <main class="main">
+      <div class="head"><div><h3>Курсы</h3><p>1 058 фармацевтов в сети</p></div><div style="margin-left:auto;display:flex;gap:8px"><button class="btn">Импорт из Excel</button><button class="btn primary">+ Новый курс</button></div></div>
+      <div class="grid g3">
+        <div class="card course">
+          <span class="pill" style="align-self:flex-start;background:var(--good-soft);color:var(--good)">идёт</span>
+          <h5>Петровакс: 7 решений для первого стола</h5>
+          <div class="meta">17 уроков · 77 мин · бонус 2 000 ₸</div>
+          <div><span class="big">7,6%</span> <span class="meta">прошли · 80 из 1 055</span></div>
+          <div class="bar"><i style="width:7.6%;background:var(--accent)"></i></div>
+          <div class="meta">Начали 312 · сертификатов 80 · за неделю +21</div>
+        </div>
+        <div class="card course">
+          <span class="pill" style="align-self:flex-start;background:var(--good-soft);color:var(--good)">идёт</span>
+          <h5>Пожарная безопасность в аптечной сети</h5>
+          <div class="meta">11 уроков · 57 мин</div>
+          <div><span class="big">18,5%</span> <span class="meta">прошли · 196 из 1 058</span></div>
+          <div class="bar"><i style="width:18.5%;background:var(--accent)"></i></div>
+          <div class="meta">Начали 540 · сертификатов 196 · за неделю +48</div>
+        </div>
+        <div class="card course">
+          <span class="pill" style="align-self:flex-start;background:var(--good-soft);color:var(--good)">идёт · всем</span>
+          <h5>Как работает ePharm</h5>
+          <div class="meta">1 урок · 3 мин</div>
+          <div><span class="big">9,4%</span> <span class="meta">прошли · 99 из 1 058</span></div>
+          <div class="bar"><i style="width:9.4%;background:var(--accent)"></i></div>
+          <div class="meta">Начали 104 · без сертификата</div>
+        </div>
+      </div>
+      <div class="sec"><h4>Убрано из Обучения</h4></div>
+      <div class="removed">
+        <div><b>Программы</b><span>стали частью курса: настройки сертификата и бонуса внутри курса</span></div>
+        <div><b>Назначения</b><span>курс назначается всем или выбранным аптекам прямо в курсе</span></div>
+        <div><b>Очные мероприятия, посещаемость</b><span>не используются: 0 записей на проде</span></div>
+        <div><b>Результаты и экзамены, AI-экзаменация</b><span>0 результатов, 0 вопросов на проде</span></div>
+        <div><b>Аналитика и настройки обучения</b><span>главное теперь видно на карточке курса</span></div>
+        <div><b>Дашборд</b><span>его заменяют карточки курсов</span></div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ============ Training: certificates ============ -->
+<section class="mock" id="certs">
+  <h2>Обучение: сертификаты с поиском</h2>
+  <p class="why">Одна строка поиска сама понимает номер сертификата, ФИО, ИИН или телефон. Рядом фильтры по курсу и дате, по 25 строк на странице, клик по строке открывает PDF.</p>
+  <div class="frame">
+    <aside class="side">
+      <div class="logo"><i>e</i><div><b>ePharm</b><span>Операционный центр</span></div></div>
+      <div class="nav"><span class="dot"></span>Помощник</div>
+      <div class="nav"><span class="dot"></span>Аналитика</div>
+      <div class="nav"><span class="dot"></span>Промо-кампании</div>
+      <div class="nav"><span class="dot"></span>Бонусы и выплаты</div>
+      <div class="nav on"><span class="dot"></span>Обучение</div>
+      <div class="sub">Курсы</div><div class="sub on">Сертификаты</div>
+      <div class="nav"><span class="dot"></span>Экраны и кассы</div>
+      <div class="nav off"><span class="dot"></span>Мерчендайзинг<small>скоро</small></div>
+      <div class="spacer"></div><div class="nav"><span class="dot"></span>Управление</div>
+    </aside>
+    <main class="main">
+      <div class="head"><div><h3>Сертификаты</h3><p>276 выдано · 21 за неделю</p></div><div style="margin-left:auto"><button class="btn">Скачать Excel</button></div></div>
+      <div class="filters"><div class="input">🔍 Номер, ФИО, ИИН или телефон</div><div class="select">Все курсы ▾</div><div class="select">За всё время ▾</div></div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Номер</th><th>Фармацевт</th><th>Курс</th><th>Аптека</th><th class="r">Балл</th><th class="r">Выдан ↓</th></tr></thead>
+          <tbody>
+            <tr><td><b>EPH-2026-00276</b></td><td>Иванова Мария<div class="muted">ИИН ••••0764</div></td><td>Петровакс: 7 решений</td><td>Аптека №12, Конаев</td><td class="r">92</td><td class="r">17.12.2026</td></tr>
+            <tr><td><b>EPH-2026-00275</b></td><td>Ким Елена<div class="muted">ИИН ••••8890</div></td><td>Пожарная безопасность</td><td>Ершов Плюс, Самал</td><td class="r">100</td><td class="r">17.12.2026</td></tr>
+            <tr><td><b>EPH-2026-00274</b></td><td>Ахметова Дана<div class="muted">ИИН ••••3311</div></td><td>Пожарная безопасность</td><td>Аптека Лидер, Алматы</td><td class="r">85</td><td class="r">16.12.2026</td></tr>
+          </tbody>
+        </table>
+        <div class="pager">1–25 из 276<span style="margin-left:auto"></span><button class="btn">←</button><span>1 из 12</span><button class="btn">→</button></div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<section class="mock" style="margin-bottom:48px">
+  <h2>Что ещё убирается</h2>
+  <div class="removed">
+    <div><b>Сверка чеков</b><span>сверка будет автоматической, страница не нужна</span></div>
+    <div><b>Аптеки и товары</b><span>убираем, «Экраны» становятся отдельным разделом «Экраны и кассы»</span></div>
+    <div><b>Фармацевты</b><span>страница убирается из меню</span></div>
+    <div><b>Выбор месяца в шапке</b><span>его не читает ни один раздел, период выбирается внутри страниц</span></div>
+    <div><b>Мерчендайзинг</b><span>остаётся в меню серым, с пометкой «скоро», не открывается</span></div>
+    <div><b>Блоки «как считаются цифры»</b><span>вместо них подсказка «?» у самой цифры</span></div>
+  </div>
+</section>
+
+</body>
+</html>

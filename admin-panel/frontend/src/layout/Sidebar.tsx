@@ -55,7 +55,7 @@ export function Sidebar({
   onToggle,
   onContractOpen,
   user,
-  activeTrainingTab = 'overview',
+  activeTrainingTab = 'courses',
   onSelectTrainingTab,
   pathname = '',
   onNavigate,

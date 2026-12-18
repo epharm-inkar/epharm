@@ -5,7 +5,6 @@ import {
   expect,
   test,
   openSidebarModule,
-  openTrainingMore,
   sidebarModule,
   trainingTab,
   type DevAccount,
@@ -19,32 +18,27 @@ async function loginForRole(page: Page, account: DevAccount, landingPath: string
   await page.waitForURL(`**${landingPath}`, { timeout: 10_000 })
 }
 
-test.describe('Role access — обучение и AI-экзамены', () => {
-  // One navigation (25.11.2026): modules in the sidebar; «Обучение» has its own tab bar on the page,
-  // the rarely used tabs and «AI-экзаменация» under «Ещё».
-  test('HQ видит все разделы, а обучение открывается только для просмотра', async ({
-    freshPage,
-  }) => {
+test.describe('Role access — обучение', () => {
+  // Owner, 17.12.2026: «Обучение» is «Курсы» and «Сертификаты»; the program lives inside the course card,
+  // the dashboard, assignments, events, attendance, results, analytics, settings and the AI exam are gone.
+  test('HQ видит курсы и сертификаты только для просмотра', async ({ freshPage }) => {
     await loginForRole(freshPage, ACCOUNTS.bauyrzhan, '/dashboard')
 
     await expect(sidebarModule(freshPage, 'Аналитика')).toBeVisible()
     await openSidebarModule(freshPage, 'Обучение')
     await expect(freshPage).toHaveURL(/\/lms$/)
-    await expect(trainingTab(freshPage, 'Дашборд')).toHaveAttribute('aria-current', 'page')
+    await expect(trainingTab(freshPage, 'Курсы')).toHaveAttribute('aria-current', 'page')
     await expect(freshPage.getByTestId('training-read-only')).toHaveText('Только просмотр')
-    await openTrainingMore(freshPage)
-    await expect(freshPage.getByRole('menuitem', { name: /AI-Экзаменация/i })).toBeVisible()
-    await freshPage.keyboard.press('Escape')
+    await expect(freshPage.getByRole('button', { name: 'Новый курс' })).toHaveCount(0)
+    for (const removed of ['Дашборд', 'Программы', 'Назначения', 'Ещё'])
+      await expect(trainingTab(freshPage, removed)).toHaveCount(0)
 
-    await trainingTab(freshPage, 'Программы').click()
-    await expect(freshPage).toHaveURL(/\/lms\?tab=programs$/)
-    await expect(freshPage.getByRole('button', { name: 'Новая программа' })).toHaveCount(0)
+    await trainingTab(freshPage, 'Сертификаты').click()
+    await expect(freshPage).toHaveURL(/\/lms\?tab=certificates$/)
+    await expect(freshPage.getByPlaceholder('Номер, фармацевт, курс или дата выдачи')).toBeVisible()
 
-    await openTrainingMore(freshPage)
-    await freshPage.getByRole('menuitem', { name: /AI-Экзаменация/i }).click()
-    await expect(freshPage).toHaveURL(/\/ai-exam$/)
-    await expect(freshPage.getByTestId('ai-exam-read-only')).toHaveText('Только просмотр')
-    await expect(freshPage.getByRole('button', { name: /Новый вопрос/i })).toHaveCount(0)
+    await freshPage.goto('/ai-exam')
+    await expect(freshPage).toHaveURL(/\/lms$/)
   })
 
   test('руководитель обучения изолирован от HQ и сохраняет управляющие действия', async ({
@@ -59,43 +53,25 @@ test.describe('Role access — обучение и AI-экзамены', () => {
     await expect(sidebarModule(freshPage, 'Аналитика')).toHaveCount(0)
     await expect(freshPage.getByRole('button', { name: /Rules Engine/i })).toHaveCount(0)
 
-    for (const section of ['Дашборд', 'Программы', 'Онлайн-курсы', 'Назначения', 'Сертификаты'])
-      await expect(trainingTab(freshPage, section)).toBeVisible()
-    await openTrainingMore(freshPage)
-    for (const section of [
-      'Офлайн-мероприятия',
-      'Посещаемость',
-      'Результаты и экзамены',
-      'Аналитика',
-      'Настройки обучения',
-      'AI-экзаменация',
-    ])
-      await expect(freshPage.getByRole('menuitem', { name: section, exact: true })).toBeVisible()
-    await freshPage.keyboard.press('Escape')
+    await expect(trainingTab(freshPage, 'Курсы')).toHaveAttribute('aria-current', 'page')
+    await expect(freshPage.getByRole('heading', { level: 1, name: 'Курсы' })).toBeVisible()
+    await expect(freshPage.getByRole('button', { name: 'Новый курс' })).toBeVisible()
     // The sidebar holds modules only, no second copy of these tabs.
     await expect(
       freshPage
         .getByRole('complementary', { name: 'Основная навигация' })
-        .getByRole('button', { name: 'Программы', exact: true }),
+        .getByRole('button', { name: 'Курсы', exact: true }),
     ).toHaveCount(0)
 
-    await trainingTab(freshPage, 'Программы').click()
-    await expect(freshPage).toHaveURL(/\/lms\?tab=programs$/)
-    await expect(freshPage.getByRole('heading', { level: 1, name: 'Программы' })).toBeVisible()
-    await expect(trainingTab(freshPage, 'Программы')).toHaveAttribute('aria-current', 'page')
-    await expect(freshPage.getByRole('button', { name: 'Новая программа' })).toBeVisible()
-
-    await trainingTab(freshPage, 'Онлайн-курсы').click()
-    await expect(freshPage).toHaveURL(/\/lms\?tab=courses$/)
-    await expect(freshPage.getByRole('heading', { level: 1, name: 'Онлайн-курсы' })).toBeVisible()
+    await trainingTab(freshPage, 'Сертификаты').click()
+    await expect(freshPage).toHaveURL(/\/lms\?tab=certificates$/)
+    await expect(freshPage.getByRole('heading', { level: 1, name: 'Сертификаты' })).toBeVisible()
     await freshPage.goBack()
-    await expect(freshPage).toHaveURL(/\/lms\?tab=programs$/)
-    await expect(trainingTab(freshPage, 'Программы')).toHaveAttribute('aria-current', 'page')
+    await expect(freshPage).toHaveURL(/\/lms$/)
+    await expect(trainingTab(freshPage, 'Курсы')).toHaveAttribute('aria-current', 'page')
 
-    await openTrainingMore(freshPage)
-    await freshPage.getByRole('menuitem', { name: /AI-Экзаменация/i }).click()
-    await expect(freshPage).toHaveURL(/\/ai-exam$/)
-    await expect(freshPage.getByRole('button', { name: /Новый вопрос/i }).first()).toBeVisible()
+    await freshPage.goto('/lms?tab=programs')
+    await expect(trainingTab(freshPage, 'Курсы')).toHaveAttribute('aria-current', 'page')
 
     await freshPage.goto('/dashboard')
     await expect(freshPage).toHaveURL(/\/lms$/)

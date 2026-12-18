@@ -7,7 +7,7 @@ import { setupServer } from 'msw/node'
 import { ToastHost } from '@/ui'
 import { api } from '@/lib/api'
 import type { CoursePackagePreview } from '@/lib/queries/lms'
-import { ImportCourseModal } from './LMSPage'
+import { ImportCourseModal } from './CourseModals'
 
 const server = setupServer()
 // Capture browser FormData before MSW's Node/jsdom conversion drops File names and bytes.

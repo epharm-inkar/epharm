@@ -8,10 +8,8 @@ test.describe('Sidebar — навигация', () => {
       // «Аналитика» has one section since 01.12.2026 (lift and campaign reports left the menu).
       { label: 'Аналитика', url: /\/dashboard/ },
       { module: 'Мотивация фармацевтов', label: 'Промо-кампании', url: /\/promo/ },
-      { module: 'Аптеки и товары', label: 'Управление экранами', url: /\/screens/ },
-      { module: 'Аптеки и товары', label: 'Сеть аптек', url: /\/pharmacies/ },
-      { label: 'Фармацевты', url: /\/pharmacists/ },
-      { module: 'Мотивация фармацевтов', label: 'Сверка чеков', url: /\/reconcile/ },
+      // «Аптеки и товары», «Фармацевты» and «Сверка чеков» are gone (owner, 17.12.2026).
+      { label: 'Экраны и кассы', url: /\/screens/ },
       { module: 'Мотивация фармацевтов', label: 'Финансы / выплаты', url: /\/finance/ },
       { label: 'Управление', url: /\/settings/ },
     ]
@@ -139,9 +137,6 @@ test.describe('Empty sections (10 ещё не подключены к backend)',
   const empties = [
     { url: '/dashboard', title: /Аналитика/ },
     { url: '/screens', title: /Управление экранами/ },
-    { url: '/pharmacies', title: /Сеть аптек/ },
-    { url: '/pharmacists', title: /Фармацевты/ },
-    { url: '/reconcile', title: /Сверка чеков/ },
     { url: '/finance', title: /Финансы/ },
     { url: '/lift', title: /Аналитика lift/ },
     { url: '/settings', title: /Настройки/ },
@@ -153,4 +148,28 @@ test.describe('Empty sections (10 ещё не подключены к backend)',
       await expect(loggedInPage.getByRole('heading', { level: 1, name: e.title })).toBeVisible()
     })
   }
+})
+
+test.describe('Removed sections (owner, 17.12.2026)', () => {
+  const removed = [
+    { url: '/reconcile', lands: /\/dashboard$/ },
+    { url: '/pharmacists', lands: /\/dashboard$/ },
+    { url: '/pharmacies', lands: /\/screens$/ },
+    { url: '/storefront', lands: /\/screens$/ },
+  ]
+  for (const r of removed) {
+    test(`${r.url} ведёт на живую страницу`, async ({ loggedInPage }) => {
+      await loggedInPage.goto(r.url)
+      await expect(loggedInPage).toHaveURL(r.lands)
+    })
+  }
+
+  test('в шапке нет выбора месяца, мерчендайзинг в меню неактивен', async ({ loggedInPage }) => {
+    await expect(loggedInPage.getByRole('banner').getByRole('button', { name: /2026/ })).toHaveCount(0)
+    await expect(
+      loggedInPage
+        .getByRole('complementary', { name: 'Основная навигация' })
+        .locator('[data-module="merch"]'),
+    ).toBeDisabled()
+  })
 })

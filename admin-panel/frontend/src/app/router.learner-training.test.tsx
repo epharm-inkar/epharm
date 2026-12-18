@@ -154,7 +154,8 @@ describe('real learner training navigation and payment placeholder', () => {
       String(input) === '/api/mobile/training/assignments/current' ? detail : previous(input, init),
     )
     renderRouter('/learn/course/current')
-    await screen.findByRole('button', { name: 'Обучение', exact: true })
+    // The first test of the file loads the lazy learner chunk cold (no admin page imports it eagerly any more).
+    await screen.findByRole('button', { name: 'Обучение', exact: true }, { timeout: 8000 })
     await waitFor(() =>
       expect(
         vi

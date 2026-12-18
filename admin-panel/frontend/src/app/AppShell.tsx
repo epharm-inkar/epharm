@@ -73,12 +73,8 @@ export function AppShell() {
   }, [authedUser?.role, location.pathname])
 
   const activeTrainingTab = useMemo(
-    () =>
-      trainingTabFromSearch(
-        location.search,
-        authedUser ? isTrainingWorkspaceRole(authedUser.role) : false,
-      ),
-    [authedUser, location.search],
+    () => trainingTabFromSearch(location.search),
+    [location.search],
   )
   const activeLabel =
     location.pathname === '/account'

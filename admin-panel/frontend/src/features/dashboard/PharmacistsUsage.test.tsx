@@ -151,17 +151,14 @@ describe('PharmacistsUsage: the numbers', () => {
     expect(coverageHook.usePharmacistCoverage).toHaveBeenCalledWith(366)
   })
 
-  it('explains the rule and links to the coverage tab it shares its data with', () => {
+  it('explains the rule, with no link to the removed pharmacists page', () => {
     renderBlock()
     const rule = screen.getByTestId('usage-rule')
     expect(rule).toHaveTextContent('все фармацевты, кроме заблокированных')
     expect(rule).toHaveTextContent(
       'продажа на кассе с ePharm, показанная подсказка или вход в кабинет',
     )
-    expect(screen.getByRole('link', { name: 'Открыть «Покрытие»' })).toHaveAttribute(
-      'href',
-      '/pharmacists?view=coverage',
-    )
+    expect(screen.queryByRole('link', { name: 'Открыть «Покрытие»' })).toBeNull()
   })
 
   it('shows a real zero for today, not a dash', () => {

@@ -17,13 +17,13 @@ describe('ModuleTabs: sections of the open module as tabs on the page', () => {
     render(
       <ModuleTabs
         modules={hqModules}
-        active="reconcile"
-        activeTrainingTab="overview"
-        pathname="/reconcile"
+        active="ledger"
+        activeTrainingTab="courses"
+        pathname="/finance/ledger"
         onNavigate={onNavigate}
       />,
     )
-    const current = screen.getByRole('button', { name: /Сверка чеков/ })
+    const current = screen.getByRole('button', { name: /Начисления/ })
     expect(current).toHaveAttribute('aria-current', 'page')
     const tabs = screen.getAllByRole('button')
     expect(tabs.length).toBeGreaterThan(2)
@@ -45,27 +45,12 @@ describe('ModuleTabs: sections of the open module as tabs on the page', () => {
     rerender(
       <ModuleTabs
         modules={hqModules}
-        active="pharmacists"
-        activeTrainingTab="overview"
-        pathname="/pharmacists"
+        active="settings"
+        activeTrainingTab="courses"
+        pathname="/settings"
         onNavigate={vi.fn()}
       />,
     )
     expect(container).toBeEmptyDOMElement()
-  })
-
-  it('from AI exam offers the way back to training', async () => {
-    const onNavigate = vi.fn()
-    render(
-      <ModuleTabs
-        modules={hqModules}
-        active="ai_exam"
-        activeTrainingTab="overview"
-        pathname="/ai-exam"
-        onNavigate={onNavigate}
-      />,
-    )
-    await userEvent.click(screen.getByRole('button', { name: 'Обучение' }))
-    expect(onNavigate).toHaveBeenCalledWith('/lms')
   })
 })
