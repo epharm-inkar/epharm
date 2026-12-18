@@ -19,3 +19,8 @@ logging:
     kz.epharm: DEBUG
     org.springframework.web: INFO
     org.hibernate.SQL: INFO
+app:
+  # Local work and the browser e2e of CI sign in many times from one address (INK-600 limits stay on in prod).
+  admin-login:
+    per-address: 100000
+    per-email: 100000
