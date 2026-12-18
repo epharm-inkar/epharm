@@ -21,6 +21,9 @@ import java.util.UUID
 /**
  * Бизнес-логика аутентификации HQ-консоли.
  */
+/** BCrypt cost of the stand-in hash checked for an unknown e-mail (INK-600). */
+private const val STAND_IN_COST = 12
+
 @Service
 class AdminAuthService(
     private val adminUserRepository: AdminUserRepository,
@@ -33,9 +36,12 @@ class AdminAuthService(
 
     /**
      * A hash of a random password, checked when the e-mail is unknown (INK-600, 18.12.2026): the answer then takes as
-     * long as for a real account. It used to come in 35 ms against 420 ms and told which e-mails exist.
+     * long as for a real account. It used to come in 35 ms against 420 ms and told which e-mails exist. Cost 12, as
+     * the strongest hashes of the accounts on prod: the encoder's own 10 answered four times faster than them.
      */
-    private val unknownAccountHash: String by lazy { passwordEncoder.encode(UUID.randomUUID().toString())!! }
+    private val unknownAccountHash: String by lazy {
+        org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(STAND_IN_COST).encode(UUID.randomUUID().toString())!!
+    }
 
     @Transactional
     fun login(email: String, password: String): LoginResponse {
