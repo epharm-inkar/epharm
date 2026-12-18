@@ -88,6 +88,21 @@ class PosSaleIdentityConflictTest {
     }
 
     @Test
+    fun `replay under another checkout with its own seller source and reward evidence is acknowledged, not a 409`() {
+        val source = SaleSellerSource("a".repeat(64), "17", 41, "ws")
+        existing.sellerSource = source
+        existing.reportedPharmacistId = "17"
+        existing.deviceId = "device"
+        every { repository.findById(request.saleId) } returns Optional.of(existing)
+        val replay = request.copy(sessionId = "OTHER-CHECKOUT", sellerSource = source.copy(nativeSessionId = 42),
+            printedAt = request.printedAt.plusSeconds(5))
+        assertFalse(service.record(replay, identity.copy(reportedPharmacistId = "17"), "other-device"))
+        verify(exactly = 0) { repository.save(any()) }
+        verify { reconcile wasNot Called; rules wasNot Called; attribution wasNot Called; rewards wasNot Called }
+        verify(exactly = 0) { bonuses.afterSale(any()) }
+    }
+
+    @Test
     fun `another checkout session with another total or no till document stays a 409`() {
         assertEquals(listOf(diagnosticPrefix + "sessionId,totalAmount"),
             captureLogs { reject(request.copy(sessionId = "OTHER-CHECKOUT", totalAmount = 9999)) })
