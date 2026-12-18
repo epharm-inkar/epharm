@@ -1,5 +1,6 @@
 package kz.epharm.auth.controller
 
+import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
 import kz.epharm.auth.dto.LoginRequest
 import kz.epharm.auth.dto.ChangeAdminPasswordRequest
@@ -9,6 +10,7 @@ import kz.epharm.auth.dto.RefreshResponse
 import kz.epharm.auth.dto.UserDto
 import kz.epharm.auth.security.AdminPrincipal
 import kz.epharm.auth.service.AdminAuthService
+import kz.epharm.auth.service.AdminLoginLimiter
 import kz.epharm.auth.service.AdminPasswordAttemptLimiter
 import kz.epharm.shared.error.AppException
 import kz.epharm.shared.error.ErrorCode
@@ -26,11 +28,14 @@ import org.springframework.web.bind.annotation.RestController
 class AdminAuthController(
     private val adminAuthService: AdminAuthService,
     private val passwordAttemptLimiter: AdminPasswordAttemptLimiter,
+    private val loginLimiter: AdminLoginLimiter,
 ) {
 
     @PostMapping("/login")
-    fun login(@Valid @RequestBody request: LoginRequest): LoginResponse =
-        adminAuthService.login(request.email, request.password)
+    fun login(@Valid @RequestBody request: LoginRequest, http: HttpServletRequest): LoginResponse {
+        loginLimiter.take(request.email, AdminLoginLimiter.clientAddress(http))
+        return adminAuthService.login(request.email, request.password)
+    }
 
     @PostMapping("/refresh")
     fun refresh(@Valid @RequestBody request: RefreshRequest): RefreshResponse =

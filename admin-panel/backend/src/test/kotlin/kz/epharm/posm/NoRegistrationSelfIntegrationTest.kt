@@ -241,15 +241,26 @@ class NoRegistrationSelfIntegrationTest {
         assertEquals(409, error.status.value())
     }
 
-    @Test fun `the cabinet activation by SMS binds phone and password to a card made from Standard-N`() {
+    // INK-600: the IIN alone let anyone bind their own number to a card without a phone and take the cabinet.
+    @Test fun `the cabinet activation by SMS never binds a typed number to a card made from Standard-N`() {
         accounts.ensure(StandardNDirectoryPerson(iin, "Синтетикова Айгерим Нурлановна", 0), pharmacy)
         val phone = "+77015550077"
-        val sent = auth.requestActivationSms(iin, phone)
-        auth.verifyActivationSms(iin, phone, sent.devCode ?: "5445")
-        val session = auth.setInitialPassword(iin, phone, "Synthetic-pass-9")
-        assertEquals(phone, session.pharmacist.phone)
-        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM pharmacists WHERE iin = ?", Int::class.java, iin))
-        assertEquals("standardn", jdbc.queryForObject("SELECT account_source FROM pharmacists WHERE iin = ?", String::class.java, iin))
+        for (step in listOf<() -> Unit>(
+            { auth.requestActivationSms(iin, phone) },
+            { auth.verifyActivationSms(iin, phone, "5445") },
+            { auth.setInitialPassword(iin, phone, "Synthetic-pass-9") },
+        )) {
+            val error = assertThrows(AppException::class.java) { step() }
+            assertEquals(403, error.status.value())
+        }
+        assertEquals("", jdbc.queryForObject("SELECT phone FROM pharmacists WHERE iin = ?", String::class.java, iin))
+        assertNull(jdbc.queryForObject("SELECT password_hash FROM pharmacists WHERE iin = ?", String::class.java, iin))
+    }
+
+    @Test fun `a Standard-N person without a card is not activated by SMS either`() {
+        val error = assertThrows(AppException::class.java) { auth.requestActivationSms(iin, "+77015550078") }
+        assertEquals(403, error.status.value())
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM pharmacists WHERE iin = ?", Int::class.java, iin))
     }
 
     @Test fun `a phone that belongs to another card is refused`() {
