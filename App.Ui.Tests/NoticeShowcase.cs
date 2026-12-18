@@ -49,18 +49,23 @@ internal static partial class Program
                 Console.WriteLine(Path.Combine(Output, "notice-4-welcome.png"));
                 welcome.Close();
 
-                // 1.0.99: a notice from HQ, staying until the person closes it.
+                // 1.0.99: a notice from HQ, staying until the person closes it. INK-608 (18.12.2026): the notice from the
+                // photo at Караганда, Таттимбета 10, alone and as the first of two.
                 var now = DateTimeOffset.Now;
-                var hq = new EpharmMessageWindow(
-                    new CustomerDisplay.Services.TillMessage("showcase-1", "Инвентаризация в субботу",
-                        "Коллеги, в субботу инвентаризация во всех аптеках сети. Просьба прийти к 8:30.", now.AddMinutes(-40), null, true),
-                    1, 2, now, _screen);
-                hq.Show();
-                await System.Threading.Tasks.Task.Delay(400);
-                await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-                SaveOwnWindow(hq, "notice-5-hq-message");
-                Console.WriteLine(Path.Combine(Output, "notice-5-hq-message.png"));
-                hq.Close();
+                const string petrovaxTitle = "Курс «Петровакс»: до 31 декабря включительно";
+                const string petrovaxText = "Напоминаем: обязательный курс «Петровакс: 7 решений для первого стола» доступен только до 31 декабря включительно. Успейте пройти: «Мой кабинет», раздел «Обучение». В курсе 7 коротких видеоуроков с мини-тестами и итоговый тест.";
+                foreach (var (position, total, name) in new[] { (1, 1, "notice-5-hq-message"), (1, 2, "notice-6-hq-message-series") })
+                {
+                    var hq = new EpharmMessageWindow(
+                        new CustomerDisplay.Services.TillMessage("showcase-" + name, petrovaxTitle, petrovaxText, now.AddMinutes(-1), null, true),
+                        position, total, now, _screen);
+                    hq.Show();
+                    await System.Threading.Tasks.Task.Delay(400);
+                    await Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                    SaveOwnWindow(hq, name);
+                    Console.WriteLine(Path.Combine(Output, name + ".png"));
+                    hq.Close();
+                }
 
                 SaveIcons(Path.Combine(Output, "notice-3-icons.png"));
                 Console.WriteLine(Path.Combine(Output, "notice-3-icons.png"));
