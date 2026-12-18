@@ -56,19 +56,11 @@ export function moduleTab(page: Page, module: string, section: string): Locator 
     .getByRole('button', { name: section, exact: true })
 }
 
-/** «Обучение» keeps its own tab bar; the rarely used tabs and «AI-экзаменация» sit under «Ещё». */
+/** «Обучение» has its own tab bar: «Курсы» and «Сертификаты» (owner, 17.12.2026). */
 export function trainingTab(page: Page, label: string): Locator {
   return page
     .getByRole('navigation', { name: 'Разделы обучения' })
     .getByRole('button', { name: label, exact: true })
-}
-
-export async function openTrainingMore(page: Page): Promise<void> {
-  const more = page
-    .getByRole('navigation', { name: 'Разделы обучения' })
-    .getByRole('button', { name: 'Ещё' })
-  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
-  await baseExpect(page.getByRole('menu')).toBeVisible()
 }
 
 /**

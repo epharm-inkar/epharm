@@ -41,8 +41,8 @@ test('Learning admin inherits the same system and keeps its navigation', async (
   const courses = page.locator('[data-training-tab="courses"]')
   await expect(courses).toBeVisible()
   await courses.click()
-  await expect(page).toHaveURL(/\/lms\?tab=courses/)
-  await expect(page.getByRole('heading', { name: 'Онлайн-курсы' })).toBeVisible()
+  await expect(page).toHaveURL(/\/lms$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Курсы' })).toBeVisible()
 
   const primary = page.getByRole('button', { name: 'Новый курс' })
   // The tab bar is on the page now (25.11.2026): move the pointer off it, the check is the resting colour.

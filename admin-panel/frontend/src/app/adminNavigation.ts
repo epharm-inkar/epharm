@@ -5,7 +5,6 @@ import { SECTIONS, type SectionId } from '@/mocks/fixtures'
 import {
   IconDashboard,
   IconLMS,
-  IconPharmacist,
   IconPharmacy,
   IconPromo,
   IconSettings,
@@ -22,7 +21,6 @@ export type AdminModuleId =
   | 'training'
   | 'merch'
   | 'network'
-  | 'pharmacists'
   | 'management'
 export interface AdminNavigationItem {
   id: string
@@ -92,44 +90,35 @@ const ADMIN_NAVIGATION: readonly AdminNavigationModule[] = [
     id: 'motivation',
     Icon: IconPromo,
     // «Rules Engine» is out of the menu (owner, 26.11.2026); /rules still opens for old links.
-    items: [
-      section('promo'),
-      section('reconcile'),
-      section('ledger'),
-      section('finance'),
-    ],
+    // «Сверка чеков» is gone (owner, 17.12.2026: «это всё автоматически делай»).
+    items: [section('promo'), section('ledger'), section('finance')],
   },
   {
     id: 'training',
     Icon: IconLMS,
-    items: [
-      ...TRAINING_NAVIGATION.map((item) => ({
-        id: `training_${item.value}`,
-        section: 'lms' as const,
-        trainingTab: item.value,
-        label: item.sidebarLabel,
-        path: trainingPath(item.value),
-        available: true,
-      })),
-      section('ai_exam'),
-    ],
+    // Owner, 17.12.2026: a program and an online course are one thing, so «Курсы» and «Сертификаты» only.
+    items: TRAINING_NAVIGATION.map((item) => ({
+      id: `training_${item.value}`,
+      section: 'lms' as const,
+      trainingTab: item.value,
+      label: item.sidebarLabel,
+      path: trainingPath(item.value),
+      available: true,
+    })),
   },
   {
+    // Owner, 17.12.2026: «Аптеки и товары» and «Фармацевты» are gone; the screens and the online orders
+    // (live: about 170 a week) stay as their own module.
+    id: 'network',
+    Icon: IconPharmacy,
+    items: [section('screens'), section('fulfillment')],
+  },
+  {
+    // Owner, 17.12.2026: «мерчандайзинг … неактивным сделай», shown greyed, never opened from the menu.
     id: 'merch',
     Icon: IconLayers,
     items: [section('merch_placements'), section('merch_tasks'), section('merch_inventory')],
   },
-  {
-    id: 'network',
-    Icon: IconPharmacy,
-    items: [
-      section('pharmacies'),
-      section('storefront'),
-      section('screens'),
-      section('fulfillment'),
-    ],
-  },
-  { id: 'pharmacists', Icon: IconPharmacist, items: [section('pharmacists')] },
   { id: 'management', Icon: IconSettings, items: [section('settings')] },
 ]
 
@@ -153,15 +142,7 @@ export function adminNavigationForRole(
       if (item.section === 'ledger') return caps.ledger ? [item] : []
       if (item.id === 'helper') return caps.helper ? [item] : []
       if (item.section?.startsWith('merch_')) {
-        const permitted =
-          item.section === 'merch_inventory'
-            ? caps.inventory
-            : item.section === 'merch_placements'
-              ? caps.placements
-              : caps.tasks
-        if (permitted) return [item]
-        return item.section !== 'merch_inventory' &&
-          (!isTrainingWorkspaceRole(role) || merchGranted)
+        return item.section !== 'merch_inventory' && (!isTrainingWorkspaceRole(role) || merchGranted)
           ? [{ ...item, available: false, path: undefined }]
           : []
       }

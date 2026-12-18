@@ -4,7 +4,6 @@
 // count: «в системе» is everyone except blocked, «работали» is a sale, a shown tip or a cabinet sign-in.
 
 import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Button, Empty, Metric } from '@/ui'
 import { IconPharmacist } from '@/ui/icons'
 import { describeError } from '@/lib/describeError'
@@ -314,13 +313,7 @@ export function PharmacistsUsage({ period }: { period?: { from: string; to: stri
       )}
 
       <p className="text-[12px] text-ink-500" data-testid="usage-rule">
-        {snLast ? t('cov.rule') : `${t('usage.rule')} ${t('usage.source')}`}{' '}
-        <Link
-          className="font-semibold text-brand-green-700 underline"
-          to="/pharmacists?view=coverage"
-        >
-          {t('usage.more')}
-        </Link>
+        {snLast ? t('cov.rule') : `${t('usage.rule')} ${t('usage.source')}`}
       </p>
     </section>
   )

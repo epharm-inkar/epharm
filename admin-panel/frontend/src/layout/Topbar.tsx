@@ -13,7 +13,6 @@ import {
 } from '@/ui/icons'
 import { roleLabel, type User } from '@/mocks/fixtures'
 import { useT } from '@/i18n'
-import { PeriodPicker } from './PeriodPicker'
 import { Menu as MenuIcon } from 'lucide-react'
 
 interface TopbarProps {
@@ -78,12 +77,8 @@ export function Topbar({
         </button>
       </div>
 
-      {/* Right: period · role dropdown */}
+      {/* Right: role dropdown. The month picker is gone (owner, 17.12.2026): no page read it. */}
       <div className="ml-auto flex items-center gap-1.5">
-        <div className="hidden sm:block">
-          <PeriodPicker />
-        </div>
-        <span className="mx-1 hidden h-5 w-px bg-ink-200 sm:block" />
         <RolePill
           role={role}
           onRoleSwitch={onRoleSwitch}

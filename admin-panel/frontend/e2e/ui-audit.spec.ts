@@ -13,8 +13,8 @@ import { expect, test } from './fixtures'
 
 const ROUTES = [
   '/dashboard', '/dashboard/pharmacists', '/dashboard/promo-products', '/dashboard/reports',
-  '/promo', '/rules', '/screens', '/pharmacies', '/pharmacists', '/reconcile', '/finance', '/finance/ledger',
-  '/fulfillment', '/lms', '/lift', '/banners', '/storefront', '/settings', '/staff', '/account',
+  '/promo', '/rules', '/screens', '/finance', '/finance/ledger',
+  '/fulfillment', '/lms', '/lms?tab=certificates', '/lift', '/banners', '/settings', '/staff', '/account',
   '/merch/placements', '/merch/tasks', '/merch/inventory', '/merch/staff',
 ]
 
@@ -106,7 +106,7 @@ for (const viewport of VIEWPORTS) {
         await page.setViewportSize({ width: viewport.width, height: viewport.height })
         await page.goto(route)
         await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined)
-        const name = `${viewport.name}${route.replace(/\//g, '-')}`
+        const name = `${viewport.name}${route.replace(/[/?=]/g, '-')}`
         const findings = await audit(page)
         findings.unshift({ rule: 'landed-on', where: new URL(page.url()).pathname, detail: route })
         await record(testInfo, name, findings)

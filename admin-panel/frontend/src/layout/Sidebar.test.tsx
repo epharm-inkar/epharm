@@ -18,7 +18,7 @@ function setup(overrides: Partial<Parameters<typeof Sidebar>[0]> = {}) {
       collapsed={false}
       onToggle={onToggle}
       onContractOpen={onContractOpen}
-      activeTrainingTab="overview"
+      activeTrainingTab="courses"
       onSelectTrainingTab={onSelectTrainingTab}
       user={USERS.damir}
       {...overrides}
@@ -42,17 +42,15 @@ describe('Sidebar — брендинг', () => {
 })
 
 describe('Sidebar — навигация', () => {
-  it('для HQ сохраняет семь групп, управление в отдельном нижнем блоке', () => {
+  it('для HQ: разделы после упрощения 17.12.2026, управление в отдельном нижнем блоке', () => {
     const { container } = setup({ user: USERS.bauyrzhan })
-    ;[
-      'Аналитика',
-      'Мотивация фармацевтов',
-      'Обучение',
-      'Аптеки и товары',
-      'Фармацевты',
-      'Управление',
-    ].forEach((label) => expect(screen.getByRole('button', { name: label })).toBeEnabled())
-    // Merch with no connected section stays in the list, closed and labelled (25.11.2026).
+    ;['Аналитика', 'Мотивация фармацевтов', 'Обучение', 'Экраны и кассы', 'Управление'].forEach(
+      (label) => expect(screen.getByRole('button', { name: label })).toBeEnabled(),
+    )
+    ;['Аптеки и товары', 'Фармацевты'].forEach((label) =>
+      expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument(),
+    )
+    // Merch stays in the list, closed and labelled (owner, 17.12.2026: «неактивным сделай»).
     expect(screen.getByRole('button', { name: 'Мерчендайзинг Не подключено' })).toBeDisabled()
     const bottom = container.querySelector('[aria-label="Управление"]')
     expect(bottom?.querySelector('button')).toHaveTextContent('Управление')
@@ -80,14 +78,8 @@ describe('Sidebar — навигация', () => {
     expect(screen.queryByTestId('contract-widget-empty')).not.toBeInTheDocument()
   })
 
-  it('из AI-экзаменации пункт «Обучение» ведёт на дашборд обучения', async () => {
-    const { onSelectTrainingTab } = setup({ user: USERS.lms, active: 'ai_exam' })
-    await userEvent.click(screen.getByRole('button', { name: 'Обучение' }))
-    expect(onSelectTrainingTab).toHaveBeenCalledWith('overview')
-  })
-
   it('раздел подсвечен, когда открыт любой его пункт; клик ведёт на первый пункт раздела', async () => {
-    const { onSelect } = setup({ active: 'reconcile' })
+    const { onSelect } = setup({ active: 'finance' })
     expect(screen.getByRole('button', { name: 'Мотивация фармацевтов' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -97,15 +89,18 @@ describe('Sidebar — навигация', () => {
     expect(onSelect).toHaveBeenCalledWith('dashboard')
   })
 
-  it('явное серверное право открывает мерч у регионала только через календарь', async () => {
+  it('мерч неактивен даже при явном серверном праве (17.12.2026)', async () => {
     const { onSelect } = setup({
       user: { ...USERS.lms, role: 'REGIONAL_MANAGER' },
       canViewMerchInventory: true,
+      canViewMerchPlacements: true,
       active: 'lms',
     })
     expect(screen.queryByRole('button', { name: 'Мотивация фармацевтов' })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Мерчендайзинг' }))
-    expect(onSelect).toHaveBeenCalledWith('merch_inventory')
+    const merch = screen.getByRole('button', { name: /^Мерчендайзинг/ })
+    expect(merch).toBeDisabled()
+    await userEvent.click(merch)
+    expect(onSelect).not.toHaveBeenCalled()
   })
 })
 

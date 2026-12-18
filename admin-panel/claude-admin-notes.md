@@ -57,16 +57,14 @@ POSM:
   `pharmacist_sales_daily` / `promo_sales_daily`, one job computes both);
 - Promo;
 - Rules;
-- Screens/Banners;
-- Pharmacies;
-- Pharmacists;
-- Reconcile;
-- AI Exam;
-- Finance;
+- Screens/Banners and Internet orders (module «Экраны и кассы»);
+- Finance and Ledger;
 - Lift;
-- LMS;
-- Settings;
-- Storefront.
+- LMS: «Курсы» and «Сертификаты» only (17.12.2026);
+- Settings.
+- Removed from the admin on 17.12.2026 (owner): Pharmacies list, Pharmacists, Reconcile, AI Exam, Storefront, the
+  header month picker; merch is shown inactive. Old links redirect; backend endpoints are kept. Details:
+  `docs/03-admin-panel.md`, «17.12.2026: a simpler admin».
 
 ## Current POSM Facts
 

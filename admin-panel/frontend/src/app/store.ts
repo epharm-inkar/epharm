@@ -27,18 +27,6 @@ const cacheStorage =
 let authAttempt = 0
 let forcedLogoutSubscribed = false
 
-/** Отчётный период (месяц + год). month — 0-11, как в Date.getMonth(). */
-export interface PeriodValue {
-  year: number
-  month: number
-}
-
-/** Текущий месяц по реальной системной дате. */
-export function currentPeriod(): PeriodValue {
-  const d = new Date()
-  return { year: d.getFullYear(), month: d.getMonth() }
-}
-
 export type Lang = 'ru' | 'kk'
 const LANG_KEY = 'epharm.lang'
 
@@ -71,10 +59,6 @@ interface UiState {
   roleSwitcherOpen: boolean
   contractModalOpen: boolean
 
-  // Отчётный период (Topbar PeriodPicker) — единая точка для будущей
-  // фильтрации данных по месяцу. По умолчанию — текущий месяц.
-  period: PeriodValue
-
   // Язык интерфейса (i18n). Персистится в localStorage, применяется live.
   language: Lang
 
@@ -84,7 +68,6 @@ interface UiState {
   logout: () => Promise<void>
   setActiveRole: (user: UserDto) => void
 
-  setPeriod: (p: PeriodValue) => void
   setLanguage: (lang: Lang) => void
 
   // UI actions
@@ -134,7 +117,6 @@ export const useUiStore = create<UiState>((set, get) => ({
   commandPaletteOpen: false,
   roleSwitcherOpen: false,
   contractModalOpen: false,
-  period: currentPeriod(),
   language: loadInitialLang(),
 
   init: () => {
@@ -241,7 +223,6 @@ export const useUiStore = create<UiState>((set, get) => ({
     }
   },
 
-  setPeriod: (p) => set({ period: p }),
 
   setLanguage: (lang) => {
     try {
