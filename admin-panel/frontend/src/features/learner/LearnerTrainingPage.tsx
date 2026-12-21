@@ -2982,8 +2982,8 @@ function OverviewView({
           <div
             className={
               section === 'home'
-                ? 'grid gap-3 sm:grid-cols-2'
-                : 'grid gap-3 sm:grid-cols-2 2xl:grid-cols-3'
+                ? 'grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2'
+                : 'grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 2xl:grid-cols-3'
             }
           >
             {visibleAssignments.map((assignment, index) => {
@@ -3003,7 +3003,7 @@ function OverviewView({
                   key={assignment.id}
                   // Tapping the course opens its page; the button below still goes straight to the next lesson
                   // (29.11.2026: «Когда я нажимаю на курс… почему он не открывается?»).
-                  className="learner-course-card flex cursor-pointer flex-col rounded-[20px] bg-white p-4 shadow-card sm:p-5"
+                  className="learner-course-card flex min-w-0 cursor-pointer flex-col rounded-[20px] bg-white p-4 shadow-card sm:p-5"
                   onClick={(event) => {
                     if ((event.target as HTMLElement).closest('button, a')) return
                     onOpen(assignment)
