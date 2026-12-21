@@ -508,8 +508,6 @@ async function expectSettled(page: Page) {
 const SECTIONS = [
   { path: '/dashboard', name: '10-dashboard', heading: /Аналитика|Дашборд|Обзор/ },
   { path: '/promo', name: '11-promo', heading: /Промо/ },
-  { path: '/pharmacies', name: '12-pharmacies', heading: /Сеть аптек|Аптеки/ },
-  { path: '/pharmacists', name: '13-pharmacists', heading: /Фармацевты/ },
   { path: '/finance', name: '14-finance', heading: /Выплаты|Финансы/ },
 ] as const
 

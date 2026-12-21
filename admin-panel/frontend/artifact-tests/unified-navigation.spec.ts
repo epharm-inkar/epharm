@@ -198,12 +198,12 @@ test('built unified navigation and native calendar preserve protected cells and 
     'Аналитика',
     'Мотивация фармацевтов',
     'Обучение',
-    'Мерчендайзинг',
-    'Аптеки и товары',
-    'Фармацевты',
+    'Экраны и кассы',
     'Управление',
   ])
     await expect(sidebar.getByRole('button', { name, exact: true })).toBeVisible()
+  // Merch stays in the menu, switched off (owner 17.12.2026).
+  await expect(sidebar.getByRole('button', { name: /^Мерчендайзинг/ })).toBeDisabled()
   // Sections are tabs of the open module (25.11.2026); one that is not connected is not offered.
   await expect(sidebar.getByRole('button', { name: /Кабинет производителя/ })).toHaveCount(0)
   await expect(

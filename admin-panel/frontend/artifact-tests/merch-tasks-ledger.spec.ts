@@ -630,8 +630,8 @@ test('personal queue opens its server-selected item rather than a pending review
   await expect(
     page
       .getByRole('complementary', { name: 'Основная навигация' })
-      .getByRole('button', { name: 'Мерчендайзинг', exact: true }),
-  ).toHaveAttribute('aria-current', 'page')
+      .getByRole('button', { name: /^Мерчендайзинг/ }),
+  ).toBeDisabled()
   await page.screenshot({
     path: testInfo.outputPath('personal-task-queue.png'),
     fullPage: true,

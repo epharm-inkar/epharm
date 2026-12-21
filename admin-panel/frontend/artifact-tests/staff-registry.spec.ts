@@ -66,28 +66,6 @@ const test = base.extend<{ blockedRequests: string[] }>({
   }, { auto: true }],
 })
 
-test('built pharmacist registry shows IIN without exposing credentials', async ({ page }) => {
-  await page.goto('/pharmacists')
-  const table = page.getByTestId('pharmacists-table')
-  await expect(table.getByRole('columnheader', { name: 'ИИН', exact: true })).toBeVisible()
-  await expect(table.getByRole('cell', { name: '••••••••0001', exact: true })).toBeVisible()
-  await expect(table.getByRole('cell', { name: pharmacist.iin, exact: true })).toHaveCount(0)
-  expect(await table.textContent()).not.toContain(pharmacist.phone)
-  await page.getByRole('button', { name: 'Показать ИИН и телефоны', exact: true }).click()
-  await expect(table.getByRole('cell', { name: '001201000001', exact: true })).toBeVisible()
-  await expect(table.getByText(pharmacist.phone, { exact: true })).toBeVisible()
-  await expect(table.getByRole('button', { name: 'Сменить пароль', exact: true })).toBeVisible()
-  await expect(table.getByRole('columnheader', { name: /пароль/i })).toHaveCount(0)
-  expect(await page.locator('body').textContent()).not.toContain(pharmacist.password)
-  expect(await page.locator('body').textContent()).not.toContain(pharmacist.passwordHash)
-  await page.getByRole('button', { name: 'Скрыть ИИН и телефоны', exact: true }).click()
-  await expect(table.getByRole('cell', { name: '••••••••0001', exact: true })).toBeVisible()
-  await expect(table.getByRole('cell', { name: pharmacist.iin, exact: true })).toHaveCount(0)
-  await page.getByPlaceholder('Поиск по имени, аптеке, ИИН, телефону').fill('001201000001')
-  await expect(page.getByTestId('pharmacist-row-artifact-staff')).toBeVisible()
-  await page.screenshot({ path: 'test-results/artifact/staff-registry.png', fullPage: true })
-})
-
 test('built connected screens explain RPS status without raw diagnostics', async ({ page }) => {
   await page.goto('/screens')
   const toggle = page.getByTestId('connected-registers-toggle')
