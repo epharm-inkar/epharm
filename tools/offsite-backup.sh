@@ -37,14 +37,28 @@ fi
 }
 
 started="$(date +%s)"
-paths=("$BACKUP_ROOT/postgres" "$BACKUP_ROOT/minio")
+# One restore point per snapshot: the newest archive of each component with its checksum. Copying the whole local
+# directories made every kept weekly and monthly snapshot pin all seven local days, and the 80 GB off-site volume
+# filled on 21.12.2026. Credential-key archives are tiny and never pruned locally, so their whole ring goes along.
+newest_artifact() {
+  local component="$1" pattern="$2" archive
+  archive="$(latest_matching_file "$BACKUP_ROOT/$component" "$pattern")"
+  [[ -n "$archive" && -s "$archive.sha256" ]] || {
+    echo "ERROR: no $component archive with a checksum to copy off-site" >&2; exit 1;
+  }
+  paths+=("$archive" "$archive.sha256")
+}
+paths=()
+newest_artifact postgres 'epharm-postgres-*.dump.gz'
+newest_artifact minio 'epharm-minio-*.tar.gz'
 if [[ "${BACKUP_PRIVATE_FILES_REQUIRED:-false}" == true ]]; then
   for component in native-files credential-keys; do
     archive="$(latest_matching_file "$BACKUP_ROOT/$component" "epharm-$component-*.tar.gz")"
     [[ -n "$archive" ]] || { echo 'ERROR: required private snapshot is missing' >&2; exit 1; }
     python3 "$SCRIPT_DIR/ops/private_backup.py" verify --kind "$component" --archive "$archive" >/dev/null
-    paths+=("$BACKUP_ROOT/$component")
   done
+  newest_artifact native-files 'epharm-native-files-*.tar.gz'
+  paths+=("$BACKUP_ROOT/credential-keys")
 fi
 # RESTIC_SFTP_COMMAND is our ops setting, not a native restic environment variable.
 # Pass it explicitly using restic's documented transport option, preserving one argv.
@@ -53,9 +67,11 @@ if [[ -n "${RESTIC_SFTP_COMMAND:-}" ]]; then
   restic_options+=(-o "sftp.command=$RESTIC_SFTP_COMMAND")
 fi
 restic "${restic_options[@]}" snapshots --json >/dev/null 2>&1 || restic "${restic_options[@]}" init
-restic "${restic_options[@]}" backup "${paths[@]}" --tag epharm-production
+# The file names change every day, so snapshots are grouped by tag, not by path: grouped by path, every change of the
+# path set started a group of its own that kept its last 30 daily snapshots forever (16 from October on 21.12.2026).
+restic "${restic_options[@]}" backup "${paths[@]}" --tag epharm-production --group-by host,tags
 restic "${restic_options[@]}" forget --prune \
-  --tag epharm-production \
+  --tag epharm-production --group-by host,tags \
   --keep-daily "${RESTIC_KEEP_DAILY:-30}" \
   --keep-weekly "${RESTIC_KEEP_WEEKLY:-8}" \
   --keep-monthly "${RESTIC_KEEP_MONTHLY:-12}"

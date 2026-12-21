@@ -95,14 +95,37 @@ if '--entrypoint' in args:
         for path in (dump, archive):
             self.write(Path(str(path) + '.sha256'), f'{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n'.encode())
 
-    def test_real_private_producer_offsite_covers_four_separate_roots(self):
-        self.classic_backups()
+    def offsite_calls(self):
         self.run_script('offsite-backup.sh')
         calls = [json.loads(value) for value in self.events.read_text().splitlines()]
-        backup = next(value for value in calls if value[0] == 'backup')
-        for kind in ('postgres', 'minio', 'native-files', 'credential-keys'):
-            self.assertIn(str(self.backups / kind), backup)
+        return next(value for value in calls if value[0] == 'backup'), next(value for value in calls if value[0] == 'forget')
+
+    def test_real_private_producer_offsite_covers_four_separate_roots(self):
+        self.classic_backups()
+        backup, _ = self.offsite_calls()
+        for kind, pattern in (('postgres', '*.dump.gz'), ('minio', '*.tar.gz'), ('native-files', '*.tar.gz')):
+            archive = next((self.backups / kind).glob(pattern))
+            self.assertIn(str(archive), backup)
+            self.assertIn(str(archive) + '.sha256', backup)
+        self.assertIn(str(self.backups / 'credential-keys'), backup)
         self.assertEqual(len(list((self.backups / 'credential-keys').glob('*.tar.gz'))), 1)
+
+    def test_offsite_copies_only_the_newest_restore_point_and_keeps_retention_by_tag(self):
+        self.classic_backups()
+        old = self.backups / 'postgres' / 'epharm-postgres-20261029T010000Z.dump.gz'
+        self.write(old, gzip.compress(b'PGDMP older')); self.write(Path(str(old) + '.sha256'), b'older\n')
+        backup, forget = self.offsite_calls()
+        self.assertNotIn(str(old), backup)
+        self.assertIn(str(self.backups / 'postgres' / 'epharm-postgres-20261030T010000Z.dump.gz'), backup)
+        self.assertNotIn(str(self.backups / 'postgres'), backup)
+        for call in (backup, forget):
+            self.assertEqual(call[call.index('--group-by') + 1], 'host,tags')
+
+    def test_offsite_refuses_an_archive_without_its_checksum(self):
+        self.classic_backups()
+        next((self.backups / 'minio').glob('*.sha256')).unlink()
+        self.run_script('offsite-backup.sh', False)
+        self.assertFalse(self.events.exists())
 
     def test_missing_or_corrupt_private_artifact_prevents_all_offsite_calls(self):
         self.classic_backups()

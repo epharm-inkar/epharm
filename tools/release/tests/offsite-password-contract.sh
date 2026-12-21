@@ -4,6 +4,10 @@ source_root="$(cd "$(dirname "$0")/../../.." && pwd)"
 test_root="$(mktemp -d "${TMPDIR:-/tmp}/epharm-offsite-contract.XXXXXXXX")"
 trap 'rm -rf -- "$test_root"' EXIT
 mkdir -p "$test_root/bin" "$test_root/backups/postgres" "$test_root/backups/minio"
+for artifact in postgres/epharm-postgres-20261221T000000Z.dump.gz minio/epharm-minio-20261221T000000Z.tar.gz; do
+  printf 'fixture\n' > "$test_root/backups/$artifact"
+  printf 'fixture\n' > "$test_root/backups/$artifact.sha256"
+done
 printf 'fixture-only-password\n' > "$test_root/password"
 cp "$source_root/tools/release/tests/fixtures/fake-restic.sh" "$test_root/bin/restic"
 chmod +x "$test_root/bin/restic"
