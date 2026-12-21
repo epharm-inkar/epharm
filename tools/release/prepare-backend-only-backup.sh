@@ -59,10 +59,12 @@ cleanup() {
   if [[ -d "$stage" ]]; then rm -rf -- "$stage"; fi
 }
 trap cleanup EXIT INT TERM
-cp -p "$RELEASE_ROOT/.env.prod" "$stage/env.prod"
-cp -p "$RELEASE_ROOT/.release.env" "$stage/release.env"
-cp -p "$RELEASE_ROOT/docker-compose.prod.yml" "$stage/docker-compose.prod.yml"
-cp -p "$RELEASE_ROOT/Caddyfile" "$stage/Caddyfile"
+# Keep mode and times, not the owner: the nightly retention accepts only caller-owned bundle files, and the live
+# docker-compose.prod.yml belongs to the deploy user (21.12.2026: such bundles failed every backup run since 18.12).
+cp --preserve=mode,timestamps "$RELEASE_ROOT/.env.prod" "$stage/env.prod"
+cp --preserve=mode,timestamps "$RELEASE_ROOT/.release.env" "$stage/release.env"
+cp --preserve=mode,timestamps "$RELEASE_ROOT/docker-compose.prod.yml" "$stage/docker-compose.prod.yml"
+cp --preserve=mode,timestamps "$RELEASE_ROOT/Caddyfile" "$stage/Caddyfile"
 chmod 600 "$stage"/*
 
 # The dump and the two image archives read different things, so they run at the same time: about a minute less per
