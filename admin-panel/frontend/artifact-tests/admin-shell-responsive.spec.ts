@@ -106,6 +106,10 @@ test('390px HQ uses a closing drawer and resets it after navigation', async ({
   await page.getByRole('button', { name: 'Открыть основную навигацию' }).click()
   const navigation = page.locator('aside[aria-label="Основная навигация"]')
   await expect(navigation).toHaveCSS('visibility', 'visible')
+  // The screens page itself is not under test here: its reads answer empty.
+  await page.route('**/api/admin/screens/**', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ status: 404, json: {} }) : route.fallback(),
+  )
   await page.getByRole('button', { name: 'Экраны и кассы', exact: true }).click()
   await expect(page).toHaveURL(/\/screens$/)
   await expect(navigation).toHaveCSS('visibility', 'hidden')
