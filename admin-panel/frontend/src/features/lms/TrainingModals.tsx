@@ -177,10 +177,13 @@ export function CreateProgramModal({
   canPublish = true,
   canConfigureBonus = true,
   canUpload = true,
+  initialCourseId = '',
 }: CommonModalProps & {
   courses: CourseDto[]
   program?: TrainingProgramDto | null
   mode?: 'create' | 'edit' | 'duplicate'
+  /** The course card opens the settings of a course that has none yet (18.12.2026). */
+  initialCourseId?: string
   canPublish?: boolean
   canConfigureBonus?: boolean
   canUpload?: boolean
@@ -190,7 +193,11 @@ export function CreateProgramModal({
   const update = useUpdateTrainingProgram()
   const uploadCover = useUploadTrainingProgramCover()
   const [name, setName] = useState(() =>
-    program ? (mode === 'duplicate' ? `${program.name} (копия)` : program.name) : '',
+    program
+      ? mode === 'duplicate'
+        ? `${program.name} (копия)`
+        : program.name
+      : (courses.find((course) => course.id === initialCourseId)?.title ?? ''),
   )
   const [shortDescription, setShortDescription] = useState(() => program?.shortDescription ?? '')
   const [description, setDescription] = useState(() => program?.description ?? '')
@@ -206,7 +213,7 @@ export function CreateProgramModal({
   const [formats, setFormats] = useState<TrainingFormat[]>(() =>
     program ? [...program.allowedFormats] : ['online'],
   )
-  const [courseId, setCourseId] = useState(() => program?.onlineCourseId ?? '')
+  const [courseId, setCourseId] = useState(() => program?.onlineCourseId ?? initialCourseId)
   const [normativeDays, setNormativeDays] = useState(() => String(program?.normativeDays ?? 14))
   const [passingScore, setPassingScore] = useState(() => String(program?.passingScore ?? 80))
   const [maxAttempts, setMaxAttempts] = useState(() => String(program?.maxAttempts ?? 3))
@@ -1129,15 +1136,18 @@ export function AssignTrainingModal({
   events,
   pharmacists,
   initialPharmacistIds = [],
+  initialProgramId = '',
 }: CommonModalProps & {
   programs: TrainingProgramDto[]
   events: OfflineEventDto[]
   pharmacists: PharmacistDto[]
   initialPharmacistIds?: string[]
+  /** «Назначить» on a course card opens the modal on that course (18.12.2026). */
+  initialProgramId?: string
 }) {
   const toast = useToast()
   const assign = useCreateTrainingAssignments()
-  const [programId, setProgramId] = useState('')
+  const [programId, setProgramId] = useState(initialProgramId)
   const [format, setFormat] = useState<TrainingFormat>('online')
   const [eventId, setEventId] = useState('')
   const [startsAt, setStartsAt] = useState('')

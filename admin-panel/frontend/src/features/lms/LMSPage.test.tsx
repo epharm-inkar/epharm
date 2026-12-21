@@ -6,10 +6,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { ToastHost } from '@/ui'
 import type {
   CourseDto,
-  EventParticipantDto,
   OfflineEventDto,
   PharmacistDto,
   TrainingAssignmentDto,
+  TrainingCertificateDto,
   TrainingDashboardDto,
   TrainingProgramDto,
 } from '@/lib/api-types'
@@ -300,21 +300,6 @@ const assignment: TrainingAssignmentDto = {
   updatedAt: '2026-08-01T08:00:00Z',
 }
 
-const participant: EventParticipantDto = {
-  id: 'participant-1',
-  eventId: offlineEvent.id,
-  assignmentId: 'assignment-1',
-  pharmacistId: pharmacist.id,
-  pharmacistName: pharmacist.name,
-  pharmacyName: pharmacist.pharmacyName,
-  status: 'registered',
-  registeredAt: '2026-08-01T08:00:00Z',
-  checkedInAt: null,
-  checkMethod: null,
-  trainerComment: null,
-  score: null,
-}
-
 beforeEach(() => {
   vi.clearAllMocks()
   Object.assign(exportCaps, {
@@ -381,30 +366,27 @@ beforeEach(() => {
   lmsHooks.downloadTrainingAssignments.mockResolvedValue(new Blob(['report']))
 })
 
-describe('new XLSX does not expand legacy training list or CSV access', () => {
-  it.each(['assignments', 'results'] as const)(
-    'keeps %s export separately usable when the old dashboard/list is denied',
-    (tab) => {
-      exportCaps.canExportTrainingAssignments = true
-      exportCaps.canExportTrainingResults = true
-      lmsHooks.useTrainingDashboard.mockReturnValue({
-        data: undefined,
-        isLoading: false,
-        isError: true,
-        error: new Error('Список не подключён к этим правам'),
-        refetch: vi.fn(),
-      })
-      renderPage(`/lms?tab=${tab}`)
-      expect(screen.getByText('Не удалось загрузить раздел обучения')).toBeInTheDocument()
-      expect(
-        screen.getByRole('button', {
-          name: tab === 'assignments' ? 'Excel: назначения' : 'Excel: результаты',
-        }),
-      ).toBeEnabled()
-      expect(screen.queryByRole('button', { name: 'CSV', exact: true })).not.toBeInTheDocument()
-    },
-  )
-})
+function certificate(
+  overrides: Partial<TrainingCertificateDto> = {},
+): TrainingCertificateDto {
+  return {
+    id: 'certificate-1',
+    number: 'EPH-2026-0001',
+    assignmentId: assignment.id,
+    pharmacistId: pharmacist.id,
+    pharmacistName: pharmacist.name,
+    programName: program.name,
+    format: 'online',
+    issuedAt: '2026-11-04T08:00:00Z',
+    expiresAt: null,
+    score: 90,
+    signerName: 'Руководитель учебного центра',
+    status: 'valid',
+    verificationToken: 'certificate-token',
+    pdfUrl: null,
+    ...overrides,
+  }
+}
 
 function renderPage(initialEntry = '/lms') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -420,7 +402,7 @@ function renderPage(initialEntry = '/lms') {
 }
 
 describe('Обучение — операционный раздел', () => {
-  it('MANAGED create-only открывает создание, не выдавая редактирование или публикацию', async () => {
+  it('MANAGED create-only открывает курс фармацевтам, не выдавая настройки или публикацию', async () => {
     exportCaps.data = { managed: true, trainingActions: { 'programs.create': true } }
     lmsHooks.useTrainingDashboard.mockReturnValue(
       queryResult({
@@ -428,24 +410,21 @@ describe('Обучение — операционный раздел', () => {
         capabilities: { ...dashboard.capabilities, canManagePrograms: false },
       }),
     )
-    renderPage('/lms?tab=programs')
-    expect(screen.getByRole('button', { name: 'Новая программа' })).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Редактировать программу' }),
-    ).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Создать копию' })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Новая программа' }))
+    lmsHooks.useTrainingPrograms.mockReturnValue(queryResult([] as TrainingProgramDto[]))
+    renderPage()
+    expect(screen.queryByRole('button', { name: 'Настройки' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Открыть фармацевтам' }))
     expect(screen.getByRole('combobox', { name: 'Статус программы' })).toBeDisabled()
   })
 
-  it('MANAGED edit-only может редактировать черновик, но не создавать и не публиковать', () => {
+  it('MANAGED edit-only правит настройки черновика, но не открывает новые курсы и не создаёт курсы', () => {
     exportCaps.data = { managed: true, trainingActions: { 'programs.edit': true } }
     lmsHooks.useTrainingPrograms.mockReturnValue(queryResult([{ ...program, status: 'draft' }]))
-    renderPage('/lms?tab=programs')
-    expect(screen.getByRole('button', { name: 'Редактировать программу' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Новая программа' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Опубликовать' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Создать копию' })).not.toBeInTheDocument()
+    renderPage()
+    expect(screen.getByRole('button', { name: 'Настройки' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Открыть фармацевтам' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Новый курс' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Назначить' })).not.toBeInTheDocument()
   })
 
   it('upload-only загружает материал существующего урока без скрытого PATCH содержания', async () => {
@@ -479,135 +458,40 @@ describe('Обучение — операционный раздел', () => {
     expect(edit).not.toHaveBeenCalled()
   })
 
-  it.each([
-    [{ 'assignments.assign': true }, true, false],
-    [{ 'assignments.change_format': true }, false, true],
-  ] as const)('разделяет назначение и смену формата у MANAGED: %j', (actions, create, change) => {
-    exportCaps.data = { managed: true, trainingActions: actions }
-    lmsHooks.useTrainingAssignmentPage.mockReturnValue(
-      queryResult({ items: [assignment], total: 1, page: 0, size: 25, totalPages: 1 }),
-    )
-    renderPage('/lms?tab=assignments')
-    expect(!!screen.queryByRole('button', { name: 'Назначить обучение' })).toBe(create)
-    expect(!!screen.queryByRole('button', { name: 'Сменить формат' })).toBe(change)
-  })
-
   it('не применяет закэшированные MANAGED actions до свежей загрузки прав', () => {
     exportCaps.data = { managed: true, trainingActions: { 'programs.create': true } }
     exportCaps.isFetchedAfterMount = false
-    renderPage('/lms?tab=programs')
-    expect(screen.queryByRole('button', { name: 'Новая программа' })).not.toBeInTheDocument()
-  })
-
-  it.each(['assignments', 'analytics'])(
-    'для MANAGED предлагает только отдельный Excel, без CSV fallback: %s',
-    (tab) => {
-      exportCaps.data = { managed: true }
-      renderPage(`/lms?tab=${tab}`)
-      expect(screen.queryByRole('button', { name: /CSV/ })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Excel: назначения' })).toBeDisabled()
-      expect(screen.getByText('Нет права на эту выгрузку Excel')).toBeInTheDocument()
-      expect(lmsHooks.downloadTrainingAssignments).not.toHaveBeenCalled()
-    },
-  )
-
-  it('не возвращает CSV по старым данным LEGACY до свежего подтверждения сервера', () => {
-    exportCaps.isFetchedAfterMount = false
-    renderPage('/lms?tab=assignments')
-    expect(screen.queryByRole('button', { name: 'CSV', exact: true })).not.toBeInTheDocument()
-  })
-
-  it.each(['overview', 'analytics'])(
-    'не превращает скрытый финансовый итог в ноль на вкладке %s даже для HQ',
-    (tab) => {
-      lmsHooks.useTrainingDashboard.mockReturnValue(
-        queryResult({ ...dashboard, rewardsIssued: null }),
-      )
-      renderPage(`/lms?tab=${tab}`)
-      expect(screen.getByText('Нет доступа')).toBeInTheDocument()
-      expect(screen.queryByText('2 250 ₸')).not.toBeInTheDocument()
-    },
-  )
-
-  it('показывает настоящий нулевой итог отдельно от отсутствия финансового доступа', () => {
-    lmsHooks.useTrainingDashboard.mockReturnValue(queryResult({ ...dashboard, rewardsIssued: 0 }))
+    lmsHooks.useTrainingPrograms.mockReturnValue(queryResult([] as TrainingProgramDto[]))
     renderPage()
-    expect(screen.getByText('0 ₸')).toBeInTheDocument()
-    expect(screen.queryByText('Нет доступа')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Открыть фармацевтам' })).not.toBeInTheDocument()
   })
 
-  it('рисует прохождение по каждой программе (27.11.2026)', () => {
-    lmsHooks.useTrainingAssignments.mockReturnValue(
+  it('карточка курса: доля прошедших крупно, сертификаты и бонус (17.12.2026)', () => {
+    lmsHooks.useTrainingCertificates.mockReturnValue(
       queryResult([
-        assignment,
-        { ...assignment, id: 'assignment-done', status: 'completed' },
-        { ...assignment, id: 'assignment-cancelled', status: 'cancelled' },
-      ] as TrainingAssignmentDto[]),
+        certificate({ id: 'c-1', issuedAt: new Date().toISOString() }),
+        certificate({ id: 'c-2', issuedAt: '2026-01-04T08:00:00Z' }),
+        certificate({ id: 'c-3', programName: 'Другой курс' }),
+      ]),
     )
     renderPage()
-    const chart = screen.getByTestId('training-program-progress')
-    expect(within(chart).getByText('Прохождение по программам')).toBeInTheDocument()
-    expect(within(chart).getByText(program.name)).toBeInTheDocument()
-    expect(within(chart).getByText(/завершили 1 из 2 · 50%/)).toBeInTheDocument()
-    expect(
-      within(chart).getByRole('img', {
-        name: `${program.name}: завершено 1, в процессе 0, не начато 1, просрочено 0 из 2`,
-      }),
-    ).toBeInTheDocument()
-  })
-
-  it('без назначений график прохождения не показывается', () => {
-    renderPage()
-    expect(screen.queryByTestId('training-program-progress')).not.toBeInTheDocument()
-  })
-
-  it('показывает сводные показатели', () => {
-    renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: 'Обучение' })).toBeInTheDocument()
-    expect(screen.getByText('Активные программы')).toBeInTheDocument()
-    expect(screen.getByText('30%')).toBeInTheDocument()
-    expect(screen.getByText('2 250 ₸')).toBeInTheDocument()
-  })
-
-  it('в учебном workspace получает активный раздел из URL и показывает одну навигацию вкладками', async () => {
-    useUiStore.setState({ authedUser: USERS.lms })
-    const user = userEvent.setup()
-
-    renderPage('/lms?tab=programs')
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Программы' })).toBeInTheDocument()
-    expect(screen.getByTestId('training-programs-table')).toBeInTheDocument()
-    // The sidebar has no training submenu any more: the page tabs are the only navigation.
-    expect(screen.getByRole('button', { name: 'Программы' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
-    expect(screen.queryByRole('button', { name: 'Посещаемость' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Ещё/ }))
-    await user.click(screen.getByRole('menuitem', { name: /Посещаемость/ }))
-    expect(screen.getByRole('button', { name: 'Посещаемость' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    const card = screen.getByTestId('course-card')
+    expect(within(card).getByRole('heading', { name: 'Основы категории' })).toBeInTheDocument()
+    expect(within(card).getByText('40%')).toBeInTheDocument()
+    expect(within(card).getByText('прошли · 4 из 10')).toBeInTheDocument()
+    expect(within(card).getByText('Сертификатов 2 · за неделю +1')).toBeInTheDocument()
+    expect(within(card).getByText(/бонус 750/)).toBeInTheDocument()
+    expect(within(card).getByText('Идёт')).toBeInTheDocument()
+    // The removed sections are not on the page any more.
+    ;['Дашборд', 'Программы', 'Назначения', 'Ещё'].forEach((name) =>
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument(),
     )
   })
 
-  it('неизвестный учебный URL безопасно возвращает на дашборд', () => {
-    useUiStore.setState({ authedUser: USERS.lms })
-
-    renderPage('/lms?tab=unknown')
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Дашборд обучения' })).toBeInTheDocument()
-    expect(screen.getByText('Активные программы')).toBeInTheDocument()
-  })
-
-  it('открывает реестр программ и показывает маршрут', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(screen.getByRole('button', { name: 'Программы' }))
-    expect(screen.getByTestId('training-programs-table')).toBeInTheDocument()
-    expect(screen.getByText('Кардиология: продукты INKAR')).toBeInTheDocument()
-    expect(screen.getAllByText('Онлайн-курс')).not.toHaveLength(0)
-    expect(screen.getByText('выполнили 4 из 10')).toBeInTheDocument()
+  it('старые ссылки на убранные вкладки открывают курсы', () => {
+    renderPage('/lms?tab=assignments')
+    expect(screen.getByRole('heading', { level: 1, name: 'Курсы' })).toBeInTheDocument()
+    expect(screen.getByTestId('course-cards')).toBeInTheDocument()
   })
 
   it('предлагает шаблон и проверяет Excel до создания курса', async () => {
@@ -639,7 +523,6 @@ describe('Обучение — операционный раздел', () => {
   it('открывает содержание онлайн-курса и показывает видеоуроки', async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('button', { name: 'Онлайн-курсы' }))
     await user.click(screen.getByRole('button', { name: 'Основы категории' }))
 
     expect(screen.getByTestId('course-editor')).toBeInTheDocument()
@@ -656,7 +539,6 @@ describe('Обучение — операционный раздел', () => {
   it('позволяет выбрать все поддерживаемые аудиовложения урока', async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('button', { name: 'Онлайн-курсы' }))
     await user.click(screen.getByRole('button', { name: 'Основы категории' }))
     await user.click(screen.getByRole('button', { name: 'Редактировать урок Введение' }))
 
@@ -696,7 +578,6 @@ describe('Обучение — операционный раздел', () => {
     lmsHooks.useCreateCourseLesson.mockReturnValue(mutationResult(vi.fn(), createLesson))
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('button', { name: 'Онлайн-курсы' }))
     await user.click(screen.getByRole('button', { name: 'Основы категории' }))
     await user.click(screen.getByRole('button', { name: 'Добавить урок' }))
 
@@ -816,7 +697,6 @@ describe('Обучение — операционный раздел', () => {
   it('показывает прикрепленные материалы в редакторе урока', async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('button', { name: 'Онлайн-курсы' }))
     await user.click(screen.getByRole('button', { name: 'Основы категории' }))
     await user.click(screen.getByRole('button', { name: /1\. Введение/ }))
 
@@ -843,7 +723,6 @@ describe('Обучение — операционный раздел', () => {
     )
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('button', { name: 'Онлайн-курсы' }))
     await user.click(screen.getByRole('button', { name: 'Основы категории' }))
 
     expect(screen.getByTestId('course-editor')).toBeInTheDocument()
@@ -851,7 +730,7 @@ describe('Обучение — операционный раздел', () => {
     expect(screen.queryByRole('button', { name: 'Сохранить курс' })).not.toBeInTheDocument()
   })
 
-  it('скрывает управляющие действия для роли только на чтение', async () => {
+  it('скрывает управляющие действия для роли только на чтение', () => {
     useUiStore.setState({ authedUser: USERS.bauyrzhan })
     lmsHooks.useTrainingDashboard.mockReturnValue(
       queryResult({
@@ -869,19 +748,15 @@ describe('Обучение — операционный раздел', () => {
         },
       }),
     )
-    const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('button', { name: 'Программы' }))
-    expect(screen.queryByRole('button', { name: 'Новая программа' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Приостановить' })).not.toBeInTheDocument()
+    ;['Новый курс', 'Настройки', 'Назначить', 'Открыть фармацевтам'].forEach((name) =>
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('button', { name: 'Уроки' })).toBeInTheDocument()
     expect(screen.getByTestId('training-read-only')).toHaveTextContent('Только просмотр')
     // рядом с плашкой стоит «?»: почему нельзя править и кто может
     expect(screen.getByRole('button', { name: 'Что это? Только просмотр' })).toHaveAccessibleDescription(
       /Править могут системный администратор и руководитель обучения/,
-    )
-    // и «?» у заголовка: что такое программа, онлайн-курс и назначение
-    expect(screen.getByRole('button', { name: 'Что это? Обучение' })).toHaveAccessibleDescription(
-      /Назначение: программа, выданная конкретному фармацевту, со сроком/,
     )
   })
 
@@ -915,7 +790,7 @@ describe('Обучение — операционный раздел', () => {
     const user = userEvent.setup()
     renderPage('/lms?tab=certificates')
 
-    await user.click(screen.getByRole('button', { name: 'Редактор сертификата' }))
+    await user.click(screen.getByRole('button', { name: 'Вид сертификата' }))
     const dialog = screen.getByRole('dialog', { name: 'Редактор сертификата' })
     expect(within(dialog).getByTestId('certificate-preview')).toHaveTextContent(program.name)
     expect(within(dialog).getByText('QR-код появится на выданном сертификате')).toBeInTheDocument()
@@ -939,62 +814,104 @@ describe('Обучение — операционный раздел', () => {
     )
   })
 
-  it('явно показывает отсутствие оценки в выданном сертификате', () => {
+  it('явно показывает отсутствие оценки и время выдачи сертификата', () => {
     lmsHooks.useTrainingCertificates.mockReturnValue(
-      queryResult([
-        {
-          id: 'certificate-1',
-          number: 'EPH-2026-0001',
-          assignmentId: assignment.id,
-          pharmacistId: pharmacist.id,
-          pharmacistName: pharmacist.name,
-          programName: program.name,
-          format: 'online',
-          issuedAt: '2026-11-04T08:00:00Z',
-          expiresAt: null,
-          score: null,
-          signerName: 'Руководитель учебного центра',
-          status: 'valid',
-          verificationToken: 'certificate-token',
-          pdfUrl: '/api/public/training/certificates/certificate-token/pdf',
-        },
-      ]),
+      queryResult([certificate({ issuedAt: '2026-11-04T08:00:00Z', score: null })]),
     )
-
     renderPage('/lms?tab=certificates')
-
-    expect(screen.getByText('Без оценки')).toBeInTheDocument()
+    const table = screen.getByTestId('training-certificates-table')
+    expect(within(table).getByText('—')).toBeInTheDocument()
     // Не только дата, но и время выдачи (27.11.2026).
-    expect(screen.getByText(/^04\.11\.2026, \d{2}:\d{2}$/)).toBeInTheDocument()
+    expect(within(table).getByText(/^04\.11\.2026, \d{2}:\d{2}$/)).toBeInTheDocument()
   })
 
-  it('показывает срок действия и статус сертификата, как обещает подзаголовок', () => {
+  it('помечает недействительный сертификат рядом с номером', () => {
     lmsHooks.useTrainingCertificates.mockReturnValue(
       queryResult([
-        {
-          id: 'certificate-2',
-          number: 'EPH-2026-0002',
-          assignmentId: assignment.id,
-          pharmacistId: pharmacist.id,
-          pharmacistName: pharmacist.name,
-          programName: program.name,
-          format: 'online',
-          issuedAt: '2024-11-04T08:00:00Z',
-          expiresAt: '2025-11-04T08:00:00Z',
-          score: 90,
-          signerName: 'Руководитель учебного центра',
-          status: 'expired',
-          verificationToken: 'certificate-token-2',
-          pdfUrl: null,
-        },
+        certificate({ id: 'c-2', number: 'EPH-2026-0002', status: 'expired', score: 90 }),
+        certificate({ id: 'c-3', number: 'EPH-2026-0003' }),
       ]),
     )
     renderPage('/lms?tab=certificates')
     const table = screen.getByTestId('training-certificates-table')
-    expect(within(table).getByRole('columnheader', { name: 'Действителен до' })).toBeInTheDocument()
-    expect(within(table).getByRole('columnheader', { name: 'Статус' })).toBeInTheDocument()
-    expect(within(table).getByText('04.11.2025')).toBeInTheDocument()
-    expect(within(table).getByText('Срок истёк')).toBeInTheDocument()
+    expect(within(table).getAllByText('Срок истёк')).toHaveLength(1)
+    expect(within(table).queryByText('Действителен')).not.toBeInTheDocument()
+  })
+
+  it('умный поиск сертификата: номер, фамилия, курс, дата; фильтры и страницы по 25', async () => {
+    const many = Array.from({ length: 30 }, (_, index) =>
+      certificate({
+        id: `c-${index}`,
+        number: `EPH-2026-${String(index + 1).padStart(4, '0')}`,
+        pharmacistName: index === 7 ? 'Ерлан Жумабаев' : pharmacist.name,
+        programName: index < 5 ? 'Пожарная безопасность' : program.name,
+        issuedAt: index === 3 ? '2026-10-15T08:00:00Z' : '2026-11-04T08:00:00Z',
+      }),
+    )
+    lmsHooks.useTrainingCertificates.mockReturnValue(queryResult(many))
+    const user = userEvent.setup()
+    renderPage('/lms?tab=certificates')
+    const rows = () =>
+      within(screen.getByTestId('training-certificates-table')).getAllByRole('row').length - 1
+    expect(rows()).toBe(25)
+    expect(screen.getByTestId('certificates-range')).toHaveTextContent('1–25 из 30')
+    await user.click(screen.getByRole('button', { name: 'Следующая страница' }))
+    expect(rows()).toBe(5)
+
+    const search = screen.getByPlaceholderText('Номер, фармацевт, курс или дата выдачи')
+    await user.type(search, 'eph-2026-0012')
+    await waitFor(() => expect(rows()).toBe(1))
+    await user.clear(search)
+    await user.type(search, 'жумабаев')
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('training-certificates-table')).getByText('Ерлан Жумабаев'),
+      ).toBeInTheDocument(),
+    )
+    // The phone list shows the same page of results.
+    expect(
+      within(screen.getByTestId('training-certificates-list')).getByText('Ерлан Жумабаев'),
+    ).toBeInTheDocument()
+    expect(rows()).toBe(1)
+    await user.clear(search)
+    await user.type(search, '15.10.2026')
+    await waitFor(() => expect(rows()).toBe(1))
+    await user.clear(search)
+    await user.type(search, 'пожарная 0004')
+    await waitFor(() => expect(rows()).toBe(1))
+    await user.clear(search)
+
+    await user.selectOptions(screen.getByLabelText('Курс'), 'Пожарная безопасность')
+    await waitFor(() => expect(rows()).toBe(5))
+    await user.type(search, 'нет такого')
+    expect(await screen.findByText('Ничего не нашлось')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Сбросить поиск' }))
+    await waitFor(() => expect(rows()).toBe(25))
+  })
+
+  it('сортировка сертификатов по заголовку: по убыванию, по возрастанию, выключена', async () => {
+    lmsHooks.useTrainingCertificates.mockReturnValue(
+      queryResult([
+        certificate({ id: 'a', number: 'EPH-B', score: 70 }),
+        certificate({ id: 'b', number: 'EPH-A', score: 95 }),
+        certificate({ id: 'c', number: 'EPH-C', score: 80 }),
+      ]),
+    )
+    const user = userEvent.setup()
+    renderPage('/lms?tab=certificates')
+    const numbers = () =>
+      within(screen.getByTestId('training-certificates-table'))
+        .getAllByText(/^EPH-[ABC]$/)
+        .map((cell) => cell.textContent)
+    const score = screen.getByRole('button', { name: 'Балл' })
+    await user.click(score)
+    expect(numbers()).toEqual(['EPH-A', 'EPH-C', 'EPH-B'])
+    expect(screen.getByRole('columnheader', { name: /Балл/ })).toHaveAttribute('aria-sort', 'descending')
+    await user.click(score)
+    expect(numbers()).toEqual(['EPH-B', 'EPH-C', 'EPH-A'])
+    await user.click(score)
+    expect(numbers()).toEqual(['EPH-B', 'EPH-A', 'EPH-C'])
+    expect(screen.getByRole('columnheader', { name: /Балл/ })).toHaveAttribute('aria-sort', 'none')
   })
 
   it('учебная роль не запрашивает реестр аптек HQ', () => {
@@ -1012,20 +929,25 @@ describe('Обучение — операционный раздел', () => {
       }),
     )
     renderPage('/lms?tab=certificates')
-    expect(screen.queryByRole('button', { name: 'Редактор сертификата' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Вид сертификата' })).not.toBeInTheDocument()
   })
 
-  it('создаёт программу с выбранным форматом', async () => {
+  it('открывает курс фармацевтам: настройки с этим курсом и его названием', async () => {
     const mutate = vi.fn()
     lmsHooks.useCreateTrainingProgram.mockReturnValue(mutationResult(mutate))
+    lmsHooks.useTrainingPrograms.mockReturnValue(queryResult([] as TrainingProgramDto[]))
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('button', { name: 'Программы' }))
-    await user.click(screen.getByRole('button', { name: 'Новая программа' }))
-    await user.type(screen.getByLabelText('Название'), 'Новая программа')
+    expect(screen.getByText('Не открыт фармацевтам')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Открыть фармацевтам' }))
+    expect(screen.getByLabelText('Название')).toHaveValue(course.title)
     await user.click(screen.getByRole('button', { name: 'Создать программу' }))
     expect(mutate).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Новая программа', allowedFormats: ['online'] }),
+      expect.objectContaining({
+        name: course.title,
+        allowedFormats: ['online'],
+        onlineCourseId: course.id,
+      }),
       expect.any(Object),
     )
   })
@@ -1035,8 +957,7 @@ describe('Обучение — операционный раздел', () => {
     lmsHooks.useUpdateTrainingProgram.mockReturnValue(mutationResult(mutate))
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('button', { name: 'Программы' }))
-    await user.click(screen.getByRole('button', { name: 'Редактировать программу' }))
+    await user.click(screen.getByRole('button', { name: 'Настройки' }))
     expect(screen.getByRole('dialog', { name: 'Редактировать программу' })).toBeInTheDocument()
     await user.clear(screen.getByLabelText('Название'))
     await user.type(screen.getByLabelText('Название'), 'Кардиология 2.0')
@@ -1064,9 +985,9 @@ describe('Обучение — операционный раздел', () => {
     lmsHooks.useUploadTrainingProgramCover.mockReturnValue(mutationResult(upload))
     lmsHooks.useUpdateTrainingProgram.mockReturnValue(mutationResult(update))
     const user = userEvent.setup()
-    renderPage('/lms?tab=programs')
+    renderPage()
 
-    await user.click(screen.getByRole('button', { name: 'Редактировать программу' }))
+    await user.click(screen.getByRole('button', { name: 'Настройки' }))
     const dialog = screen.getByRole('dialog', { name: 'Редактировать программу' })
     const file = new File(['png'], 'cover.png', { type: 'image/png' })
     await user.upload(within(dialog).getByLabelText('Выбрать фотографию'), file)
@@ -1098,8 +1019,7 @@ describe('Обучение — операционный раздел', () => {
     lmsHooks.useUpdateTrainingProgram.mockReturnValue(mutationResult(mutate))
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('button', { name: 'Программы' }))
-    await user.click(screen.getByRole('button', { name: 'Редактировать программу' }))
+    await user.click(screen.getByRole('button', { name: 'Настройки' }))
     await user.selectOptions(screen.getByLabelText('Онлайн-курс'), '__none__')
     await user.selectOptions(screen.getByLabelText('Тип этапа 1'), 'material')
     await user.click(screen.getByRole('button', { name: 'Сохранить изменения' }))
@@ -1116,29 +1036,13 @@ describe('Обучение — операционный раздел', () => {
     )
   })
 
-  it('дублирует программу отдельным черновиком', async () => {
-    const mutate = vi.fn()
-    lmsHooks.useCreateTrainingProgram.mockReturnValue(mutationResult(mutate))
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(screen.getByRole('button', { name: 'Программы' }))
-    await user.click(screen.getByRole('button', { name: 'Создать копию' }))
-    expect(screen.getByRole('dialog', { name: 'Дублировать программу' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Создать программу' }))
-    expect(mutate).toHaveBeenCalledWith(
-      expect.objectContaining({ name: `${program.name} (копия)`, status: 'draft' }),
-      expect.any(Object),
-    )
-  })
-
-  it('массово назначает программу выбранному фармацевту', async () => {
+  it('«Назначить» на карточке курса открывает назначение этого курса', async () => {
     const mutate = vi.fn()
     lmsHooks.useCreateTrainingAssignments.mockReturnValue(mutationResult(mutate))
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('button', { name: 'Назначения' }))
-    await user.click(screen.getByRole('button', { name: 'Назначить обучение' }))
-    await user.selectOptions(screen.getByLabelText('Программа'), program.id)
+    await user.click(screen.getByRole('button', { name: 'Назначить' }))
+    expect(screen.getByLabelText('Программа')).toHaveValue(program.id)
     await user.click(screen.getByRole('checkbox', { name: /Айжан Садыкова/ }))
     await user.click(screen.getByRole('button', { name: 'Назначить (1)' }))
     expect(mutate).toHaveBeenCalledWith(
@@ -1153,91 +1057,6 @@ describe('Обучение — операционный раздел', () => {
     )
   })
 
-  it('копирует персональную ссылку на назначенный курс', async () => {
-    lmsHooks.useTrainingAssignmentPage.mockReturnValue(
-      queryResult({ items: [assignment], total: 1, page: 0, size: 25, totalPages: 1 }),
-    )
-
-    const user = userEvent.setup()
-    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
-    renderPage()
-    await user.click(screen.getByRole('button', { name: 'Назначения' }))
-    await user.click(
-      screen.getByRole('button', { name: `Скопировать ссылку на курс для ${pharmacist.name}` }),
-    )
-
-    expect(writeText).toHaveBeenCalledWith(
-      new URL('/learn/course/assignment-1', window.location.origin).toString(),
-    )
-  })
-
-  it('предвыбирает фармацевта при переходе из реестра', () => {
-    renderPage('/lms?action=assign&pharmacists=ph-1')
-    expect(screen.getByRole('dialog', { name: 'Назначить обучение' })).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: /Айжан Садыкова/ })).toBeChecked()
-  })
-
-  it('показывает защищённый QR-код очного события', async () => {
-    lmsHooks.useOfflineEvents.mockReturnValue(queryResult([offlineEvent]))
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(screen.getByRole('button', { name: /Ещё/ }))
-    await user.click(screen.getByRole('menuitem', { name: /Офлайн-мероприятия/ }))
-    await user.click(screen.getByRole('button', { name: 'QR-код' }))
-    expect(screen.getByRole('dialog', { name: 'QR-код посещаемости' })).toBeInTheDocument()
-    expect(screen.getByLabelText('QR-код регистрации на мероприятии')).toBeInTheDocument()
-  })
-
-  it('редактирует расписание очного события без смены программы', async () => {
-    const mutate = vi.fn()
-    lmsHooks.useOfflineEvents.mockReturnValue(queryResult([offlineEvent]))
-    lmsHooks.useUpdateOfflineEvent.mockReturnValue(mutationResult(mutate))
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(screen.getByRole('button', { name: /Ещё/ }))
-    await user.click(screen.getByRole('menuitem', { name: /Офлайн-мероприятия/ }))
-    await user.click(screen.getByRole('button', { name: 'Редактировать событие' }))
-    expect(screen.getByRole('dialog', { name: 'Редактировать событие' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Программа')).toHaveValue(program.name)
-    await user.clear(screen.getByLabelText('Название события'))
-    await user.type(screen.getByLabelText('Название события'), 'Очный семинар 2.0')
-    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
-    expect(mutate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: offlineEvent.id,
-        patch: expect.objectContaining({ title: 'Очный семинар 2.0' }),
-      }),
-      expect.any(Object),
-    )
-  })
-
-  it('сохраняет посещаемость вместе с оценкой и комментарием тренера', async () => {
-    const mutate = vi.fn()
-    lmsHooks.useOfflineEvents.mockReturnValue(queryResult([offlineEvent]))
-    lmsHooks.useEventParticipants.mockReturnValue(queryResult([participant]))
-    lmsHooks.useMarkAttendance.mockReturnValue(mutationResult(mutate))
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(screen.getByRole('button', { name: /Ещё/ }))
-    await user.click(screen.getByRole('menuitem', { name: /Посещаемость/ }))
-    await user.click(screen.getByRole('button', { name: 'Участники' }))
-    await user.type(screen.getByLabelText(`Оценка ${pharmacist.name}`), '95')
-    await user.type(screen.getByLabelText(`Комментарий ${pharmacist.name}`), 'Активно участвовала')
-    await user.click(screen.getByRole('button', { name: 'Присутствовал' }))
-    expect(mutate).toHaveBeenCalledWith(
-      {
-        eventId: offlineEvent.id,
-        participantId: participant.id,
-        request: {
-          status: 'attended',
-          method: 'manual',
-          score: 95,
-          comment: 'Активно участвовала',
-        },
-      },
-      expect.any(Object),
-    )
-  })
 })
 
 describe('Курс: «Как видит фармацевт» и список уроков', () => {
@@ -1251,7 +1070,6 @@ describe('Курс: «Как видит фармацевт» и список у�
     )
   }
   const openCourse = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(screen.getByRole('button', { name: 'Онлайн-курсы' }))
     await user.click(screen.getByRole('button', { name: 'Основы категории' }))
   }
   const tab = (name: string) => screen.getByRole('button', { name })

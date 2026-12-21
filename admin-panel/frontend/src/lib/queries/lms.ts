@@ -308,8 +308,9 @@ export function useTrainingDashboard() {
   })
 }
 
-export function useTrainingPharmacists() {
+export function useTrainingPharmacists({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<PharmacistDto[]>({
+    enabled,
     queryKey: lmsKeys.pharmacists(),
     queryFn: () =>
       api.get<PharmacistDto[]>('/api/admin/training/pharmacists').then((response) => response.data),
@@ -632,8 +633,9 @@ export function useMassChangeTrainingPreferences() {
   })
 }
 
-export function useOfflineEvents() {
+export function useOfflineEvents({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<OfflineEventDto[]>({
+    enabled,
     queryKey: lmsKeys.events(),
     queryFn: () => api.get<OfflineEventDto[]>('/api/admin/training/events').then((r) => r.data),
   })

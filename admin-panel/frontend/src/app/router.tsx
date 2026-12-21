@@ -11,7 +11,6 @@ import { useUiStore } from './store'
 import AdministrativeHome from './AdministrativeHome'
 import { SectionRoute } from './SectionRoute'
 import { PublicPortal } from './PublicPortal'
-import AIExam from '@/features/ai-exam/AIExamPage'
 
 const LoginPage = lazy(() => import('@/features/auth/LoginPage'))
 const LearnerTraining = lazy(() => import('@/features/learner/LearnerTrainingPage'))
@@ -27,16 +26,12 @@ const Promo = lazy(() => import('@/features/promo/PromoPage'))
 const PromoDetail = lazy(() => import('@/features/promo/PromoDetailPage'))
 const Rules = lazy(() => import('@/features/rules/RulesPage'))
 const Screens = lazy(() => import('@/features/screens/ScreensPage'))
-const Pharmacies = lazy(() => import('@/features/pharmacies/PharmaciesPage'))
 const PharmacyDetail = lazy(() => import('@/features/pharmacies/PharmacyDetailPage'))
-const Pharmacists = lazy(() => import('@/features/pharmacists/PharmacistsPage'))
-const Reconcile = lazy(() => import('@/features/reconcile/ReconcilePage'))
 const Finance = lazy(() => import('@/features/finance/FinancePage'))
 const Lift = lazy(() => import('@/features/lift/LiftPage'))
 const LMS = lazy(() => import('@/features/lms/LMSPage'))
 const Settings = lazy(() => import('@/features/settings/SettingsPage'))
 const AccountProfile = lazy(() => import('@/features/settings/AccountProfilePage'))
-const Storefront = lazy(() => import('@/features/storefront/StorefrontPage'))
 const Fulfillment = lazy(() => import('@/features/fulfillment/FulfillmentPage'))
 const MerchInventory = lazy(() => import('@/features/merch/MerchInventoryPage'))
 const MerchPlacements = lazy(() => import('@/features/merch/MerchPlacementsPage'))
@@ -132,11 +127,13 @@ export function AppRouter() {
           <Route path="/screens" element={protectedPage('screens', <Screens />)} />
           {/* Баннеры переехали внутрь раздела «Экраны» (вкладка). Редирект для старых ссылок. */}
           <Route path="/banners" element={<Navigate to="/screens" replace />} />
-          <Route path="/pharmacies" element={protectedPage('pharmacies', <Pharmacies />)} />
+          {/* Owner, 17.12.2026: «Аптеки и товары», «Фармацевты», «Сверка чеков», «Витрина» and the AI exam are
+              gone; old links land on the nearest living page. A pharmacy card still opens from the search. */}
+          <Route path="/pharmacies" element={<Navigate to="/screens" replace />} />
           <Route path="/pharmacies/:id" element={protectedPage('pharmacies', <PharmacyDetail />)} />
-          <Route path="/pharmacists" element={protectedPage('pharmacists', <Pharmacists />)} />
-          <Route path="/reconcile" element={protectedPage('reconcile', <Reconcile />)} />
-          <Route path="/ai-exam" element={protectedPage('ai_exam', <AIExam />)} />
+          <Route path="/pharmacists" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/reconcile" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/ai-exam" element={<Navigate to="/lms" replace />} />
           <Route path="/finance" element={protectedPage('finance', <Finance />)} />
           <Route path="/lift" element={protectedPage('lift', <Lift />)} />
           <Route path="/lms" element={protectedPage('lms', <LMS />)} />
@@ -147,7 +144,7 @@ export function AppRouter() {
           <Route path="/merch/staff-access" element={withSuspense(<AdminStaffAccess />)} />
           <Route path="/finance/ledger" element={withSuspense(<Ledger />)} />
           <Route path="/settings" element={protectedPage('settings', <Settings />)} />
-          <Route path="/storefront" element={protectedPage('storefront', <Storefront />)} />
+          <Route path="/storefront" element={<Navigate to="/screens" replace />} />
           <Route path="/fulfillment" element={protectedPage('fulfillment', <Fulfillment />)} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

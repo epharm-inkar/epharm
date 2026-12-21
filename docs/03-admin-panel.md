@@ -1,5 +1,29 @@
 # Admin Console
 
+## 17.12.2026: a simpler admin (owner's request)
+
+The owner: little text, numbers that show at a glance what is good and what is bad. Mockups:
+`docs/reports/admin-simplify-2026-12-17/mockups.html`, before and after shots beside it in `shots/`.
+
+- **Menu** (`app/adminNavigation.ts`): Аналитика, Мотивация фармацевтов (Промо-кампании, Начисления, Финансы / выплаты),
+  Обучение, Экраны и кассы (Управление экранами, Интернет-заказы), Мерчендайзинг (always shown inactive,
+  «Не подключено»), Управление. The ⌘K search builds from the same list.
+- **Removed pages**: «Сверка чеков» (receipts are checked automatically; the queue was empty), «Фармацевты» with
+  «Добавить фармацевта», ЛК credentials and the Excel registry, «Сеть аптек», «Витрина / Каталог», «AI-экзаменация»,
+  and the month picker in the header (nothing read it). Their routes redirect (list below). The backend endpoints stay.
+- **Обучение** is two tabs (`app/trainingNavigation.tsx`, `features/lms`):
+  - «Курсы» (`CourseCards.tsx`): a program is the course's settings now, no separate «Программы» tab. One card per
+    course: status, lessons, minutes, bonus, the share of assigned pharmacists who passed it as a big number with a bar,
+    certificates and the week's new ones; buttons Уроки, Настройки, Назначить, or «Открыть фармацевтам» for a course
+    without a program (creates the program with this course). Archived courses sit behind «Архив · N».
+  - «Сертификаты» (`CertificatesSearch.tsx`): one search over number, pharmacist, course and issue date (every word must
+    match, ё = е), course and period filters, column sorting (on, reversed, off), 25 per page; cards on a phone.
+  - Removed: dashboard, «Назначения», offline events, attendance, results and exams, training analytics, training
+    settings, AI exam. Old `?tab=` links open «Курсы».
+- Test courses were deleted from prod on 18.12.2026 with the owner's consent (backup
+  `C:\Users\grigo\epharm-backups\epharm-training-test-data-2026-12-18.tsv`); three courses remain: Петровакс,
+  Пожарная безопасность, Как работает ePharm.
+
 ## 09.12.2026: the pharmacist cabinet installs on the phone (PWA, INK-444)
 
 Owner: everything goes through the browser, the pharmacist puts the cabinet on the phone's home screen.
@@ -529,18 +553,15 @@ Protected under `AppShell`:
 - `/promo/:id`
 - `/rules`
 - `/screens`
-- `/pharmacies`
-- `/pharmacies/:id`
-- `/pharmacists`
-- `/reconcile`
-- `/ai-exam`
+- `/pharmacies/:id` (pharmacy card, opened from the ⌘K search)
 - `/finance`
 - `/finance/ledger`
 - `/merch/inventory`, `/merch/placements`, `/merch/tasks`
 - `/lift`
-- `/lms`
+- `/lms` («Курсы»), `/lms?tab=certificates` («Сертификаты»)
 - `/settings`
-- `/storefront`
+- Removed 17.12.2026, kept as redirects for old links: `/pharmacies` and `/storefront` → `/screens`,
+  `/pharmacists` and `/reconcile` → `/dashboard`, `/ai-exam` → `/lms`
 
 `/` redirects by role: business roles go to `/rules`, training roles go to `/lms`. `/banners`
 redirects to `/screens` because banners are now a tab/panel in the Screens section.
