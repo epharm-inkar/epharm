@@ -1153,6 +1153,8 @@ another session or total), or 401/403 while the heartbeat with the same device k
 (the queued sale names another pharmacy or device), is a permanent refusal. Such a queue row is
 retried at most once an hour, is not made due by a network change, and after 5 refusals moves
 unchanged to the `outbox_rejected` table of `outbox.db` (kept for investigation, never sent again).
+Since POSM 1.1.4 the queue also refuses to take such a row back: recovery of saved receipts at every start used to
+re-queue the archived batch, which came back for five hourly rounds of refusals after each restart (INK-612).
 Network errors, timeouts and 5xx keep the usual backoff (2^n minutes, at most 30).
 
 The primary public QR destination is the CRM's exact HTTPS `/staff` page. During migration the

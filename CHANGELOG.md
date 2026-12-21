@@ -24,6 +24,10 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Fixed
 
+- POSM 1.1.4: a sale the server refused for good (5 refusals, moved to `outbox_rejected`) is no longer queued again
+  when the till program starts. Recovery of saved receipts at start put the whole refused batch back, and the server got
+  about 1 400 refused `POST /api/posm/sales` (401, the sale names the pharmacy the device key was moved from) every hour
+  for five hours after each start, every day since 16.12.2026 (INK-612).
 - POSM 1.1.1: a till whose device key is moved to another pharmacy in the admin keeps capturing receipts. Unfinished
   observed groups of the previous pharmacy go to the private `stale-observed-groups` archive (reason
   `pharmacy_changed`, nothing credited); until now one such group made the till refuse every later receipt until the

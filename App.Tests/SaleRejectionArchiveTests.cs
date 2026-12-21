@@ -51,6 +51,33 @@ public sealed class SaleRejectionArchiveTests : IDisposable
     }
 
     [Fact]
+    public async Task ArchivedSaleIsNotQueuedAgainWhenTheTillRestarts()
+    {
+        // INK-612: RecoverPending re-enqueues every pending receipt without a delivery marker at each start.
+        // A sale already refused 5 times came back daily and cost ~1400 refused requests an hour for 5 hours.
+        var queue = new OfflineOutbox(DbPath);
+        var payload = SaleJson("foreign-pharmacy-sale");
+        queue.Enqueue("foreign-pharmacy-sale", "sale", payload);
+        using var server = new StatusEndpoint { SaleStatus = 409 };
+        using var api = Api(server);
+        using var flusher = new OutboxFlusher(queue, api, 3600, startBackground: false);
+        for (var attempt = 1; attempt <= OfflineOutbox.MaxRejections; attempt++)
+        {
+            MakeDue();
+            await flusher.FlushAsync();
+        }
+        Assert.Equal(1, Scalar("SELECT COUNT(*) FROM outbox_rejected"));
+
+        var restarted = new OfflineOutbox(DbPath);
+        restarted.Enqueue("foreign-pharmacy-sale", "sale", payload);
+        restarted.Enqueue("fresh-sale", "sale", SaleJson("fresh-sale"));
+
+        Assert.Equal(0, Scalar("SELECT COUNT(*) FROM outbox WHERE id='foreign-pharmacy-sale'"));
+        Assert.Equal("fresh-sale", Assert.Single(restarted.DequeueReady()).Id);
+        Assert.Equal(payload, ScalarObject("SELECT payload FROM outbox_rejected WHERE id='foreign-pharmacy-sale'"));
+    }
+
+    [Fact]
     public async Task UnauthorizedIsPermanentOnlyWhileTheHeartbeatIsAccepted()
     {
         var queue = new OfflineOutbox(DbPath);
