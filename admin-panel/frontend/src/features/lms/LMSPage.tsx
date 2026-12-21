@@ -16,6 +16,7 @@ import { isTrainingReadOnlyRole } from '@/app/accessPolicy'
 import { useUiStore } from '@/app/store'
 import { useAdministrativeCapabilities } from '@/app/useAdministrativeCapabilities'
 import ReportDownloadButton from '@/features/reports/ReportDownloadButton'
+import TrainingProgressExport from './TrainingProgressExport'
 import { trainingItem, trainingTabFromSearch, type TrainingTab } from '@/app/trainingNavigation'
 import { trainingAllowed, type TrainingActions } from './training-actions'
 import { TrainingTabs } from './TrainingTabs'
@@ -154,6 +155,9 @@ export default function LMSPage() {
                 label="Excel"
                 note="Все курсы и статусы, без ключей тестов."
               />
+            )}
+            {tab === 'courses' && (
+              <TrainingProgressExport allowed={exportAccess.canExportTrainingAssignments} />
             )}
           </div>
         }
