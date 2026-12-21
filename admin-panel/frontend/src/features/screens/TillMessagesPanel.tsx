@@ -423,8 +423,10 @@ function Preview({
           <div className="text-[15px] font-extrabold text-ink-900">{title.trim() || t('msg.previewTitle')}</div>
           <div className="mt-1 text-[11px] text-ink-500">{t('msg.previewSent')}</div>
           <p className="mt-2 whitespace-pre-line text-[13px] text-ink-700">{text.trim() || t('msg.previewText')}</p>
-          <div className="mt-3 rounded-lg bg-recommendation-green py-2 text-center text-[13px] font-semibold text-white">
-            {t('msg.previewButton')}
+          {/* The till shows the cabinet as the main button and a quiet «Закрыть» (POSM 1.1.3, INK-608). */}
+          <div className="mt-3 flex gap-2 text-[13px] font-semibold">
+            <div className="flex-1 rounded-lg bg-recommendation-green py-2 text-center text-white">{t('msg.previewButton')}</div>
+            <div className="w-[96px] rounded-lg bg-ink-100 py-2 text-center text-ink-900">{t('msg.previewClose')}</div>
           </div>
         </div>
       </div>

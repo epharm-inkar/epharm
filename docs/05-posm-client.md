@@ -157,7 +157,7 @@ The owner's requests of 25.11.2026, built for the pilot (not released):
   The till asks `POST /api/posm/self/messages` for the person at the till with the 15-minute status check, on a
   cashier change, when the personal window opens, and at once when the minute check of `GET /api/posm/notice` brings
   a newer `messagesAt` (HQ sent or withdrew a notice). An open notice stays in the lower right corner until the
-  person closes it with × or «Понятно, закрыть»; several come one after another («1 из 3»). It never takes the
+  person closes it with ×, «Закрыть» or «Перейти в личный кабинет» (1.1.3: closes it and opens the ePharm window); several come one after another («1 из 3»). It never takes the
   focus, waits for the greeting, hides while a recommendation popup is open and during the works. A card whose
   notice HQ withdrew, whose last day passed or which the person closed on another till leaves the screen at the next
   check, without a report, and the next open notice takes its place. The close is kept

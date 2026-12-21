@@ -49,7 +49,7 @@ class AdminPasswordServiceTest {
     @Test
     fun `exhausted throttle rejects before account lock or password hashing`() {
         every { limiter.consume(user.id) } returns false
-        val controller = AdminAuthController(service, limiter)
+        val controller = AdminAuthController(service, limiter, kz.epharm.auth.service.AdminLoginLimiter(jdbc))
         assertThat(assertThrows<AppException> { controller.changePassword(ChangeAdminPasswordRequest("old", newPassword), principal) }.status)
             .isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
         verify { users wasNot Called; entities wasNot Called; encoder wasNot Called; refresh wasNot Called; jdbc wasNot Called }

@@ -122,6 +122,10 @@ describe('TillMessagesPanel', () => {
     await user.type(screen.getByTestId('till-message-title'), 'Инвентаризация в субботу')
     await user.type(screen.getByTestId('till-message-text'), 'Приходите к 8:30.')
     expect(screen.getByTestId('till-message-preview')).toHaveTextContent('Инвентаризация в субботу')
+    // INK-608: the till's main button is the cabinet, closing is the second one.
+    expect(screen.getByTestId('till-message-preview')).toHaveTextContent('Перейти в личный кабинет')
+    expect(screen.getByTestId('till-message-preview')).toHaveTextContent('Закрыть')
+    expect(screen.getByTestId('till-message-preview')).not.toHaveTextContent('Понятно, закрыть')
     await user.click(screen.getByTestId('till-message-send'))
 
     const dialog = screen.getByRole('dialog')

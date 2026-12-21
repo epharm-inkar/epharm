@@ -7,6 +7,10 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Changed
 
+- POSM 1.1.3: a notice from HQ has two buttons: the main «Перейти в личный кабинет» closes the notice and opens the
+  ePharm window of the till (as the icon by the clock does), the grey «Закрыть» («Следующее» in a series) only closes
+  it. The admin preview «Так увидит фармацевт» shows the same buttons. Owner 18.12.2026 (INK-608), by the Петровакс
+  notice at Караганда, Таттимбета 10: one «Понятно, закрыть» left the pharmacist with nowhere to go.
 - POSM 1.1.2: the offer popup opens in the bottom-right corner instead of over the receipt total, can be dragged by
   its header and opens where it was left (`%LOCALAPPDATA%\Epharm\popup-position.json`, the gap to the bottom-right
   corner); the list shows three offers and scrolls for the rest; offers go by bonus, the biggest first, equal bonuses

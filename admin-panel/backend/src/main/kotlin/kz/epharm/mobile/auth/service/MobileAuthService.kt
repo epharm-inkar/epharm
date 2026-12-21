@@ -302,17 +302,16 @@ class MobileAuthService(
     }
 
     private fun resolveActivationPhone(identity: ActivationIdentity, rawPhone: String): String {
-        // A card made from Standard-N (no registration, 24.11.2026) has no phone yet: the person binds one here.
         identity.pharmacist?.takeIf { it.phone.isNotBlank() }?.let { return requireBoundPhone(it, rawPhone) }
-        val phone = PhoneUtil.normalize(rawPhone)
-        pharmacistRepository.findByPhone(phone)?.takeIf { it.id != identity.pharmacist?.id }?.let {
-            throw AppException(
-                ErrorCode.CONFLICT,
-                "Этот номер уже закреплён за другим ИИН",
-                HttpStatus.CONFLICT,
-            )
-        }
-        return phone
+        // INK-600, 18.12.2026: a card without a phone (made from Standard-N) and a Standard-N person without a card are no
+        // longer activated here. The IIN alone is no proof of the person, so whoever knew it could bind their own number
+        // and take the cabinet with its earnings. The number is bound at the till, where Standard-N knows who is signed in
+        // (block «Заполните профиль», PosmSelfService), as the web cabinet has done since 25.11.2026.
+        throw AppException(
+            ErrorCode.FORBIDDEN,
+            "Номер телефона привязывается на кассе: значок ePharm у часов, блок «Заполните профиль»",
+            HttpStatus.FORBIDDEN,
+        )
     }
 
     private fun requireBoundPhone(pharmacist: PharmacistEntity, rawPhone: String): String {

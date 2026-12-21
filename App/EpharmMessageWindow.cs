@@ -10,14 +10,22 @@ using CustomerDisplay.Services;
 namespace CustomerDisplay
 {
     /// <summary>
-    /// A notice from HQ (1.0.99): title, when it was sent, the text and «Понятно, закрыть». It stays in the lower right
-    /// corner of the pharmacist screen until the person closes it (× or the button); it never takes the focus from the
-    /// cashier program and is hidden while a recommendation popup is open. Several notices come one after another.
+    /// A notice from HQ (1.0.99): title, when it was sent, the text and two buttons (1.1.3, Grigoriy 18.12.2026, INK-608):
+    /// «Перейти в личный кабинет» closes the notice and opens the ePharm window of the till, «Закрыть» (or «Следующее»
+    /// in a series) only closes it. It stays in the lower right corner of the pharmacist screen until the person closes
+    /// it (×, either button); it never takes the focus from the cashier program and is hidden while a recommendation
+    /// popup is open. Several notices come one after another.
     /// </summary>
     public sealed class EpharmMessageWindow : Window
     {
         /// <summary>The person closed it: the host records that and shows the next one.</summary>
         public event Action<TillMessage>? Dismissed;
+
+        /// <summary>«Перейти в личный кабинет»: the notice is closed (Dismissed first), then the host opens the ePharm window.</summary>
+        public event Action<TillMessage>? CabinetRequested;
+
+        /// <summary>The main button: closes the notice and opens the ePharm window of the till.</summary>
+        public const string CabinetButtonText = "Перейти в личный кабинет";
 
         /// <summary>The window is on screen (rendered): the host reports «shown».</summary>
         public event Action<TillMessage>? Displayed;
@@ -72,6 +80,17 @@ namespace CustomerDisplay
             Close();
         }
 
+        /// <summary>The person goes to the cabinet: the notice counts as read and closes, then the ePharm window opens.</summary>
+        internal void GoToCabinet()
+        {
+            if (_dismissed) return;
+            Dismiss();
+            CabinetRequested?.Invoke(Message);
+        }
+
+        /// <summary>The second button: «Закрыть», or «Следующее» when more notices of the series wait.</summary>
+        internal static string CloseButtonText(int position, int total) => total > 1 && position < total ? "Следующее" : "Закрыть";
+
         private UIElement BuildCard(TillMessage message, int position, int total, DateTimeOffset localNow)
         {
             var close = new Button
@@ -117,11 +136,21 @@ namespace CustomerDisplay
                 Content = text, MaxHeight = 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false,
             });
-            var ok = EpharmGreetingWindow.PageButton(total > 1 && position < total ? "Понятно, следующее" : "Понятно, закрыть", primary: true);
-            ok.Height = 44;
-            ok.Margin = new Thickness(0, 18, 0, 0);
-            ok.Click += (_, _) => Dismiss();
-            body.Children.Add(ok);
+            // INK-608: the main action is the cabinet, closing is the quiet second button.
+            var buttons = new Grid { Margin = new Thickness(0, 18, 0, 0) };
+            buttons.ColumnDefinitions.Add(new ColumnDefinition());
+            buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
+            buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(118) });
+            var cabinet = EpharmGreetingWindow.PageButton(CabinetButtonText, primary: true);
+            cabinet.Height = 44;
+            cabinet.Click += (_, _) => GoToCabinet();
+            buttons.Children.Add(cabinet);
+            var closeButton = EpharmGreetingWindow.PageButton(CloseButtonText(position, total), primary: false);
+            closeButton.Height = 44;
+            closeButton.Click += (_, _) => Dismiss();
+            Grid.SetColumn(closeButton, 2);
+            buttons.Children.Add(closeButton);
+            body.Children.Add(buttons);
 
             var root = new StackPanel();
             root.Children.Add(new Border { CornerRadius = new CornerRadius(16, 16, 0, 0), Background = NoticeStyle.Brush(NoticeStyle.Ink), Child = header });

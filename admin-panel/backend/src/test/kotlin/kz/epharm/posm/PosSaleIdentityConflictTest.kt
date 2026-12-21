@@ -54,11 +54,10 @@ class PosSaleIdentityConflictTest {
     private val diagnosticPrefix = "pos_sale identity conflict: saleFingerprint=60c5262cc8b8ad883991013d changedFields="
 
     @ParameterizedTest
-    @ValueSource(strings = ["pharmacyId", "sessionId", "totalAmount", "sourceDocumentId"])
+    @ValueSource(strings = ["pharmacyId", "totalAmount", "sourceDocumentId"])
     fun `each identity mismatch remains a 409 without overwriting or crediting`(field: String) {
         val changed = when (field) {
             "pharmacyId" -> request.copy(pharmacyId = "OTHER-PHARMACY")
-            "sessionId" -> request.copy(sessionId = "OTHER-CHECKOUT")
             "totalAmount" -> request.copy(totalAmount = 9999)
             else -> request.copy(sourceDocumentId = 99)
         }
@@ -75,6 +74,44 @@ class PosSaleIdentityConflictTest {
     fun `missing context cannot silently turn a conflict into an accepted duplicate`(field: String) {
         val changed = if (field == "sessionId") request.copy(sessionId = null) else request.copy(sourceDocumentId = null)
         assertEquals(listOf(diagnosticPrefix + field), captureLogs { reject(changed) })
+    }
+
+    @Test
+    fun `same till document under another checkout session is an acknowledged duplicate, nothing saved or credited`() {
+        every { repository.findById(request.saleId) } returns Optional.of(existing)
+        val messages = captureLogs { assertFalse(service.record(request.copy(sessionId = "OTHER-CHECKOUT"), identity, "device")) }
+        assertEquals(emptyList<String>(), messages)
+        assertEquals(request.sessionId, existing.sessionId)
+        verify(exactly = 0) { repository.save(any()) }
+        verify { reconcile wasNot Called; rules wasNot Called; attribution wasNot Called; rewards wasNot Called }
+        verify(exactly = 0) { bonuses.afterSale(any()) }
+    }
+
+    @Test
+    fun `replay under another checkout with its own seller source and reward evidence is acknowledged, not a 409`() {
+        val source = SaleSellerSource("a".repeat(64), "17", 41, "ws")
+        existing.sellerSource = source
+        existing.reportedPharmacistId = "17"
+        existing.deviceId = "device"
+        every { repository.findById(request.saleId) } returns Optional.of(existing)
+        val replay = request.copy(sessionId = "OTHER-CHECKOUT", sellerSource = source.copy(nativeSessionId = 42),
+            printedAt = request.printedAt.plusSeconds(5))
+        assertFalse(service.record(replay, identity.copy(reportedPharmacistId = "17"), "other-device"))
+        verify(exactly = 0) { repository.save(any()) }
+        verify { reconcile wasNot Called; rules wasNot Called; attribution wasNot Called; rewards wasNot Called }
+        verify(exactly = 0) { bonuses.afterSale(any()) }
+    }
+
+    @Test
+    fun `another checkout session with another total or no till document stays a 409`() {
+        assertEquals(listOf(diagnosticPrefix + "sessionId,totalAmount"),
+            captureLogs { reject(request.copy(sessionId = "OTHER-CHECKOUT", totalAmount = 9999)) })
+        val withoutDocument = PosSaleEntity(id = request.saleId, pharmacyId = request.pharmacyId,
+            sessionId = request.sessionId, sourceDocumentId = null, totalAmount = request.totalAmount, printedAt = request.printedAt)
+        every { repository.findById(request.saleId) } returns Optional.of(withoutDocument)
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException::class.java) {
+            service.record(request.copy(sessionId = "OTHER-CHECKOUT", sourceDocumentId = null), identity)
+        }.statusCode)
     }
 
     @Test
