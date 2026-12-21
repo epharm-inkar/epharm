@@ -101,6 +101,19 @@ namespace CustomerDisplay.Services
             {
                 using var conn = Open();
                 using var transaction = conn.BeginTransaction();
+                // A record the backend already refused for good stays archived: recovery at every start
+                // used to put it back and resend the whole refused batch for five more hours (INK-612).
+                using (var archived = conn.CreateCommand())
+                {
+                    archived.Transaction = transaction;
+                    archived.CommandText = "SELECT COUNT(*) FROM outbox_rejected WHERE id = $id;";
+                    archived.Parameters.AddWithValue("$id", id);
+                    if (Convert.ToInt64(archived.ExecuteScalar()) > 0)
+                    {
+                        transaction.Commit();
+                        return;
+                    }
+                }
                 using var cmd = conn.CreateCommand();
                 cmd.Transaction = transaction;
                 cmd.CommandText = @"INSERT OR IGNORE INTO outbox (id, kind, payload, created_at, attempts, next_retry_at)
