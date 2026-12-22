@@ -83,6 +83,8 @@ beforeEach(() => {
   vi.stubGlobal('scrollTo', vi.fn())
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const path = String(input)
+    // The usage counter is sent by a timer, a slow run may reach it.
+    if (path === '/api/mobile/me/cabinet-events') return new Response(null, { status: 204 })
     const authorization = new Headers(init?.headers).get('Authorization')
     const body =
       path === '/api/mobile/auth/me'
@@ -116,9 +118,11 @@ beforeEach(() => {
                   canPropose: false,
                   claim: null,
                 }
-              : path.startsWith('/api/mobile/me/recommendations?')
-                ? { page: 0, size: 20, total: 0, currency: 'KZT', items: [] }
-                : undefined
+              : path === '/api/mobile/me/earn/summary?period=month'
+                ? { period: 'month', earnedKzt: 0 }
+                : path.startsWith('/api/mobile/me/recommendations?')
+                  ? { page: 0, size: 20, total: 0, currency: 'KZT', items: [] }
+                  : undefined
     if (
       authorization !== `Bearer ${tokens.accessToken}` ||
       body === undefined ||
