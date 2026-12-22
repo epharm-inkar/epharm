@@ -11,6 +11,8 @@ type ReportDownloadProps = {
   label: string
   invalid?: string
   note?: string
+  /** The one main action of its page. */
+  primary?: boolean
 }
 
 export default function ReportDownloadButton(props: ReportDownloadProps) {
@@ -27,6 +29,7 @@ function ReportDownloadAction({
   label,
   invalid,
   note,
+  primary = false,
 }: ReportDownloadProps) {
   const key = JSON.stringify([path, params])
   const request = useRef<AbortController | null>(null)
@@ -58,7 +61,7 @@ function ReportDownloadAction({
     <div className="flex flex-col items-start gap-1">
       <Button
         type="button"
-        variant="outline"
+        variant={primary ? 'primary' : 'outline'}
         disabled={!allowed || !!invalid || current?.pending}
         title={!allowed ? 'Нет права на эту выгрузку' : invalid}
         onClick={download}

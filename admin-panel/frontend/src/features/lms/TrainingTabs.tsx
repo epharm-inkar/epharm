@@ -1,6 +1,6 @@
 import { TRAINING_NAVIGATION, type TrainingTab } from '@/app/trainingNavigation'
 
-/** «Курсы» and «Сертификаты», the whole training section since 17.12.2026 (owner). */
+/** «Курсы», «Отчёты» and «Сертификаты»: the whole training section. */
 export function TrainingTabs({
   value,
   onChange,

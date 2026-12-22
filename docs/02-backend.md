@@ -1547,3 +1547,18 @@ Speed of «Аналитика» in the same change: `/dashboard/recommendations`
 and above 20 000 receipts the length of the journal is an estimate (`totalEstimated`); `/pharmacists/coverage` reads
 `pharmacist_sales_daily` and takes live receipts only from the first day not computed yet; the cabinet no longer counts the
 leaderboard while the rating is hidden (`app.earn.rating-enabled`, off).
+
+## Reports the admin puts together (INK-705, 22.12.2026)
+
+`GET /api/admin/training/exports/report` (the preview) and `/report.xlsx` (the file) take the same query and make the same
+sheets (`reporting/training/PeopleReport*.kt`), so the page «Обучение → Отчёты» shows what Excel gets.
+
+- `kind=course&programId=…`: groups `passed`, `started` (began, not finished), `not_started`. `from`/`to` are whole Almaty
+  days: passed by the day of finishing, started by the day of starting; not started is always as of now. One person is one
+  row: of several assignments of a course the finished one wins, then the started one.
+- `kind=usage`: groups `visited`, `absent`. A visit is a sign-in, a page opened in the cabinet (`cabinet_events`, since
+  22.12.2026), a lesson or a finished course. `counts.sold` are people with receipts in `pharmacist_sales_daily`.
+- `groups`, `columns`, `sheets` are comma lists of known keys (an unknown one is a 400), `split=true` gives each group its
+  own sheet, `city` and `network` repeat. Test cards (`course_reviewer`, names «Тест…», «[ДЕМО]…») and people without a
+  pharmacy are left out and counted in `excluded`.
+- Rights: `training.assignments` view and export, the pharmacies of the admin. IIN and phones never enter the report.

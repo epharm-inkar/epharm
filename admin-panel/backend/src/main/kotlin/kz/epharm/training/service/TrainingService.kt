@@ -2419,6 +2419,10 @@ class TrainingService(
                 version.id,
                 TrainingAssignmentStatus.completed.name,
             ),
+            startedAssignments = assignmentRepository.countByProgramVersionIdAndStartedAtIsNotNullAndStatusRawNotIn(
+                version.id,
+                listOf(TrainingAssignmentStatus.completed.name, TrainingAssignmentStatus.cancelled.name),
+            ),
             createdAt = program.createdAt,
             updatedAt = program.updatedAt,
         )

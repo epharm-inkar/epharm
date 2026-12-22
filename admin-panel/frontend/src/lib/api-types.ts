@@ -2057,8 +2057,40 @@ export interface TrainingProgramDto {
   /** Assignments of the current version and how many of them are completed. */
   assignments: number
   completedAssignments: number
+  /** Began the course and have not finished it. */
+  startedAssignments: number
   createdAt: string
   updatedAt: string
+}
+
+export interface TrainingReportColumnDto {
+  key: string
+  label: string
+  type: 'TEXT' | 'NUMBER' | 'PERCENT' | 'TIME' | 'LINK'
+  width: number
+}
+
+export interface TrainingReportSheetDto {
+  key: string
+  name: string
+  columns: TrainingReportColumnDto[]
+  rows: (string | number | null)[][]
+  /** «Итого»; null for a list of people. */
+  total: (string | number | null)[] | null
+}
+
+/** «Отчёты» of the training section: the same sheets the Excel file gets (INK-705). */
+export interface TrainingReportDto {
+  title: string
+  generatedAt: string
+  people: number
+  counts: Record<string, number>
+  outsidePeriod: number
+  excluded: number
+  daily: { date: string; people: number }[]
+  cities: string[]
+  networks: string[]
+  sheets: TrainingReportSheetDto[]
 }
 
 export interface CreateTrainingStageRequest {

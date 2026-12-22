@@ -102,6 +102,8 @@ data class TrainingProgramDto(
     /** Assignments of the current version, and how many of them are completed («выполнили N из M»). */
     val assignments: Long,
     val completedAssignments: Long,
+    /** Began the course and have not finished it yet («начали, не закончили»). */
+    val startedAssignments: Long,
     val createdAt: Instant,
     val updatedAt: Instant,
 )

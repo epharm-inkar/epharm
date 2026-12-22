@@ -28,8 +28,8 @@ data class TrainingLearningExport(val kind:String,val filters:Map<String,String?
 /** D6 learning visibility follows the current profile; no historical money, answer key or grade calculation enters this reader. */
 @Service
 class TrainingLearningExportReader(private val jdbc:NamedParameterJdbcTemplate,private val access:AdministrativeScope) {
-    private data class ScopeQuery(val where:String,val parameters:MutableMap<String,Any>,val description:String)
-    private fun scope(actor:AdminPrincipal,filter:TrainingLearningFilter):ScopeQuery {
+    internal data class ScopeQuery(val where:String,val parameters:MutableMap<String,Any>,val description:String)
+    internal fun scope(actor:AdminPrincipal,filter:TrainingLearningFilter):ScopeQuery {
         val pharmacies=access.currentPharmacyIds()
         if(pharmacies?.isEmpty()==true) forbidden()
         val parameters=mutableMapOf<String,Any>("actor" to actor.userId)

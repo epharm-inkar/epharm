@@ -7,7 +7,7 @@ import { sectionIdsForRole } from './accessPolicy'
 const OUT_OF_MENU = ['lms', 'rules', 'lift', 'reconcile', 'pharmacies', 'pharmacists', 'storefront', 'ai_exam']
 
 describe('admin navigation after the 17.12.2026 simplification', () => {
-  it('keeps every other authorized section and the two training tabs', () => {
+  it('keeps every other authorized section and the training tabs', () => {
     const items = adminNavigationForRole('HQ_HEAD').flatMap((module) => module.items)
     for (const id of sectionIdsForRole('HQ_HEAD').filter(
       (id) => !OUT_OF_MENU.includes(id) && !id.startsWith('merch_'),
@@ -17,6 +17,7 @@ describe('admin navigation after the 17.12.2026 simplification', () => {
       expect(items.some((item) => item.path === SECTION_ROUTES[id as keyof typeof SECTION_ROUTES])).toBe(false)
     expect(items.filter((item) => item.trainingTab).map((item) => item.label)).toEqual([
       'Курсы',
+      'Отчёты',
       'Сертификаты',
     ])
     expect(items.some((item) => item.path === '/dashboard/reports')).toBe(false)

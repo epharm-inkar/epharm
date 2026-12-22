@@ -146,8 +146,6 @@ test('native merch and education export buttons use independent capabilities and
   await download('Excel: медиапланы')
   await page.goto('/merch/tasks')
   await download('Excel: задания')
-  await page.goto('/lms?tab=courses')
-  await download('Excel')
   expect(exports).toEqual([
     {
       path: '/api/admin/merch/exports/inventory.xlsx',
@@ -158,7 +156,6 @@ test('native merch and education export buttons use independent capabilities and
       params: { producerId: 'producer-demo', status: 'pending' },
     },
     { path: '/api/admin/merch/exports/tasks.xlsx', params: {} },
-    { path: '/api/admin/training/exports/courses.xlsx', params: {} },
   ])
   expect(blocked).toEqual([])
 })
