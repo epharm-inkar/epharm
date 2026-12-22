@@ -20,6 +20,10 @@ const dashHooks = vi.hoisted(() => ({
   useDashboardSummary: vi.fn(),
   useRecommendationAnalytics: vi.fn(),
   useTillPresence: vi.fn(),
+  useCabinetUsage: vi.fn(() => ({
+    data: { people: 0, visits: 0, activePharmacists: 0, daily: [], sections: [], sources: [], devices: [], errors: [] },
+    isError: false,
+  })),
   useSubstitutionSellers: vi.fn(),
   useStandardNCoverage: vi.fn(() => ({ data: [] })),
   useStandardNTills: vi.fn(() => ({ data: undefined, isError: false })),

@@ -42,7 +42,7 @@ class EarnServiceTest {
     private val data = mockk<EarnData>()
     // Thursday 26.11.2026 15:00 in Almaty (UTC+5).
     private val clock = Clock.fixed(Instant.parse("2026-11-26T10:00:00Z"), ZoneOffset.UTC)
-    private val service = EarnService(pharmacists, rules, promos, products, data, null, clock)
+    private val service = EarnService(pharmacists, rules, promos, products, data, null, clock, ratingEnabled = true)
     private val me = PharmacistEntity(id = "ph-me", name = "Бузурбаева Лаура Ермековна", pharmacyId = "pharmacy-1", pharmacyName = "Аптека со склада, Абая 1")
         .also { it.status = PharmacistStatus.active }
 
@@ -202,6 +202,17 @@ class EarnServiceTest {
         assertEquals("start", today.status.level)
         assertEquals(1_000L, today.status.nextLevelKzt)
         assertEquals(2, today.weekPlace)
+    }
+
+    @Test fun `with the rating hidden the summary never reads the leaderboard`() {
+        every { data.pharmacistSold(any(), any(), any()) } returns emptyList()
+        every { data.hintTotals(any(), any()) } returns (0L to 0)
+        every { data.saleBonusTotals(any(), any()) } returns (0L to 0)
+        every { data.saleBonusRecent(any(), any(), any()) } returns emptyList()
+        every { data.pharmacistReceipts(any(), any()) } returns 0
+        every { data.hintSales(any(), any(), any()) } returns emptyList()
+        assertNull(EarnService(pharmacists, rules, promos, products, data, null, clock).summary("ph-me").weekPlace)
+        verify(exactly = 0) { data.leaders(any(), any()) }
     }
 
     @Test fun `the week starts on Monday and the month on the 1st`() {

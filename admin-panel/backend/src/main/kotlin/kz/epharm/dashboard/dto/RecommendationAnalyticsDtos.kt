@@ -24,6 +24,7 @@ data class RecommendationAnalyticsDto(
     val totalPages: Int,
     val from: String = "",
     val to: String = "",
+    val totalEstimated: Boolean = false, // длинный период: число строк журнала приблизительное
 )
 
 /** Корзина распределения времени до продажи (например «< 30 сек», «30 сек – 2 мин»). */

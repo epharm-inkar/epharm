@@ -32,6 +32,7 @@ import {
 } from '@/features/pharmacists/CoverageChart'
 import { PharmacistsUsage } from './PharmacistsUsage'
 import { SubstitutionSellers } from './SubstitutionSellers'
+import { CabinetUsage } from './CabinetUsage'
 import { TillsOnline } from './TillsOnline'
 import { PeriodBar } from './PeriodBar'
 import { PromoTipsCharts } from './PromoTipsCharts'
@@ -58,6 +59,9 @@ export default function DashboardPage() {
 
       {/* Сколько фармацевтов работают с ePharm (те же данные, что вкладка «Покрытие»); графики за период */}
       <PharmacistsUsage period={period} />
+
+      {/* Кто открывает кабинет, откуда и какие разделы (INK-681) */}
+      <CabinetUsage period={period} />
 
       {!s && (
         <div role={isError ? 'alert' : 'status'} data-testid="dash-summary-state">
@@ -550,6 +554,7 @@ function RecommendationsSection({ period }: { period: AnalyticsPeriod }) {
             page={effectivePage}
             totalPages={totalPages}
             totalElements={totalElements}
+            estimated={a?.totalEstimated === true}
             rangeFrom={rangeFrom}
             rangeTo={rangeTo}
             disabled={isFetching}
@@ -573,6 +578,7 @@ function JournalPagination({
   page,
   totalPages,
   totalElements,
+  estimated,
   rangeFrom,
   rangeTo,
   disabled,
@@ -581,6 +587,7 @@ function JournalPagination({
   page: number
   totalPages: number
   totalElements: number
+  estimated: boolean
   rangeFrom: number
   rangeTo: number
   disabled: boolean
@@ -596,7 +603,11 @@ function JournalPagination({
       data-testid="recan-pagination"
     >
       <div className="text-[12px] text-ink-500">
-        {t('recan.range', { from: rangeFrom, to: rangeTo, total: totalElements })}
+        {t(estimated ? 'recan.rangeAbout' : 'recan.range', {
+          from: rangeFrom,
+          to: rangeTo,
+          total: totalElements,
+        })}
       </div>
       <div className="flex flex-wrap items-center gap-1">
         <IconButton

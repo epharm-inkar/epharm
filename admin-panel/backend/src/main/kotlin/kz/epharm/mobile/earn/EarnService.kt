@@ -15,6 +15,7 @@ import kz.epharm.rules.repository.RuleRepository
 import kz.epharm.shared.error.AppException
 import kz.epharm.shared.error.ErrorCode
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -47,6 +48,8 @@ class EarnService(
     private val data: EarnData,
     private val catalog: MobileCatalogService? = null,
     private val clock: Clock = Clock.systemUTC(),
+    /** The cabinet hides the rating (owner, 27.11.2026); its place cost 5 s of the database for every summary. */
+    @Value("\${app.earn.rating-enabled:false}") private val ratingEnabled: Boolean = false,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val cache = ConcurrentHashMap<String, Pair<Instant, Any>>()
@@ -112,8 +115,12 @@ class EarnService(
         val (earned, bonusSales) = data.saleBonusTotals(me.id, from)
         val hintSales = data.hintTotals(me.id, from).second
         val month = if (period == PERIOD_MONTH) earned else data.saleBonusTotals(me.id, periodStart(PERIOD_MONTH)).first
-        val weekPlace = leaderboard(me.id, PERIOD_WEEK, SCOPE_PHARMACISTS).let { board ->
-            (board.items + listOfNotNull(board.me)).firstOrNull { it.me }?.takeIf { it.earnedKzt > 0 }?.place
+        val weekPlace = if (ratingEnabled) {
+            leaderboard(me.id, PERIOD_WEEK, SCOPE_PHARMACISTS).let { board ->
+                (board.items + listOfNotNull(board.me)).firstOrNull { it.me }?.takeIf { it.earnedKzt > 0 }?.place
+            }
+        } else {
+            null
         }
         return EarnSummaryDto(
             period = period,

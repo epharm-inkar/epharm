@@ -7,7 +7,7 @@
       "repo": "sabirovv17/epharm",
       "revision": "b946592549db9eab8d108c6c5bdbd7022915a655",
       "ui": ["admin-panel/frontend/src/features/dashboard/DashboardPage.tsx"],
-      "api": ["GET /api/admin/dashboard/summary", "GET /api/admin/dashboard/tills", "GET /api/admin/dashboard/standardn-coverage", "GET /api/admin/dashboard/standardn-tills", "GET /api/admin/dashboard/substitutions", "GET /api/admin/dashboard/pharmacist-report", "GET /api/admin/dashboard/pharmacist-report/events", "GET /api/admin/dashboard/pharmacist-report.xlsx", "GET /api/admin/dashboard/promo-products", "GET /api/admin/dashboard/sales"],
+      "api": ["GET /api/admin/dashboard/summary", "GET /api/admin/dashboard/tills", "GET /api/admin/dashboard/cabinet", "GET /api/admin/dashboard/standardn-coverage", "GET /api/admin/dashboard/standardn-tills", "GET /api/admin/dashboard/substitutions", "GET /api/admin/dashboard/pharmacist-report", "GET /api/admin/dashboard/pharmacist-report/events", "GET /api/admin/dashboard/pharmacist-report.xlsx", "GET /api/admin/dashboard/promo-products", "GET /api/admin/dashboard/sales"],
       "jobs": [],
       "data": ["recommendation_events", "pos_sales", "pharmacies", "pharmacists"],
       "files": [
@@ -8624,7 +8624,8 @@
         "GET /api/mobile/me/earn/products",
         "GET /api/mobile/me/earn/products/{productId}",
         "GET /api/mobile/me/earn/summary",
-        "GET /api/mobile/me/earn/leaderboard"
+        "GET /api/mobile/me/earn/leaderboard",
+        "POST /api/mobile/me/cabinet-events"
       ],
       "jobs": [],
       "data": [

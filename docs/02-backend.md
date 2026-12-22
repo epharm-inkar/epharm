@@ -868,7 +868,6 @@ Public:
 - `GET /api/mobile/catalog/products/{id}/recommendations`
 - `GET /api/mobile/catalog/recommendation-pools`
 - `GET /api/mobile/catalog/categories`
-- `GET /api/mobile/promotions`
 - `GET /api/mobile/pharmacies`
 - `GET /api/mobile/banners`
 
@@ -877,6 +876,8 @@ Authenticated pharmacist:
 - `GET /api/mobile/auth/me`
 - `POST /api/mobile/auth/logout`
 - `GET /api/mobile/me`
+- `GET /api/mobile/promotions` — campaigns with the pharmacist's bonus (signed-in pharmacists only since 22.12.2026)
+- `POST /api/mobile/me/cabinet-events` — screens opened in `/learn`; see «Cabinet usage»
 - `GET /api/mobile/me/balance` — own available wallet balance, integer KZT.
 - `GET /api/mobile/me/recommendations?page=0&size=20` — active authored recommendation groups.
 - `GET /api/mobile/receipts`
@@ -1528,3 +1529,21 @@ sold, 63%). Owner: «апи было прямо полноценным, стоп
   both periods are fully loaded. Tips and the list by pharmacist stay on ePharm and carry a growth only when ePharm saw
   ≥ 90% of the network's receipts in both periods (`coverage`, from `standardn_daily_coverage`).
 - `G$PROFILES.CITY` is a code (2001), not a name: `SnSalesQuery.PLACE` names it by the city most linked cards carry.
+
+## Cabinet usage (INK-681, 22.12.2026)
+
+Until 22.12.2026 only sign-ins to `/learn` were stored: nobody could say which sections people use or that a page broke
+on their screen.
+
+- The cabinet sends batches to `POST /api/mobile/me/cabinet-events` (always 204): `open`, `section`, `course`, `lesson`,
+  `product`, `error` with a short target, the source (`till` one-time link, installed `app`, `browser`) and the device.
+  `CabinetEvents` drops unknown values, cuts a target to 120 characters, hides numbers of 10 digits and more, and keeps at
+  most 1 000 rows a day per person. No typed text is sent.
+- Table `cabinet_events` (V149), kept `app.analytics.cabinet-keep-days` (180), cleaned at 03:40 Almaty.
+- `GET /api/admin/dashboard/cabinet?from&to` feeds «Кабинет фармацевта» in «Аналитика»: people and visits by day, sections,
+  sources, devices, errors. Days before the first counted one are left out, not shown as zero.
+
+Speed of «Аналитика» in the same change: `/dashboard/recommendations` counts in SQL instead of loading every shown tip,
+and above 20 000 receipts the length of the journal is an estimate (`totalEstimated`); `/pharmacists/coverage` reads
+`pharmacist_sales_daily` and takes live receipts only from the first day not computed yet; the cabinet no longer counts the
+leaderboard while the rating is hidden (`app.earn.rating-enabled`, off).

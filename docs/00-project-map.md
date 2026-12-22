@@ -72,6 +72,7 @@ opt-in серверный адаптер — `auth/access/` (права, кат�
 | `auth`                                            | JWT-вход админки (admin_users, refresh)                                                                                   |
 | `mobile.auth`                                     | OTP-вход фармацевта (Daribar gateway, локальный кулдаун/TTL/anti-bruteforce)                                              |
 | `mobile.catalog`                                  | каталог мобилки из сайта Inkar с резервным снимком + рекомендации карточки                                                |
+| `mobile.usage` | счётчик экранов кабинета `/learn` (V149 `cabinet_events`), сводка в «Аналитике» `GET /api/admin/dashboard/cabinet` |
 | `mobile` (остальное)                              | me/баланс, чеки, аптеки рядом                                                                                             |
 | `posm`                                            | recommend/sales/heartbeat/плейлисты касс + атрибуция показ→продажа (V032)                                                 |
 | `posm.staff`                                      | Независимые от device key вход РПС, SMS challenge и отзыв персональных сессий                                             |

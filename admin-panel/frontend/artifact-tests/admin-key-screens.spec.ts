@@ -346,6 +346,16 @@ const GET: Record<string, unknown> = {
   '/api/admin/promo': promos,
   '/api/admin/payouts': payouts,
   '/api/admin/payouts/batch-12/items': [],
+  '/api/admin/dashboard/cabinet': {
+    people: 0,
+    visits: 0,
+    activePharmacists: 3,
+    daily: [],
+    sections: [],
+    sources: [],
+    devices: [],
+    errors: [],
+  },
   '/api/admin/dashboard/tills': {
     onlineNow: 3,
     pharmaciesNow: 2,

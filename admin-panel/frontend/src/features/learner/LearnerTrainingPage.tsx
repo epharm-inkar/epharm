@@ -71,6 +71,14 @@ import { documentOf, scrollToTopOf } from './course/frameWindow'
 import { lessonMinutes, lessonSections } from './course/lessonContent'
 import { SelfCheck, type SelfCheckQuestion } from './course/SelfCheck'
 import IdentityNameClaim from './IdentityNameClaim'
+import { MonthBonus } from './MonthBonus'
+import { compareCourses, daysToDeadline } from './courseOrder'
+import { trackCabinet, watchCabinet } from './usage'
+import { Garland, LessonGarland } from '../season/Garland'
+import { NewYearHero } from '../season/NewYearHero'
+import { Snow } from '../season/Snow'
+import { WinterScene } from '../season/WinterScene'
+import { newYearSeason } from '../season/newYear'
 
 type Tokens = {
   accessToken: string
@@ -1246,6 +1254,19 @@ export default function LearnerTrainingPage() {
     }
   }
 
+  const signedInId = pharmacist?.id
+  useEffect(() => {
+    if (!signedInId) return
+    trackCabinet('open')
+    return watchCabinet()
+  }, [signedInId])
+  useEffect(() => {
+    if (!signedInId) return
+    if (lessonId) trackCabinet('lesson', lessonId)
+    else if (assignmentId) trackCabinet('course', assignmentId)
+    else if (!taskId) trackCabinet('section', monthlyVisit ? 'visits' : portalSection)
+  }, [signedInId, lessonId, assignmentId, taskId, monthlyVisit, portalSection])
+
   function openAssignment(assignment: Assignment) {
     navigate(`/learn/course/${assignment.id}`)
   }
@@ -1455,6 +1476,7 @@ export default function LearnerTrainingPage() {
       <LearnerAuthLayout>
         <div className="learner-auth-card">
           <div className="learner-auth-brand-panel">
+            {newYearSeason() && <WinterScene />}
             <div>
               <div className="flex items-center gap-2.5 text-white">
                 <BookOpen size={26} className="text-brand-green-300" aria-hidden="true" />
@@ -1548,11 +1570,17 @@ export default function LearnerTrainingPage() {
               </div>
             </div>
           </div>
+          {newYearSeason() && (
+            <div className="ny-auth-strip md:hidden">
+              <WinterScene />
+            </div>
+          )}
         </div>
       </LearnerAuthLayout>
     )
   }
 
+  const season = newYearSeason()
   const sectionTitle: Record<PortalSection, string> = {
     home: pharmacist?.name || t('Фармацевт'),
     earn: t('Бонусы'),
@@ -1563,7 +1591,7 @@ export default function LearnerTrainingPage() {
   }
 
   return (
-    <LearnerLayout>
+    <LearnerLayout festive={!selected && !!season}>
       <div className="learner-app-frame">
         {!selected && (
           <PortalNavigation
@@ -1634,6 +1662,18 @@ export default function LearnerTrainingPage() {
             </div>
           )}
           {error && <ErrorMessage id={PAGE_ERROR_ID} text={error} />}
+          {!loading &&
+            !selected &&
+            !taskId &&
+            !monthlyVisit &&
+            portalSection === 'home' &&
+            season && (
+              <NewYearHero season={season}>
+                {pharmacist?.status !== 'pending' && (
+                  <MonthBonus fetchJson={earnFetch} onOpen={() => navigate('/learn/earn')} />
+                )}
+              </NewYearHero>
+            )}
           {!loading && !selected && !taskId && portalSection === 'home' && (
             <InstallAppCard className="mb-4" />
           )}
@@ -1731,6 +1771,12 @@ export default function LearnerTrainingPage() {
             <OverviewView
               section={portalSection === 'training' ? 'training' : 'home'}
               loadedAt={portalLoadedAt}
+              festive={!!season}
+              monthBonus={
+                season || pharmacist?.status === 'pending' ? null : (
+                  <MonthBonus fetchJson={earnFetch} onOpen={() => navigate('/learn/earn')} />
+                )
+              }
               onOpenTraining={() => navigate('/learn/training')}
               overview={overview}
               balance={personalBalance}
@@ -1760,7 +1806,14 @@ export default function LearnerTrainingPage() {
 function LearnerAuthLayout({ children }: { children: React.ReactNode }) {
   // The sign-in page too: a pharmacist often adds the site to the home screen before signing in.
   useLearnerPwa()
-  return <main className="learner-auth-shell">{children}</main>
+  const season = newYearSeason()
+  return (
+    <main className={`learner-auth-shell ${season ? 'is-new-year' : ''}`}>
+      {season && <Snow color="#ffffff" />}
+      {season && <Garland />}
+      {children}
+    </main>
+  )
 }
 
 function LanguageSwitcher({
@@ -1804,10 +1857,21 @@ function LanguageSwitcher({
   )
 }
 
-function LearnerLayout({ children }: { children: React.ReactNode }) {
+function LearnerLayout({
+  children,
+  festive = false,
+}: {
+  children: React.ReactNode
+  /** The New Year look; a course page stays calm for reading. */
+  festive?: boolean
+}) {
   useLearnerPwa()
   return (
-    <main className="learner-portal-shell min-h-screen w-full overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 lg:px-5 lg:py-5">
+    <main
+      className={`learner-portal-shell min-h-screen w-full overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 lg:px-5 lg:py-5 ${festive ? 'is-new-year' : ''}`}
+    >
+      {festive && <Garland />}
+      {festive && <Snow color="#bcd6e3" density={0.4} className="ny-page-snow" />}
       {children}
     </main>
   )
@@ -2821,6 +2885,8 @@ function AttendanceDialog({
 function OverviewView({
   section,
   loadedAt,
+  festive,
+  monthBonus,
   overview,
   balance,
   personalDataLoading,
@@ -2833,6 +2899,9 @@ function OverviewView({
 }: {
   section: 'home' | 'training'
   loadedAt: number
+  /** In the New Year season the first course shows its progress as a garland. */
+  festive: boolean
+  monthBonus: React.ReactNode
   overview: Overview | null
   balance: PersonalBalance | null
   personalDataLoading: boolean
@@ -2851,24 +2920,7 @@ function OverviewView({
     (!assignment.startsAt || new Date(assignment.startsAt).getTime() <= loadedAt)
   const assignments = (overview?.assignments ?? [])
     .filter((assignment) => assignment.status !== 'cancelled')
-    .sort((left, right) => {
-      const isStarted = (assignment: Assignment) =>
-        !!assignment.startedAt || assignment.progressPct > 0 || assignment.status === 'in_progress'
-      const completedDiff =
-        Number(left.status === 'completed') - Number(right.status === 'completed')
-      if (completedDiff) return completedDiff
-      const startedDiff = Number(isStarted(right)) - Number(isStarted(left))
-      if (startedDiff) return startedDiff
-      const priority = { critical: 4, high: 3, normal: 2, low: 1 }
-      const priorityDiff =
-        (priority[right.priority as keyof typeof priority] ?? 2) -
-        (priority[left.priority as keyof typeof priority] ?? 2)
-      if (priorityDiff) return priorityDiff
-      return (
-        new Date(left.dueAt ?? '9999-12-31').getTime() -
-        new Date(right.dueAt ?? '9999-12-31').getTime()
-      )
-    })
+    .sort((left, right) => compareCourses(left, right, loadedAt))
   const activeAssignments = assignments.filter((assignment) => assignment.status !== 'completed')
   const completedAssignments = assignments.filter((assignment) => assignment.status === 'completed')
   const visibleAssignments =
@@ -2884,18 +2936,21 @@ function OverviewView({
     <section
       className={
         section === 'home'
-          ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px]'
+          ? 'flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px]'
           : undefined
       }
     >
       {section === 'home' && (
-        <aside className="lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
+        // On a phone the courses go first: the balance is 0 until the launch and pushed them off the screen (INK-681).
+        <aside className="order-2 mt-6 lg:sticky lg:top-6 lg:order-none lg:col-start-2 lg:row-start-1 lg:mt-0">
           <BalanceOverview
             balance={balance}
             loading={personalDataLoading}
             balanceError={balanceError}
             onRetry={onRetryPersonalData}
-          />
+          >
+            {monthBonus}
+          </BalanceOverview>
         </aside>
       )}
 
@@ -2990,6 +3045,8 @@ function OverviewView({
               const lessons = assignment.stages.flatMap((stage) => stage.course?.lessons ?? [])
               const resultScore = assignment.score ?? assignment.certificate?.score
               const completed = assignment.status === 'completed'
+              const featured = section === 'home' && index === 0 && !completed
+              const daysLeft = completed ? null : daysToDeadline(assignment, loadedAt)
               const firstLesson = assignment.stages
                 .filter((stage) => stage.status !== 'locked')
                 .flatMap((stage) =>
@@ -3003,14 +3060,16 @@ function OverviewView({
                   key={assignment.id}
                   // Tapping the course opens its page; the button below still goes straight to the next lesson
                   // (29.11.2026: «Когда я нажимаю на курс… почему он не открывается?»).
-                  className="learner-course-card flex min-w-0 cursor-pointer flex-col rounded-[20px] bg-white p-4 shadow-card sm:p-5"
+                  className={`learner-course-card flex min-w-0 cursor-pointer flex-col rounded-[20px] bg-white p-4 shadow-card sm:p-5 ${featured ? 'sm:col-span-2 sm:p-6' : ''}`}
                   onClick={(event) => {
                     if ((event.target as HTMLElement).closest('button, a')) return
                     onOpen(assignment)
                   }}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="line-clamp-3 text-base font-bold leading-6 text-ink-900 sm:text-[17px]">
+                    <h3
+                      className={`line-clamp-3 font-bold text-ink-900 ${featured ? 'text-xl leading-7 sm:text-2xl sm:leading-8' : 'text-base leading-6 sm:text-[17px]'}`}
+                    >
                       <button
                         type="button"
                         className="text-left hover:text-brand-green-700"
@@ -3025,6 +3084,14 @@ function OverviewView({
                       </span>
                     )}
                   </div>
+                  {featured && festive && lessons.length > 0 && (
+                    <div className="mt-4">
+                      <LessonGarland
+                        done={lessonGroupsDone(lessons, lessonCompleted)}
+                        total={lessonGroups(lessons).total}
+                      />
+                    </div>
+                  )}
                   <div className="mt-3 flex items-center gap-3">
                     <div
                       className="h-1.5 flex-1 overflow-hidden rounded-full bg-paper"
@@ -3067,6 +3134,13 @@ function OverviewView({
                           <span className="flex items-center gap-1 font-semibold text-red-700">
                             <CalendarDays size={13} aria-hidden="true" />{' '}
                             {t('Пройти до {date}', { date: formatDate(assignment.dueAt) })}
+                          </span>
+                        )}
+                        {daysLeft !== null && daysLeft <= 14 && (
+                          <span className="font-semibold text-red-700">
+                            {daysLeft === 0
+                              ? t('Сегодня последний день')
+                              : t('Осталось дней: {count}', { count: daysLeft })}
                           </span>
                         )}
                         {availableNow(assignment) && firstLesson && (
@@ -3123,11 +3197,13 @@ function BalanceOverview({
   loading,
   balanceError,
   onRetry,
+  children,
 }: {
   balance: PersonalBalance | null
   loading: boolean
   balanceError: string
   onRetry: () => void | Promise<void>
+  children?: React.ReactNode
 }) {
   const t = useLearnerT()
   return (
@@ -3153,6 +3229,7 @@ function BalanceOverview({
             onRetry={onRetry}
           />
         )}
+        {children}
         {balance?.preLaunch ? <PreLaunchNote className="mt-4 w-full" /> : null}
       </article>
     </section>

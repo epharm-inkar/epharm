@@ -14,6 +14,7 @@ import type {
   StandardNCoverageDayDto,
   StandardNTillsDto,
   SubstitutionSellersDto,
+  CabinetUsageDto,
   TillPresenceDto,
 } from '@/lib/api-types'
 
@@ -26,6 +27,7 @@ const dashboardKeys = {
   all: ['dashboard'] as const,
   summary: (period?: PeriodParams) =>
     [...dashboardKeys.all, 'summary', period?.from ?? '', period?.to ?? ''] as const,
+  cabinet: (period: PeriodParams) => [...dashboardKeys.all, 'cabinet', period.from, period.to] as const,
   tills: (period: PeriodParams) => [...dashboardKeys.all, 'tills', period.from, period.to] as const,
   standardN: (period?: PeriodParams) =>
     [...dashboardKeys.all, 'standardn-coverage', period?.from ?? '', period?.to ?? ''] as const,
@@ -97,6 +99,19 @@ export function useTillPresence(period: PeriodParams) {
         .then((r) => r.data),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
+  })
+}
+
+/** The pharmacists' cabinet for the period: visitors, sections, sources, screen errors. */
+export function useCabinetUsage(period: PeriodParams) {
+  return useQuery<CabinetUsageDto>({
+    queryKey: dashboardKeys.cabinet(period),
+    queryFn: () =>
+      api
+        .get<CabinetUsageDto>('/api/admin/dashboard/cabinet', { params: { from: period.from, to: period.to } })
+        .then((r) => r.data),
+    placeholderData: keepPreviousData,
+    refetchInterval: 300_000,
   })
 }
 

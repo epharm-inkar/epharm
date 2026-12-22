@@ -10,6 +10,8 @@ import { AuthField } from './AuthField'
 import { Logo } from '@/layout/Logo'
 import { useUiStore } from '@/app/store'
 import { useT } from '@/i18n'
+import { WinterScene } from '@/features/season/WinterScene'
+import { newYearSeason } from '@/features/season/newYear'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -74,7 +76,8 @@ export default function LoginPage() {
 
   return (
     <div className="admin-auth grid min-h-screen bg-paper-card lg:grid-cols-[minmax(400px,0.85fr)_minmax(560px,1.15fr)]">
-      <section className="sidebar-bg hidden min-h-screen flex-col justify-between px-12 py-10 text-white lg:flex">
+      <section className="sidebar-bg relative isolate hidden min-h-screen flex-col justify-between overflow-hidden px-12 py-10 text-white lg:flex">
+        {newYearSeason() && <WinterScene className="-z-10 [--ny-scene-height:42%]" />}
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/10">
             <Logo size={28} />
@@ -98,7 +101,8 @@ export default function LoginPage() {
         </div>
 
         <div className="text-[12px] font-semibold text-white/45">
-          ePharm Console · защищённый доступ
+          {/* The snow of the winter scene is white: the line would be unreadable on it. */}
+          {!newYearSeason() && 'ePharm Console · защищённый доступ'}
         </div>
       </section>
 

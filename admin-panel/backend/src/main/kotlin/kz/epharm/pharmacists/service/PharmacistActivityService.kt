@@ -71,6 +71,17 @@ class PharmacistActivityService(
         // Activity window starts six days before the first chart day, so its seven-day count is complete.
         val since = first.minusDays(6).atStartOfDay(ALMATY).toInstant()
         val at = Timestamp.from(since)
+        // Sales come from pharmacist_sales_daily: a year of receipts took 35 s (22.12.2026). Receipts themselves are read
+        // only from the first day that table has not computed yet, and always for today: its row is up to an hour old.
+        val firstDay = first.minusDays(6)
+        val live = jdbc.queryForObject(
+            """
+            select min(d)::date from generate_series(?::date, ?::date, interval '1 day') d
+             where not exists (select 1 from pharmacist_sales_days c where c.day = d::date)
+            """.trimIndent(),
+            LocalDate::class.java, firstDay.toString(), today.minusDays(1).toString(),
+        ) ?: today
+        val liveAt = Timestamp.from(live.atStartOfDay(ALMATY).toInstant())
 
         val activeDays = HashMap<String, MutableSet<LocalDate>>()
         val saleDays = HashMap<String, MutableSet<LocalDate>>()
@@ -78,14 +89,18 @@ class PharmacistActivityService(
         jdbc.query(
             """
             select a.pharmacist_id, a.day, a.source from (
-                select p.id as pharmacist_id, (s.printed_at at time zone 'Asia/Almaty')::date as day, 'sale' as source
+                select d.pharmacist_id, d.day, 'sale' as source
+                  from pharmacist_sales_daily d
+                 where d.day >= ?::date and d.day < ?::date and d.pharmacist_id <> '' and d.receipts > 0
+                union
+                select p.id, (s.printed_at at time zone 'Asia/Almaty')::date, 'sale'
                   from pharmacists p
                   join lateral (select printed_at from pos_sales
                                  where pharmacist_id = p.id and pharmacist_id <> '' and printed_at >= ?) s on true
                 union
-                select p.id, (r.shown_at at time zone 'Asia/Almaty')::date, 'tip'
-                  from pharmacists p
-                  join lateral (select shown_at from recommendation_events where pharmacist_id = p.id and shown_at >= ?) r on true
+                select r.pharmacist_id, (r.shown_at at time zone 'Asia/Almaty')::date, 'tip'
+                  from recommendation_events r
+                 where r.shown_at >= ? and r.pharmacist_id <> ''
                 union
                 select t.pharmacist_id, (t.created_at at time zone 'Asia/Almaty')::date, 'cabinet'
                   from mobile_refresh_tokens t
@@ -101,7 +116,7 @@ class PharmacistActivityService(
                     "cabinet" -> cabinetDays.getOrPut(id) { HashSet() }.add(day)
                 }
             },
-            at, at, at,
+            firstDay.toString(), live.toString(), liveAt, at, at,
         )
 
         val people = jdbc.query(

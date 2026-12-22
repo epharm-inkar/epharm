@@ -2,13 +2,14 @@ package kz.epharm.dashboard
 
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kz.epharm.catalog.repository.ProductRepository
 import kz.epharm.dashboard.service.RecommendationAnalyticsService
 import kz.epharm.pharmacies.repository.PharmacyRepository
 import kz.epharm.pharmacists.repository.PharmacistRepository
-import kz.epharm.posm.entity.RecommendationEventEntity
 import kz.epharm.posm.repository.RecommendationEventRepository
 import kz.epharm.posm.repository.RecommendationLogRow
+import kz.epharm.posm.repository.ShowTotalsRow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -46,7 +47,7 @@ class RecommendationAnalyticsServiceTest {
                 override val saleId = id
                 override val receiptStatus: String? = null
             }
-        every { events.findByShownAtGreaterThanEqualAndShownAtLessThanOrderByShownAtDesc(any(), any()) } returns emptyList()
+        totals(shown = 0, converted = 0, seconds = emptyList())
         every { events.countJournalRowsBetween(any(), any()) } returns 53L
         every { events.findJournalRowsBetween(any(), any(), 50, 50L) } returns listOf(
             sale("unmapped", "", "native-17", "Saved cashier name"),
@@ -67,12 +68,31 @@ class RecommendationAnalyticsServiceTest {
         assertEquals(300L, result.log.sumOf { it.amount })
     }
 
+    @Test
+    fun `a long period estimates the journal length instead of reading every receipt`() {
+        totals(shown = 1_000, converted = 10, seconds = emptyList(), receipts = 900_000L)
+        every { events.averageLinesOfLatestReceipts(any(), any()) } returns 2.0
+        every { events.findJournalRowsBetween(any(), any(), any(), any()) } returns emptyList()
+
+        val result = service.analytics(page = 0, size = 50)
+
+        assertEquals(1_801_000L, result.totalElements)
+        assertEquals(true, result.totalEstimated)
+        verify(exactly = 0) { events.countJournalRowsBetween(any(), any()) }
+    }
+
+    private fun totals(shown: Long, converted: Long, seconds: List<Int>, receipts: Long? = null) {
+        every { events.showTotalsBetween(any(), any()) } returns object : ShowTotalsRow {
+            override val shown = shown
+            override val converted = converted
+            override val revenue = 0L
+        }
+        every { events.secondsToSaleBetween(any(), any()) } returns seconds
+        every { events.computedReceipts(any(), any()) } returns receipts
+    }
+
     private fun analytics(intervals: List<Int?>) = run {
-        val sold = Instant.parse("2026-01-01T12:00:00Z")
-        every { events.findByShownAtGreaterThanEqualAndShownAtLessThanOrderByShownAtDesc(any(), any()) } returns
-            intervals.mapIndexed { index, seconds ->
-                RecommendationEventEntity(id = "event_$index", soldAt = sold, secondsToSale = seconds)
-            }
+        totals(intervals.size.toLong(), intervals.size.toLong(), intervals.filterNotNull().filter { it >= 0 })
         every { events.countJournalRowsBetween(any(), any()) } returns 0L
         every { events.findJournalRowsBetween(any(), any(), any(), any()) } returns emptyList()
         service.analytics(page = 0, size = 50)
