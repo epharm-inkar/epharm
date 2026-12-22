@@ -16583,6 +16583,64 @@
     "owner": "ePharm unification integration owner"
   },
   {
+    "id": "L01.09",
+    "group": "L01",
+    "name": "GET /api/admin/training/exports/report",
+    "source": {
+      "repo": "sabirovv17/epharm",
+      "revision": "main (22.12.2026, INK-705, reports the admin puts together)",
+      "api": ["GET /api/admin/training/exports/report"],
+      "files": [
+        "admin-panel/backend/src/main/kotlin/kz/epharm/reporting/training/PeopleReportController.kt"
+      ],
+      "ui": ["admin-panel/frontend/src/features/lms/report/TrainingReport.tsx"],
+      "jobs": [],
+      "data": []
+    },
+    "target": {
+      "section": "Обучение",
+      "subsection": "Отдельные XLSX и подтверждённые производители",
+      "actions": ["GET /api/admin/training/exports/report"],
+      "scope": "Exact persisted grants; view/export prerequisites, typed branch/customer/pharmacy scopes; task capability never PERSON"
+    },
+    "state": "source_confirmed",
+    "acceptance": [
+      "Registered source and current candidate tests are required; production is not enabled by the registry",
+      "Foreign IDs, revoked permissions, identity changes and duplicate approvals cannot broaden scope or credit twice"
+    ],
+    "risks": ["No silent row truncation, no source deletion, no inferred person or producer"],
+    "owner": "ePharm unification integration owner"
+  },
+  {
+    "id": "L01.10",
+    "group": "L01",
+    "name": "GET /api/admin/training/exports/report.xlsx",
+    "source": {
+      "repo": "sabirovv17/epharm",
+      "revision": "main (22.12.2026, INK-705, reports the admin puts together)",
+      "api": ["GET /api/admin/training/exports/report.xlsx"],
+      "files": [
+        "admin-panel/backend/src/main/kotlin/kz/epharm/reporting/training/PeopleReportController.kt"
+      ],
+      "ui": ["admin-panel/frontend/src/features/lms/report/TrainingReport.tsx"],
+      "jobs": [],
+      "data": []
+    },
+    "target": {
+      "section": "Обучение",
+      "subsection": "Отдельные XLSX и подтверждённые производители",
+      "actions": ["GET /api/admin/training/exports/report.xlsx"],
+      "scope": "Exact persisted grants; view/export prerequisites, typed branch/customer/pharmacy scopes; task capability never PERSON"
+    },
+    "state": "source_confirmed",
+    "acceptance": [
+      "Registered source and current candidate tests are required; production is not enabled by the registry",
+      "Foreign IDs, revoked permissions, identity changes and duplicate approvals cannot broaden scope or credit twice"
+    ],
+    "risks": ["No silent row truncation, no source deletion, no inferred person or producer"],
+    "owner": "ePharm unification integration owner"
+  },
+  {
     "id": "L01.07",
     "group": "L01",
     "name": "GET /api/admin/training/exports/results.xlsx",

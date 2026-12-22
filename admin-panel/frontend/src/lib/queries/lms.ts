@@ -33,6 +33,7 @@ import type {
   TrainingPreferenceDto,
   TrainingProgramDto,
   TrainingProgramStatus,
+  TrainingReportDto,
   UpdateCourseRequest,
   UpdateCourseLessonRequest,
   UpdateOfflineEventRequest,
@@ -69,6 +70,7 @@ const lmsKeys = {
     [...lmsKeys.training, 'assignments', filter ?? {}] as const,
   assignmentPage: (filter: TrainingAssignmentPageFilter) =>
     [...lmsKeys.training, 'assignments', 'page', filter] as const,
+  report: (subject: string, query: string) => [...lmsKeys.training, 'report', subject, query] as const,
   assessmentResults: (assignmentId: string) =>
     [...lmsKeys.training, 'assignments', assignmentId, 'results'] as const,
   formatHistory: (assignmentId: string) =>
@@ -713,5 +715,18 @@ export function useTrainingCertificates() {
     queryKey: lmsKeys.certificates(),
     queryFn: () =>
       api.get<TrainingCertificateDto[]>('/api/admin/training/certificates').then((r) => r.data),
+  })
+}
+
+/** The preview of «Отчёты». [subject] is the course or the usage report: figures of another one never stay on screen. */
+export function useTrainingReport(query: string, enabled: boolean, subject: string) {
+  return useQuery<TrainingReportDto>({
+    queryKey: lmsKeys.report(subject, query),
+    queryFn: ({ signal }) =>
+      api
+        .get<TrainingReportDto>(`/api/admin/training/exports/report?${query}`, { signal, timeout: 30_000 })
+        .then((r) => r.data),
+    enabled,
+    placeholderData: (previous, before) => (before?.queryKey[2] === subject ? previous : undefined),
   })
 }

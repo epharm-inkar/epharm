@@ -23,6 +23,8 @@ interface CourseCardModel {
   program: TrainingProgramDto | null
   assigned: number
   passed: number
+  /** Began and have not finished. */
+  started: number
   certificates: number
   certificatesWeek: number
 }
@@ -53,6 +55,7 @@ function courseCardModels(
       program: lead,
       assigned: linked.reduce((sum, program) => sum + program.assignments, 0),
       passed: linked.reduce((sum, program) => sum + program.completedAssignments, 0),
+      started: linked.reduce((sum, program) => sum + (program.startedAssignments ?? 0), 0),
       certificates: issued.length,
       certificatesWeek: issued.filter(
         (certificate) => now - new Date(certificate.issuedAt).getTime() <= WEEK_MS,
@@ -89,6 +92,7 @@ export interface CourseCardsProps {
   onOpenSettings: (program: TrainingProgramDto) => void
   onOpenToPharmacists: (course: CourseDto) => void
   onAssign: (program: TrainingProgramDto) => void
+  onOpenReport: (program: TrainingProgramDto) => void
 }
 
 export function CourseCards({
@@ -103,6 +107,7 @@ export function CourseCards({
   onOpenSettings,
   onOpenToPharmacists,
   onAssign,
+  onOpenReport,
 }: CourseCardsProps) {
   const [showArchive, setShowArchive] = useState(false)
   const models = useMemo(
@@ -140,6 +145,7 @@ export function CourseCards({
               onOpenSettings={onOpenSettings}
               onOpenToPharmacists={onOpenToPharmacists}
               onAssign={onAssign}
+              onOpenReport={onOpenReport}
             />
           ))}
         </ul>
@@ -166,6 +172,7 @@ function CourseCard({
   onOpenSettings,
   onOpenToPharmacists,
   onAssign,
+  onOpenReport,
 }: { model: CourseCardModel } & Omit<
   CourseCardsProps,
   'courses' | 'programs' | 'certificates' | 'loading'
@@ -173,7 +180,8 @@ function CourseCard({
   const { course, program } = model
   const chip = statusChip(model)
   const bonus = program?.completionBonus ?? course.bonus
-  const pct = model.assigned === 0 ? 0 : (model.passed * 100) / model.assigned
+  const part = (count: number) =>
+    model.assigned === 0 ? 0 : Math.min(100, (count * 100) / model.assigned)
   const facts = [
     `${formatNum(course.lessons)} ${lessonsWord(course.lessons)}`,
     course.durationMin > 0 ? `${formatNum(course.durationMin)} мин` : null,
@@ -205,12 +213,18 @@ function CourseCard({
         </span>
       </div>
       <div
-        className="h-2 overflow-hidden rounded-full bg-ink-100"
+        className="flex h-2 overflow-hidden rounded-full bg-ink-100"
         role="img"
-        aria-label={`Прошли ${formatNum(model.passed)} из ${formatNum(model.assigned)}`}
+        aria-label={`Прошли ${formatNum(model.passed)} из ${formatNum(model.assigned)}, начали и не закончили ${formatNum(model.started)}`}
       >
-        <div className="h-full rounded-full bg-brand-green-700" style={{ width: `${Math.min(100, pct)}%` }} />
+        <div className="h-full bg-brand-green-700" style={{ width: `${part(model.passed)}%` }} />
+        <div className="h-full bg-brand-green-700/40" style={{ width: `${part(model.started)}%` }} />
       </div>
+      {model.assigned > 0 && (
+        <p className="text-[12.5px] text-ink-700">
+          Начали, не закончили: <b className="num">{formatNum(model.started)}</b>
+        </p>
+      )}
       <p className="text-[12.5px] text-ink-500">
         {model.certificates > 0
           ? `Сертификатов ${formatNum(model.certificates)}${model.certificatesWeek > 0 ? ` · за неделю +${formatNum(model.certificatesWeek)}` : ''}`
@@ -220,6 +234,11 @@ function CourseCard({
         <Button size="sm" variant="outline" onClick={() => onOpenLessons(course)}>
           Уроки
         </Button>
+        {program && model.assigned > 0 && (
+          <Button size="sm" variant="outline" onClick={() => onOpenReport(program)}>
+            Отчёт
+          </Button>
+        )}
         {program && canEditSettings(program) && (
           <Button size="sm" variant="outline" onClick={() => onOpenSettings(program)}>
             Настройки

@@ -177,6 +177,7 @@ const program: TrainingProgramDto = {
   ],
   assignments: 10,
   completedAssignments: 4,
+  startedAssignments: 3,
   createdAt: '2026-08-01T08:00:00Z',
   updatedAt: '2026-08-01T08:00:00Z',
 }
