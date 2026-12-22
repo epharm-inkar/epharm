@@ -5,6 +5,26 @@
 	# Public DNS terminates on the INKAR ingress, so ACME challenges cannot reach
 	# this host. Certificate renewal is performed by INKAR IT and deployed manually.
 	auto_https disable_certs
+	# Caddy hides only Authorization, Cookie, Set-Cookie and Proxy-Authorization by itself; every other request
+	# header goes into its warnings and errors as is. Any new header that carries a key, token, session or
+	# signature is added here (ops/merch-portal-patches/test-caddy-redirect.sh checks the backend's list).
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>headers>X-Posm-Key replace REDACTED
+				request>headers>X-Posm-Signature replace REDACTED
+				request>headers>X-Staff-Session replace REDACTED
+				request>headers>X-Fulfillment-Signature replace REDACTED
+				request>headers>X-Merch-Task-Token replace REDACTED
+				request>headers>X-Merch-Signature replace REDACTED
+				request>headers>X-Pharmapay-Key replace REDACTED
+				request>headers>X-Api-Key replace REDACTED
+				request>headers>X-Publishable-Api-Key replace REDACTED
+				request>headers>X-Admin-Token replace REDACTED
+			}
+		}
+	}
 	servers {
 		# HTTP/3 (QUIC over UDP) stalled large responses for staff reaching this host through the
 		# INKAR VPN (26.11.2026): a 9.6 MB video stopped at 5.3 MB over h3 and came whole in 1 s over
