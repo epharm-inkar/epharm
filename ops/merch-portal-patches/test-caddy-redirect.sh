@@ -39,6 +39,13 @@ class Handler(BaseHTTPRequestHandler):
                                         'forwarded':self.headers.get('X-Forwarded-For'),
                                         'writes':Handler.writes}).encode())
     def do_GET(self):
+        if self.path == '/api/posm/incomplete':
+            # Promise more than is sent: Caddy then logs "aborting with incomplete response".
+            self.send_response(200)
+            self.send_header('Content-Length','1000')
+            self.end_headers()
+            self.wfile.write(b'partial')
+            return
         self.respond()
     def do_HEAD(self):
         self.respond(False)
@@ -127,10 +134,49 @@ PY
   done
   echo 'Caddy SPA refresh: every React page/deep link reaches frontend, native merch methods and unknown paths remain denied: OK'
 }
+check_log_redaction() {
+  # Both kinds of lines that carry request headers: a broken upstream response and an unreachable upstream.
+  local args=() name path
+  python3 - "$root" > "$test_dir/secret-headers" <<'PY'
+import pathlib,re,sys
+names={'Authorization','Cookie'}
+for path in pathlib.Path(sys.argv[1],'admin-panel/backend/src/main').rglob('*.kt'):
+    for name in re.findall(r'"([Xx]-[A-Za-z-]+)"',path.read_text(encoding='utf-8')):
+        if re.search(r'-(key|token|secret|session|signature|password)$',name,re.I): names.add(name.title())
+assert 'X-Posm-Key' in names, names
+print('\n'.join(sorted(names)))
+PY
+  while IFS= read -r name; do args+=(--header "$name: synthetic-secret-$name"); done < "$test_dir/secret-headers"
+  for path in /api/posm/incomplete /s3/unreachable; do
+    curl --silent --max-time 5 --output /dev/null --header 'Host: epharm.example.test' \
+      --header 'X-Forwarded-Proto: https' "${args[@]}" "http://127.0.0.1:$port$path" || true
+  done
+  sleep 1
+  docker logs "$container" > "$test_dir/caddy.log" 2>&1
+  python3 - "$test_dir/caddy.log" "$test_dir/secret-headers" <<'PY'
+import json,sys
+raw=open(sys.argv[1],encoding='utf-8').read()
+names=open(sys.argv[2]).read().split()
+seen={}
+for line in raw.splitlines():
+    if not line.startswith('{'): continue
+    entry=json.loads(line)
+    uri=(entry.get('request') or {}).get('uri')
+    if uri: seen[uri]=entry
+assert seen['/api/posm/incomplete']['msg']=='aborting with incomplete response', seen
+for uri in ('/api/posm/incomplete','/s3/unreachable'):
+    headers=seen[uri]['request']['headers']
+    for name in names:
+        assert headers.get(name) in ('REDACTED',['REDACTED']), (uri,name,'is not redacted: add it to the Caddyfile log filter')
+assert 'synthetic-secret-' not in raw, 'a secret header value reached the log'
+PY
+  echo 'Caddy log: header values with keys, tokens, sessions and signatures are redacted: OK'
+}
 for _ in $(seq 1 20); do
   if request GET '/merch/staff?task=legacy-probe%2B1'; then break; fi
   sleep 0.2
 done
+check_log_redaction
 
 python3 - "$test_dir/headers" <<'PY'
 import sys

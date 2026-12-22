@@ -130,6 +130,11 @@ corporate ingress and Let's Encrypt challenges cannot reach this host reliably. 
 at `/etc/caddy/tls`. The private key must be owned by root with mode `0600`, the directory with mode
 `0700`, and neither file may be committed. Certificate renewal is an explicit IT/operations task.
 
+Caddy's log goes to `docker logs epharm-caddy`. The global `log` filter in `Caddyfile` replaces the values of
+headers with keys, tokens, sessions and signatures by `REDACTED`; add every new header of that kind to it.
+The Caddyfile is bind-mounted as one file: overwrite it in place (`cat new > Caddyfile`, not `mv` or `install`,
+which leave the container on the old file), run `caddy validate`, then `caddy reload` in the container.
+
 Using separate Caddy site blocks while `API_DOMAIN`, `ADMIN_DOMAIN`, and `S3_DOMAIN` point to the same
 host makes Caddy fail with `ambiguous site definition`.
 
