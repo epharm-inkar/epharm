@@ -38,6 +38,7 @@ All notable production changes to Epharm are recorded here. The format follows
 - The cabinet's home on a till: «Начать курс» fits the first screen again (it was 160-430 px below it at 1024-1366 px wide),
   the New Year greeting is a low strip, snow and lights rest after 12 seconds on a computer. INK-681.
 
+- Caddy log: values of service headers with keys, tokens, sessions and signatures are written as `REDACTED`. INK-699.
 - POSM 1.1.4: a sale the server refused for good (5 refusals, moved to `outbox_rejected`) is no longer queued again
   when the till program starts. Recovery of saved receipts at start put the whole refused batch back, and the server got
   about 1 400 refused `POST /api/posm/sales` (401, the sale names the pharmacy the device key was moved from) every hour
