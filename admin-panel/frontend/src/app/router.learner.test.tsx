@@ -75,6 +75,8 @@ beforeEach(() => {
   unexpected = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const path = String(input)
+    // The usage counter is sent by a timer, a slow run may reach it.
+    if (path === '/api/mobile/me/cabinet-events') return new Response(null, { status: 204 })
     const headers = new Headers(init?.headers)
     const authorized = headers.get('Authorization') === `Bearer ${learnerTokens.accessToken}`
     const publicRequest = path === '/api/mobile/promotions'
@@ -94,13 +96,15 @@ beforeEach(() => {
           ? overview
           : path === '/api/mobile/me/balance'
             ? { balanceKzt: 31415, currency: 'KZT' }
-            : path.startsWith('/api/mobile/me/recommendations?')
-              ? feed
-              : path.startsWith('/api/mobile/me/top-products?')
-                ? { items: [], days: 30 }
-                : path === '/api/mobile/merch/tasks/visits/branches'
-                  ? []
-                  : undefined
+            : path === '/api/mobile/me/earn/summary?period=month'
+              ? { period: 'month', earnedKzt: 0 }
+              : path.startsWith('/api/mobile/me/recommendations?')
+                ? feed
+                : path.startsWith('/api/mobile/me/top-products?')
+                  ? { items: [], days: 30 }
+                  : path === '/api/mobile/merch/tasks/visits/branches'
+                    ? []
+                    : undefined
     if (
       (!authorized && !publicRequest) ||
       body === undefined ||

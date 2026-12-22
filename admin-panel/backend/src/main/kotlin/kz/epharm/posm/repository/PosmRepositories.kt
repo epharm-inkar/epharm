@@ -114,6 +114,12 @@ interface RecommendationLogRow {
     val receiptStatus: String?
 }
 
+interface ShowTotalsRow {
+    val shown: Long
+    val converted: Long
+    val revenue: Long
+}
+
 @Repository
 interface PosSaleRepository : JpaRepository<PosSaleEntity, String> {
     fun findByPharmacyIdAndSessionIdOrderByCreatedAtAsc(pharmacyId: String, sessionId: String): List<PosSaleEntity>
@@ -165,12 +171,6 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
 
     /** События за период (свежие первыми) — для раздела аналитики «Показано рекомендаций». */
     fun findByShownAtGreaterThanEqualOrderByShownAtDesc(since: Instant): List<RecommendationEventEntity>
-
-    /** События за [since, until) (свежие первыми): журнал аналитики за выбранный период. */
-    fun findByShownAtGreaterThanEqualAndShownAtLessThanOrderByShownAtDesc(
-        since: Instant,
-        until: Instant,
-    ): List<RecommendationEventEntity>
 
     /**
      * Единый журнал: показы + каждая позиция завершённого чека. Атрибуцию рекомендации
@@ -334,6 +334,52 @@ interface RecommendationEventRepository : JpaRepository<RecommendationEventEntit
         @Param("pageSize") pageSize: Int,
         @Param("rowOffset") rowOffset: Long,
     ): List<RecommendationLogRow>
+
+    /** The figures over the period without loading its events: 270 000 of them took most of the page's 21 s. */
+    @Query(
+        nativeQuery = true,
+        value = """
+            SELECT COUNT(*) AS "shown", COUNT(sold_at) AS "converted",
+                   COALESCE(SUM(expected_amount) FILTER (WHERE sold_at IS NOT NULL), 0) AS "revenue"
+            FROM recommendation_shows WHERE shown_at >= :since AND shown_at < :until
+        """,
+    )
+    fun showTotalsBetween(@Param("since") since: Instant, @Param("until") until: Instant): ShowTotalsRow
+
+    /** Measured nonnegative seconds to sale of the period's sold shows. */
+    @Query(
+        nativeQuery = true,
+        value = """
+            SELECT seconds_to_sale FROM recommendation_shows
+            WHERE shown_at >= :since AND shown_at < :until AND sold_at IS NOT NULL AND seconds_to_sale >= 0
+        """,
+    )
+    fun secondsToSaleBetween(@Param("since") since: Instant, @Param("until") until: Instant): List<Int>
+
+    /** Receipts of the days from the daily sums, or null when a day of the period is not computed yet. */
+    @Query(
+        nativeQuery = true,
+        value = """
+            SELECT CASE WHEN EXISTS (
+                       SELECT 1 FROM generate_series(CAST(:from AS date), CAST(:to AS date), INTERVAL '1 day') d
+                       WHERE NOT EXISTS (SELECT 1 FROM pharmacist_sales_days c WHERE c.day = CAST(d AS date)))
+                   THEN NULL
+                   ELSE (SELECT CAST(COALESCE(SUM(receipts), 0) AS BIGINT) FROM pharmacist_sales_daily
+                         WHERE day BETWEEN CAST(:from AS date) AND CAST(:to AS date)) END
+        """,
+    )
+    fun computedReceipts(@Param("from") from: String, @Param("to") to: String): Long?
+
+    /** Lines per receipt over the latest receipts of the period. */
+    @Query(
+        nativeQuery = true,
+        value = """
+            SELECT CAST(COALESCE(AVG(GREATEST(jsonb_array_length(items), 1)), 1) AS DOUBLE PRECISION)
+            FROM (SELECT items FROM pos_sales WHERE printed_at >= :since AND printed_at < :until
+                  ORDER BY printed_at DESC LIMIT 5000) latest
+        """,
+    )
+    fun averageLinesOfLatestReceipts(@Param("since") since: Instant, @Param("until") until: Instant): Double
 
     /** Общее число строк после разворачивания каждого чека в позиции. */
     @Query(

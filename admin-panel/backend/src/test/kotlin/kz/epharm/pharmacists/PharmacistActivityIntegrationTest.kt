@@ -113,6 +113,23 @@ class PharmacistActivityIntegrationTest {
     }
 
     @Test
+    fun `sales of computed days come from the daily sums`() {
+        pharmacist("act_daily", "990101300007")
+        val today = LocalDate.now(ZoneId.of("Asia/Almaty"))
+        (0L..40L).forEach { jdbc.update("insert into pharmacist_sales_days (day, promo_key, computed_at, promo_products) values (?::date, 'k', now(), true) on conflict do nothing", today.minusDays(it).toString()) }
+        val before = activity.coverage(30).daily.map { it.active1d }
+        jdbc.update("insert into pharmacist_sales_daily (day, pharmacist_id, pharmacy_id, receipts, amount, packs, promo_packs, promo_amount) values (?::date, 'act_daily', 'ph_x', 4, 100, 1, 0, 0)", today.minusDays(5).toString())
+        val after = activity.coverage(30).daily.map { it.active1d }
+        assertThat(after[24] - before[24]).isEqualTo(1)
+        assertThat(after.last()).isEqualTo(before.last())
+        // Today is marked as computed too, but its sums lag: a sale made a minute ago counts at once.
+        jdbc.update(
+            "insert into pos_sales (id, pharmacist_id, pharmacy_id, total_amount, items, printed_at, pharmacist_source) values ('sale_daily_now', 'act_daily', 'ph_x', 100, '[]'::jsonb, now(), 'posm_internal')",
+        )
+        assertThat(activity.coverage(30).daily.last().active1d).isEqualTo(before.last() + 1)
+    }
+
+    @Test
     fun `the window reaches back a year so the page can chart the whole life of the system`() {
         assertThat(activity.coverage(10_000).daily).hasSize(PharmacistActivityService.MAX_COVERAGE_DAYS)
         assertThat(activity.coverage(1).daily).hasSize(PharmacistActivityService.MIN_COVERAGE_DAYS)

@@ -7,6 +7,8 @@ import kz.epharm.auth.dto.LoginRequest
 import kz.epharm.auth.dto.LoginResponse
 import kz.epharm.auth.entity.AdminUserEntity
 import kz.epharm.auth.repository.AdminUserRepository
+import kz.epharm.pharmacists.entity.PharmacistEntity
+import kz.epharm.pharmacists.repository.PharmacistRepository
 import kz.epharm.promo.entity.PromoEntity
 import kz.epharm.promo.entity.PromoStatus
 import kz.epharm.promo.entity.PromoTier
@@ -64,6 +66,8 @@ class MobilePromotionsIntegrationTest {
     @Autowired private lateinit var promoRepository: PromoRepository
     @Autowired private lateinit var adminUserRepository: AdminUserRepository
     @Autowired private lateinit var passwordEncoder: PasswordEncoder
+    @Autowired private lateinit var pharmacistRepository: PharmacistRepository
+    @Autowired private lateinit var jwt: kz.epharm.auth.service.JwtService
 
     private lateinit var bearer: String
     private val today: LocalDate = LocalDate.now()
@@ -101,7 +105,7 @@ class MobilePromotionsIntegrationTest {
     )
 
     @Test
-    fun `публичная лента без токена — только активные товарные акции в окне дат`() {
+    fun `лента только для вошедшего фармацевта — активные товарные акции в окне дат`() {
         savePromo(
             "pr_ok", PromoStatus.active, "prod_lifta", today.minusDays(1), today.plusDays(30),
             tiers = listOf(PromoTier(1, 500, 0), PromoTier(10, 600, 900), PromoTier(20, 700, 1900)),
@@ -110,7 +114,11 @@ class MobilePromotionsIntegrationTest {
         savePromo("pr_noprod", PromoStatus.active, null, today.minusDays(1), today.plusDays(30))
         savePromo("pr_expired", PromoStatus.active, "prod_y", today.minusDays(30), today.minusDays(1))
 
-        mockMvc.perform(get("/api/mobile/promotions")) // БЕЗ токена — публичный
+        mockMvc.perform(get("/api/mobile/promotions")).andExpect(status().isUnauthorized)
+        mockMvc.perform(get("/api/mobile/promotions").header("Authorization", bearer)).andExpect(status().isForbidden)
+        pharmacistRepository.saveAndFlush(PharmacistEntity(id = "ph_feed", name = "Фармацевт", phone = "+77001112233", statusRaw = "active"))
+        val pharmacist = "Bearer " + jwt.issuePharmacistToken("ph_feed", "Фармацевт", "+77001112233")
+        mockMvc.perform(get("/api/mobile/promotions").header("Authorization", pharmacist))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].id").value("pr_ok"))

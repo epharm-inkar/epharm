@@ -445,7 +445,7 @@ class RulesEngineService(
         val ambiguous = groups.filterValues { it.size > 1 }
         if (ambiguous.isNotEmpty()) {
             val (name, products) = ambiguous.entries.first()
-            log.warn(
+            if (firstReport("name:$name")) log.warn(
                 "POSM resolveCart: имён с несколькими товарами {}, такие позиции не матчим, например '{}' указывает на {}",
                 ambiguous.size, name, products.map { it.id },
             )
@@ -605,6 +605,11 @@ class RulesEngineService(
         )
     }
 
+    /** 47 000 of the same two warnings in 12 hours (22.12.2026) buried the real ones: each key is logged once per start. */
+    private fun firstReport(key: String) = reportedCollisions.size < MAX_REPORTED && reportedCollisions.add(key)
+
+    private val reportedCollisions: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     /**
      * Один товар на ключ → возвращаем его; несколько разных товаров на один ключ → неоднозначно,
      * warn в лог и null (не матчим). distinctBy.id — несколько строк одного товара коллизией не считаем.
@@ -612,7 +617,7 @@ class RulesEngineService(
     private fun uniqueOrWarn(key: String, products: List<ProductEntity>, kind: String): ProductEntity? {
         val distinct = products.distinctBy { it.id }
         if (distinct.size > 1) {
-            log.warn(
+            if (firstReport("$kind:$key")) log.warn(
                 "POSM resolveCart: {} '{}' указывает на {} разных товаров {} — позицию не матчим (неоднозначно)",
                 kind, key, distinct.size, distinct.map { it.id },
             )
@@ -681,6 +686,7 @@ class RulesEngineService(
     }
 
     private companion object {
+        private const val MAX_REPORTED = 10_000
         private val ARRAY_JSON = ObjectMapper()
         private val CAMPAIGN_ZONE: ZoneId = ZoneId.of("Asia/Almaty")
         private val WHITESPACE = Regex("\\s+")

@@ -2192,6 +2192,7 @@ describe('learner training portal', () => {
         { path: '/api/mobile/training', authorization: `Bearer ${refreshedTokens.accessToken}` },
       ]),
     )
-    expect(fetchMock).toHaveBeenCalledTimes(7)
+    // The eighth is the month's bonus on the home page (INK-681).
+    expect(fetchMock).toHaveBeenCalledTimes(8)
   })
 })

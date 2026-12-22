@@ -903,6 +903,24 @@ export interface PharmacistEventDto {
 }
 
 /** Tills with ePharm online: now and by Almaty day (GET /api/admin/dashboard/tills). */
+/** How pharmacists use the cabinet in the period (GET /api/admin/dashboard/cabinet). */
+export interface CabinetUsageShareDto {
+  key: string
+  people: number
+}
+
+export interface CabinetUsageDto {
+  people: number
+  visits: number
+  activePharmacists: number
+  /** Every day from the first counted one. */
+  daily: { date: string; people: number; visits: number }[]
+  sections: CabinetUsageShareDto[]
+  sources: CabinetUsageShareDto[]
+  devices: CabinetUsageShareDto[]
+  errors: { text: string; count: number; people: number; lastAt: string }[]
+}
+
 export interface TillPresenceDto {
   onlineNow: number
   pharmaciesNow: number
@@ -1131,6 +1149,8 @@ export interface RecommendationAnalyticsDto {
   page: number // 0-based
   pageSize: number
   totalElements: number
+  /** A long period: the journal length is an estimate. */
+  totalEstimated?: boolean
   totalPages: number
   from?: string
   to?: string

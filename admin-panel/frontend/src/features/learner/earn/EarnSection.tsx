@@ -23,6 +23,7 @@ import {
 import { proxyMedia } from '../../../lib/media'
 import { useLearnerT } from '../learner-i18n'
 import { PreLaunchEarnNote } from '../PreLaunchNote'
+import { trackCabinet } from '../usage'
 import {
   LEVEL_NAMES,
   LEVEL_ORDER,
@@ -339,7 +340,13 @@ function ProductsTab({ fetchJson }: { fetchJson: EarnFetch }) {
           <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {items.slice(0, shown).map((item) => (
               <li key={item.productId}>
-                <ProductCard item={item} onOpen={() => setOpen(item)} />
+                <ProductCard
+                  item={item}
+                  onOpen={() => {
+                    trackCabinet('product', item.productId)
+                    setOpen(item)
+                  }}
+                />
               </li>
             ))}
           </ul>

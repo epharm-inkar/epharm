@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { parseOneTimeToken } from './oneTimeToken'
+import { markOpenedFromTill } from './usage'
 
 /** Same storage the cabinet uses after a password login (LearnerTrainingPage). */
 const TOKEN_KEY = 'epharm.learner.tokens'
@@ -48,6 +49,7 @@ export default function LearnerOneTimeEntryPage() {
       })
       .then((result) => {
         storeTokens(result.tokens)
+        markOpenedFromTill()
         navigate('/learn', { replace: true })
       })
       .catch((error: unknown) => {

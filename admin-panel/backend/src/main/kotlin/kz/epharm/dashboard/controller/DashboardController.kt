@@ -1,5 +1,6 @@
 package kz.epharm.dashboard.controller
 
+import kz.epharm.dashboard.dto.CabinetUsageDto
 import kz.epharm.dashboard.dto.DashboardSummaryDto
 import kz.epharm.dashboard.dto.PharmacistEventsDto
 import kz.epharm.dashboard.dto.PharmacistReportDto
@@ -8,6 +9,7 @@ import kz.epharm.dashboard.dto.RecommendationAnalyticsDto
 import kz.epharm.dashboard.dto.SalesReportDto
 import kz.epharm.dashboard.dto.SubstitutionSellersDto
 import kz.epharm.dashboard.dto.TillPresenceDto
+import kz.epharm.dashboard.service.CabinetUsageQuery
 import kz.epharm.dashboard.service.DashboardService
 import kz.epharm.dashboard.service.PharmacistEventKind
 import kz.epharm.dashboard.service.PharmacistEventsQuery
@@ -45,6 +47,7 @@ class DashboardController(
     private val promoProductsReportQuery: PromoProductsReportQuery,
     private val reportGate: ReportGate,
     private val salesReportQuery: SalesReportQuery,
+    private val cabinetUsageQuery: CabinetUsageQuery,
 ) {
 
     /** `from`/`to`: Almaty days, both included (YYYY-MM-DD); without them the last `app.analytics.window-days`. */
@@ -60,6 +63,13 @@ class DashboardController(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
     ): TillPresenceDto = tillPresenceQuery.between(from, to)
+
+    /** The /learn cabinet: visitors by day, sections, source, device and errors on their screens; the page period. */
+    @GetMapping("/cabinet")
+    fun cabinet(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
+    ): CabinetUsageDto = cabinetUsageQuery.between(from, to)
 
     /** Substitution tips by pharmacist and pharmacy (city, division): shown, done, for how much; the page period. */
     @GetMapping("/substitutions")

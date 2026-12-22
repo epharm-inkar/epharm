@@ -459,6 +459,7 @@ class LearnerServer {
     if (p === '/media/lesson.webm') return route.fulfill({ status: 200, body: video, contentType: 'video/webm' })
     if (p.startsWith('/media/')) return route.fulfill({ status: 200, body: '%PDF-1.4\n%%EOF', contentType: 'application/pdf' })
     if (!p.startsWith('/api/')) return route.continue()
+    if (p === '/api/mobile/me/cabinet-events') return route.fulfill({ status: 204 })
     if (method !== 'GET') this.writes.push(`${method} ${p}`)
 
     if (method === 'POST' && p === '/api/mobile/auth/login') {

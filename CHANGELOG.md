@@ -5,8 +5,19 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The pharmacist cabinet `/learn` and both sign-in pages wear a New Year look from 15 December to 10 January by themselves:
+  a winter scene, lights, snow with an off switch, no motion for people who asked for less. INK-681.
+- «Кабинет фармацевта» in «Аналитика»: visitors by day, sections, where they come from, devices and errors on their
+  screens (V149, `cabinet_events`). Before, only sign-ins were stored. INK-681.
+
 ### Changed
 
+- The cabinet's home puts an unfinished course due within 14 days first, with one large card and days left; the rest,
+  overdue ones included, follow. On a phone the courses come before the balance. INK-681.
+- «Аналитика» loads faster: tips are counted in SQL (was up to 21.8 s), coverage reads daily sums (was up to 35.5 s), the
+  cabinet no longer counts the hidden rating. `/api/mobile/promotions` needs a pharmacist's sign-in. INK-681.
 - POSM 1.1.3: a notice from HQ has two buttons: the main «Перейти в личный кабинет» closes the notice and opens the
   ePharm window of the till (as the icon by the clock does), the grey «Закрыть» («Следующее» in a series) only closes
   it. The admin preview «Так увидит фармацевт» shows the same buttons. Owner 18.12.2026 (INK-608), by the Петровакс
