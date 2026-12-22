@@ -7,11 +7,6 @@
   pointer-events: none;
 }
 
-.ny-page-snow {
-  position: fixed;
-  z-index: 0;
-}
-
 .ny-garland {
   position: absolute;
   z-index: 1;
@@ -98,26 +93,33 @@
 }
 
 .ny-hero {
-  --ny-scene-height: 150px;
-
   position: relative;
   display: flex;
-  min-height: 232px;
-  margin-bottom: 20px;
+  min-height: 116px;
+  align-items: center;
+  margin-bottom: 12px;
   overflow: hidden;
   border-radius: 20px;
   color: #fff;
   isolation: isolate;
 }
 
+/* A strip is too low for the whole picture: it stands on the right and fades into the night behind the words. */
+.ny-hero .ny-scene svg {
+  right: 0;
+  left: auto;
+  width: 300px;
+  mask-image: linear-gradient(to right, transparent 15%, #000 55%);
+}
+
 .ny-hero-text {
   position: relative;
-  max-width: 100%;
-  padding: 18px 60px 18px 18px;
+  max-width: 58%;
+  padding: 12px 0 12px 16px;
 }
 
 .ny-hero-text h2 {
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -125,16 +127,16 @@
 }
 
 .ny-hero-text p {
-  margin-top: 6px;
+  margin-top: 4px;
   color: rgba(255, 255, 255, 0.86);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .ny-snow-toggle {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 4px;
+  right: 4px;
   display: grid;
   width: 44px;
   height: 44px;
@@ -151,7 +153,7 @@
   opacity: 1;
 }
 
-/* The bonus of the month: inside the greeting in the season, inside the balance card otherwise. */
+/* The bonus of the month, inside the balance card. */
 .month-bonus {
   background: #eaf7f6;
   display: flex;
@@ -170,18 +172,10 @@
   transform: scale(0.98);
 }
 
-.ny-hero .month-bonus {
-  background: rgba(3, 28, 35, 0.62);
-  color: #fff;
-}
-
-.ny-hero .month-bonus:hover {
-  background: rgba(3, 28, 35, 0.78);
-}
-
 .ny-lessons {
   display: block;
   width: 100%;
+  max-width: 420px;
   height: auto;
   overflow: visible;
 }
@@ -270,24 +264,72 @@
 
 @media (min-width: 640px) {
   .ny-hero {
-    --ny-scene-height: 100%;
+    min-height: 92px;
+  }
 
-    min-height: 236px;
+  .ny-hero .ny-scene svg {
+    width: 400px;
   }
 
   .ny-hero-text {
-    max-width: 56%;
-    padding: 28px;
+    max-width: calc(100% - 270px);
+    padding: 10px 0 10px 24px;
   }
 
   .ny-hero-text h2 {
-    font-size: 30px;
+    font-size: 22px;
   }
 }
 
 @media (min-width: 1024px) {
+  /* A few blinks, then still: endless ones kept a weak till computer 90% busy (measured 22.12.2026). */
+  .ny-garland i,
+  .ny-star,
+  .ny-light,
+  .ny-cross,
+  .ny-topper {
+    animation-iteration-count: 3;
+  }
+
+  .learner-portal-shell.is-new-year .learner-home-top {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .learner-portal-shell.is-new-year .learner-home-top > .ny-hero {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+
+  .learner-portal-shell.is-new-year .learner-home-top > .btn {
+    height: auto;
+    margin-bottom: 0;
+  }
+
   .learner-portal-shell.is-new-year .learner-navigation {
     top: 48px;
+  }
+}
+
+/* A browser window on a till: every line above the first course costs its button (INK-681). */
+@media (min-width: 1024px) and (max-height: 760px) {
+  .learner-portal-shell.is-new-year > .learner-app-frame {
+    padding-top: 30px;
+  }
+
+  .learner-portal-shell.is-new-year .learner-page-header {
+    margin-bottom: 10px;
+  }
+
+  .learner-portal-shell.is-new-year .learner-home-top {
+    margin-bottom: 12px;
+  }
+
+  .ny-hero {
+    min-height: 80px;
   }
 }
 

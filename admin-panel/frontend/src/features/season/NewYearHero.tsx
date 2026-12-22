@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react'
 import { Snowflake } from 'lucide-react'
 import { useLearnerT } from '@/features/learner/learner-i18n'
 import { setSnow, useSnow, type NewYearSeason } from './newYear'
 import { WinterScene } from './WinterScene'
 
-/** The greeting card on the cabinet's home page. [children]: what matters on the page itself (the month's bonus). */
-export function NewYearHero({ season, children }: { season: NewYearSeason; children?: ReactNode }) {
+/**
+ * The greeting strip on the cabinet's home page. Low, and without anything to press but the snow: on 22.12.2026 a tall
+ * card with the month's bonus put «Начать курс» 160-280 px below a till screen, and people went to the bonus instead.
+ */
+export function NewYearHero({ season }: { season: NewYearSeason }) {
   const t = useLearnerT()
   const snow = useSnow()
   return (
@@ -22,7 +24,6 @@ export function NewYearHero({ season, children }: { season: NewYearSeason; child
             ? t('До праздника осталось дней: {count}', { count: season.daysLeft })
             : t('Здоровья, тепла и хороших продаж!')}
         </p>
-        {children}
       </div>
       <button
         type="button"

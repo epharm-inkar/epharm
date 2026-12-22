@@ -1263,3 +1263,10 @@ body.learner-portal {
     transform: translateY(0);
   }
 }
+
+/* A browser window on a till is 600-650 px high: the first course and its button must fit without scrolling. */
+@media (min-width: 1024px) and (max-height: 760px) {
+  .learner-courses-hint {
+    display: none;
+  }
+}
