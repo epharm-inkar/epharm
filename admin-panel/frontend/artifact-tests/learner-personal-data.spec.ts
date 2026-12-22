@@ -123,6 +123,9 @@ const test = base.extend<{ learnerApi: LearnerApi; learnerSession: boolean }>({
         }
         if (!path.startsWith('/api/')) return route.continue()
         const authorization = request.headers().authorization ?? ''
+        // The usage counter goes out by a timer: it is not part of the request counts below.
+        if (method === 'POST' && path === '/api/mobile/me/cabinet-events')
+          return route.fulfill({ status: 204 })
         api.requests.push({ path, authorization })
         if (method === 'POST' && path === '/api/mobile/auth/login') {
           const id = request.postDataJSON().iin === accounts.b.iin ? 'b' : 'a'
@@ -177,6 +180,16 @@ const test = base.extend<{ learnerApi: LearnerApi; learnerSession: boolean }>({
                 api.personalFailure.status,
               )
             return json(route, { items: [], days: 30 })
+          }
+          if (path === '/api/mobile/me/earn/summary') {
+            // The bonus of the month on the home page: personal data like the wallet, silent when it fails.
+            if (api.personalFailure)
+              return json(
+                route,
+                { code: api.personalFailure.code, message: 'Личные данные недоступны' },
+                api.personalFailure.status,
+              )
+            return json(route, { period: 'month', earnedKzt: 0 })
           }
           if (path === '/api/mobile/me/identity') {
             // «ФИО в карточке» on the profile (26.11.2026): where the IIN and the name on the card came from,

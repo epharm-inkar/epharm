@@ -74,6 +74,14 @@ export function errorTarget(error: unknown) {
   return text.replace(/\d{5,}/g, '#')
 }
 
+/** Another person on the same tab: what is not sent yet must not go out under the new account. */
+function forgetVisit() {
+  window.clearTimeout(timer)
+  timer = undefined
+  queue = []
+  visit = ''
+}
+
 /** Screen errors of the cabinet and the last batch of a closing tab. Returns the clean-up. */
 export function watchCabinet() {
   const onError = (event: ErrorEvent) =>
@@ -89,6 +97,6 @@ export function watchCabinet() {
     window.removeEventListener('error', onError)
     window.removeEventListener('unhandledrejection', onRejection)
     window.removeEventListener('pagehide', flushCabinetEvents)
-    flushCabinetEvents()
+    forgetVisit()
   }
 }

@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { errorTarget, flushCabinetEvents, markOpenedFromTill, trackCabinet } from './usage'
+import {
+  errorTarget,
+  flushCabinetEvents,
+  markOpenedFromTill,
+  trackCabinet,
+  watchCabinet,
+} from './usage'
 
 beforeEach(() => {
   localStorage.clear()
@@ -32,4 +38,15 @@ it('sends nothing for a signed-out visitor and hides long numbers of an error', 
   flushCabinetEvents()
   expect(send).not.toHaveBeenCalled()
   expect(errorTarget(new Error('bad iin 990101300001'))).toBe('Error: bad iin #')
+})
+
+it('never sends the screens of one person under the account of the next', () => {
+  localStorage.setItem('epharm.learner.tokens', JSON.stringify({ accessToken: 'first' }))
+  const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }))
+  const signOut = watchCabinet()
+  trackCabinet('section', 'earn')
+  localStorage.setItem('epharm.learner.tokens', JSON.stringify({ accessToken: 'second' }))
+  signOut()
+  flushCabinetEvents()
+  expect(send).not.toHaveBeenCalled()
 })
