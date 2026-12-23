@@ -67,6 +67,7 @@ public partial class MainWindow
         var customerScreen = CustomerScreenState();
         var entries = DiagnosticsEntries();
         entries.Add(new("screens.txt", Text: customerScreen + await ProbeDisplaysAsync()));
+        if (CustomerScreenShot() is { } shot) entries.Add(new("customer-screen.jpg", Bytes: shot));
         byte[] zip;
         try
         {
@@ -94,6 +95,31 @@ public partial class MainWindow
         }
         catch (Exception error) { state.AppendLine("Окно покупателя: не удалось прочитать: " + error.Message); }
         return state.ToString();
+    }
+
+    /// <summary>
+    /// What Windows sends to the customer screen right now, 683 px wide: clips here and a dark panel in the pharmacy
+    /// mean the panel, not ePharm. Only the screen turned to customers is taken, never the pharmacist's.
+    /// </summary>
+    private byte[]? CustomerScreenShot()
+    {
+        if (_customerHidden || CustomerScreen == null || System.Windows.Forms.Screen.AllScreens.Length < 2) return null;
+        try
+        {
+            var area = CustomerScreen.Bounds;
+            using var full = new System.Drawing.Bitmap(area.Width, area.Height);
+            using (var graphics = System.Drawing.Graphics.FromImage(full))
+                graphics.CopyFromScreen(area.Location, System.Drawing.Point.Empty, area.Size);
+            using var small = new System.Drawing.Bitmap(full, new System.Drawing.Size(683, Math.Max(1, 683 * area.Height / area.Width)));
+            using var stream = new System.IO.MemoryStream();
+            small.Save(stream, System.Drawing.Imaging.ImageFormat.Jpeg);
+            return stream.ToArray();
+        }
+        catch (Exception error)
+        {
+            Log("ePharm: снимок экрана покупателя не удался: " + error.Message);
+            return null;
+        }
     }
 
     /// <summary>A board that hangs on DDC/CI must not hold the whole diagnostics back.</summary>
