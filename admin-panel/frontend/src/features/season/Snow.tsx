@@ -12,6 +12,8 @@ type Flake = {
 }
 
 const FRAME_MS = 1000 / 30
+/** On a computer the snow falls this long, then rests as a picture: a till without a graphics card redraws it in vain. */
+const COMPUTER_PLAY_MS = 12_000
 
 function drawStar(ctx: CanvasRenderingContext2D, r: number) {
   ctx.beginPath()
@@ -31,7 +33,7 @@ function drawStar(ctx: CanvasRenderingContext2D, r: number) {
 
 /**
  * Falling snow that fills its positioned parent. Drawn at 30 frames a second with few flakes, so an old till computer
- * keeps up; it stops in a hidden tab, and with «reduce motion» the flakes stay still.
+ * keeps up; on a computer it rests after 12 seconds, it stops in a hidden tab, and with «reduce motion» the flakes stay still.
  */
 export function Snow({
   color,
@@ -55,6 +57,7 @@ export function Snow({
     let flakes: Flake[] = []
     let frame = 0
     let last = 0
+    let until = Infinity
 
     const paint = () => {
       ctx.clearRect(0, 0, width, height)
@@ -106,6 +109,7 @@ export function Snow({
     }
 
     const tick = (now: number) => {
+      if (now > until) return
       frame = requestAnimationFrame(tick)
       if (now - last < FRAME_MS) return
       const seconds = Math.min(0.1, (now - last) / 1000)
@@ -123,6 +127,8 @@ export function Snow({
 
     const play = () => {
       cancelAnimationFrame(frame)
+      const computer = window.matchMedia?.('(min-width: 1024px)').matches ?? false
+      until = computer ? performance.now() + COMPUTER_PLAY_MS : Infinity
       if (!still && !document.hidden) frame = requestAnimationFrame(tick)
     }
 

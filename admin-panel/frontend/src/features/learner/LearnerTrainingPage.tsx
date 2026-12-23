@@ -1662,33 +1662,26 @@ export default function LearnerTrainingPage() {
             </div>
           )}
           {error && <ErrorMessage id={PAGE_ERROR_ID} text={error} />}
-          {!loading &&
-            !selected &&
-            !taskId &&
-            !monthlyVisit &&
-            portalSection === 'home' &&
-            season && (
-              <NewYearHero season={season}>
-                {pharmacist?.status !== 'pending' && (
-                  <MonthBonus fetchJson={earnFetch} onOpen={() => navigate('/learn/earn')} />
-                )}
-              </NewYearHero>
-            )}
           {!loading && !selected && !taskId && portalSection === 'home' && (
-            <InstallAppCard className="mb-4" />
+            // On a computer one row: what stands above the courses pushes «Начать курс» off a till screen (INK-681).
+            <div className="learner-home-top">
+              {season && !monthlyVisit && <NewYearHero season={season} />}
+              <button
+                className={`btn btn-md mb-4 ${monthlyVisit ? 'btn-ghost -ml-2' : 'btn-outline w-full justify-start sm:w-auto'}`}
+                onClick={() => navigate(monthlyVisit ? '/learn' : '/learn/merch/visits')}
+              >
+                {monthlyVisit ? (
+                  <ArrowLeft size={17} aria-hidden="true" />
+                ) : (
+                  <Camera size={17} aria-hidden="true" />
+                )}
+                {monthlyVisit ? t('На главную') : t('Фотоотчёт аптеки')}
+              </button>
+            </div>
           )}
           {!loading && !selected && !taskId && portalSection === 'home' && (
-            <button
-              className={`btn btn-md mb-4 ${monthlyVisit ? 'btn-ghost -ml-2' : 'btn-outline w-full justify-start sm:w-auto'}`}
-              onClick={() => navigate(monthlyVisit ? '/learn' : '/learn/merch/visits')}
-            >
-              {monthlyVisit ? (
-                <ArrowLeft size={17} aria-hidden="true" />
-              ) : (
-                <Camera size={17} aria-hidden="true" />
-              )}
-              {monthlyVisit ? t('На главную') : t('Фотоотчёт аптеки')}
-            </button>
+            // «…на телефон» makes no sense on a till computer, and it stood above the courses there.
+            <InstallAppCard className="mb-4 lg:hidden" />
           )}
           {loading ? (
             <PortalSkeleton label={t('Загружаем обучение…')} />
@@ -1773,7 +1766,7 @@ export default function LearnerTrainingPage() {
               loadedAt={portalLoadedAt}
               festive={!!season}
               monthBonus={
-                season || pharmacist?.status === 'pending' ? null : (
+                pharmacist?.status === 'pending' ? null : (
                   <MonthBonus fetchJson={earnFetch} onOpen={() => navigate('/learn/earn')} />
                 )
               }
@@ -1871,7 +1864,6 @@ function LearnerLayout({
       className={`learner-portal-shell min-h-screen w-full overflow-x-clip px-3 py-3 sm:px-6 sm:py-6 lg:px-5 lg:py-5 ${festive ? 'is-new-year' : ''}`}
     >
       {festive && <Garland />}
-      {festive && <Snow color="#bcd6e3" density={0.4} className="ny-page-snow" />}
       {children}
     </main>
   )
@@ -2960,7 +2952,7 @@ function OverviewView({
             <h2 className="text-xl font-bold tracking-tight text-ink-900">
               {section === 'home' ? t('Ваши курсы') : t('Все доступные курсы')}
             </h2>
-            <p className="mt-1 text-sm text-ink-500">
+            <p className="learner-courses-hint mt-1 text-sm text-ink-500">
               {section === 'home'
                 ? t('Пройдите их по порядку: прогресс сохраняется сам')
                 : t('Ваши назначенные и завершённые курсы')}
@@ -3068,7 +3060,7 @@ function OverviewView({
                 >
                   <div className="flex items-start justify-between gap-3">
                     <h3
-                      className={`line-clamp-3 font-bold text-ink-900 ${featured ? 'text-xl leading-7 sm:text-2xl sm:leading-8' : 'text-base leading-6 sm:text-[17px]'}`}
+                      className={`line-clamp-3 font-bold text-ink-900 ${featured ? 'text-lg leading-6 sm:text-xl sm:leading-7 xl:text-2xl xl:leading-8' : 'text-base leading-6 sm:text-[17px]'}`}
                     >
                       <button
                         type="button"
@@ -3085,7 +3077,7 @@ function OverviewView({
                     )}
                   </div>
                   {featured && festive && lessons.length > 0 && (
-                    <div className="mt-4">
+                    <div className="mt-2">
                       <LessonGarland
                         done={lessonGroupsDone(lessons, lessonCompleted)}
                         total={lessonGroups(lessons).total}
