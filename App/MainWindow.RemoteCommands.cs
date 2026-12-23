@@ -64,7 +64,10 @@ public partial class MainWindow
 
     private async Task RunDiagnosticsAsync(TillCommandDto command)
     {
+        var customerScreen = CustomerScreenState();
         var entries = DiagnosticsEntries();
+        entries.Add(new("screens.txt", Text: customerScreen + await ProbeDisplaysAsync()));
+        if (CustomerScreenShot() is { } shot) entries.Add(new("customer-screen.jpg", Bytes: shot));
         byte[] zip;
         try
         {
@@ -77,6 +80,59 @@ public partial class MainWindow
         }
         var sent = await _epharm!.SendCommandResultAsync(command.Id, "done", $"Диагностика собрана: {zip.Length / 1024} КБ.", zip);
         Log(sent ? "ePharm: диагностика отправлена в админку" : "ePharm: диагностику отправить не удалось");
+    }
+
+    /// <summary>What ePharm itself shows to customers: the window, its screen and the clip. Read on the UI thread.</summary>
+    private string CustomerScreenState()
+    {
+        var state = new StringBuilder();
+        try
+        {
+            state.AppendLine($"Окно покупателя: {(_customerHidden ? "скрыто: при запуске был один монитор" : IsVisible ? "показано" : "не показано")}, " +
+                $"{WindowState}, экран {CustomerScreen?.DeviceName ?? "не выбран"}, режим {ResolveScreenMode()}");
+            state.AppendLine($"Ролики: в списке {_videoSources.Count}, " +
+                (_mediaPlayer == null ? "плеер не запущен" : $"играет: {(_mediaPlayer.IsPlaying ? "да" : "нет")}, позиция {_mediaPlayer.Time} мс, окон вывода {_mediaPlayer.VoutCount}"));
+        }
+        catch (Exception error) { state.AppendLine("Окно покупателя: не удалось прочитать: " + error.Message); }
+        return state.ToString();
+    }
+
+    /// <summary>
+    /// What Windows sends to the customer screen right now, 683 px wide: clips here and a dark panel in the pharmacy
+    /// mean the panel, not ePharm. Only the screen turned to customers is taken, never the pharmacist's.
+    /// </summary>
+    private byte[]? CustomerScreenShot()
+    {
+        if (_customerHidden || CustomerScreen == null || System.Windows.Forms.Screen.AllScreens.Length < 2) return null;
+        try
+        {
+            var area = CustomerScreen.Bounds;
+            using var full = new System.Drawing.Bitmap(area.Width, area.Height);
+            using (var graphics = System.Drawing.Graphics.FromImage(full))
+                graphics.CopyFromScreen(area.Location, System.Drawing.Point.Empty, area.Size);
+            using var small = new System.Drawing.Bitmap(full, new System.Drawing.Size(683, Math.Max(1, 683 * area.Height / area.Width)));
+            using var stream = new System.IO.MemoryStream();
+            small.Save(stream, System.Drawing.Imaging.ImageFormat.Jpeg);
+            return stream.ToArray();
+        }
+        catch (Exception error)
+        {
+            Log("ePharm: снимок экрана покупателя не удался: " + error.Message);
+            return null;
+        }
+    }
+
+    /// <summary>A board that hangs on DDC/CI must not hold the whole diagnostics back.</summary>
+    private static async Task<string> ProbeDisplaysAsync()
+    {
+        try
+        {
+            var probe = Task.Run(DisplayProbe.Describe);
+            return await Task.WhenAny(probe, Task.Delay(TimeSpan.FromSeconds(20))) == probe
+                ? await probe
+                : "Мониторы не ответили за 20 секунд.";
+        }
+        catch (Exception error) { return "Мониторы опросить не удалось: " + error.Message; }
     }
 
     /// <summary>Answers first, then restarts the same way as after a key change: start a new copy and exit.</summary>

@@ -14,6 +14,16 @@ public sealed class TillDiagnosticsTests : IDisposable
     public TillDiagnosticsTests() => Directory.CreateDirectory(_dir);
 
     [Fact]
+    public void A_picture_is_stored_byte_for_byte()
+    {
+        var picture = new byte[] { 0xFF, 0xD8, 0x00, 0x0A, 0xFF, 0xD9 };
+        using var zip = new ZipArchive(new MemoryStream(TillDiagnostics.Build([new("customer-screen.jpg", Bytes: picture)])));
+        using var stored = new MemoryStream();
+        using (var entry = zip.GetEntry("customer-screen.jpg")!.Open()) entry.CopyTo(stored);
+        Assert.Equal(picture, stored.ToArray());
+    }
+
+    [Fact]
     public void Masks_iin_phone_and_secrets()
     {
         var text = "ИИН 920214500012, тел +7 701 123 45 67 и 87011234567; \"DeviceKey\": \"abc.def\", X-Posm-Key: secret-1, Authorization: Bearer eyJhbGciOi.x.y";

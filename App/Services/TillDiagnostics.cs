@@ -8,8 +8,8 @@ using System.Text.RegularExpressions;
 
 namespace CustomerDisplay.Services
 {
-    /// <summary>One file of the diagnostics archive: text written as is, or the tail of a file on disk.</summary>
-    public sealed record TillDiagnosticsEntry(string Name, string? Text = null, string? SourcePath = null, long MaxBytes = 512 * 1024);
+    /// <summary>One file of the diagnostics archive: text written as is, the tail of a file on disk, or ready bytes (a picture).</summary>
+    public sealed record TillDiagnosticsEntry(string Name, string? Text = null, string? SourcePath = null, long MaxBytes = 512 * 1024, byte[]? Bytes = null);
 
     /// <summary>
     /// «Собрать диагностику» from the admin (no AnyDesk, 1.0.96): a zip of the till's own journals and state, at most
@@ -50,6 +50,12 @@ namespace CustomerDisplay.Services
                 {
                     foreach (var entry in list)
                     {
+                        if (entry.Bytes != null)
+                        {
+                            using var raw = zip.CreateEntry(SafeName(entry.Name), CompressionLevel.NoCompression).Open();
+                            raw.Write(entry.Bytes, 0, entry.Bytes.Length);
+                            continue;
+                        }
                         var content = Read(entry, notes);
                         var file = zip.CreateEntry(SafeName(entry.Name), CompressionLevel.Optimal);
                         using var writer = new StreamWriter(file.Open(), new UTF8Encoding(false));
