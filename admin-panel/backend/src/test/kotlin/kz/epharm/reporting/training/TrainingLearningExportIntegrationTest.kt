@@ -127,7 +127,7 @@ class TrainingLearningExportIntegrationTest {
         report("programId" to "$program","division" to "4").andExpect(jsonPath("$.people").value(1)).andExpect(jsonPath("$.counts.passed").value(1))
         report("programId" to "$program","manager" to "МАС не указан").andExpect(jsonPath("$.people").value(1)).andExpect(jsonPath("$.counts.passed").value(0))
         report("programId" to "$program","division" to "x").andExpect(status().isBadRequest)
-        report("kind" to "usage","sheets" to "divisions","division" to "4").andExpect(status().isOk).andExpect(jsonPath("$.people").value(1))
+        report("kind" to "usage","groups" to "visited,absent","columns" to "fio","sheets" to "divisions","division" to "4").andExpect(status().isOk).andExpect(jsonPath("$.people").value(1))
         report("kind" to "usage","groups" to "visited","columns" to "fio,visitDays","from" to "2026-12-21","to" to "2026-12-21").andExpect(status().isOk)
             .andExpect(jsonPath("$.counts.visited").value(1)).andExpect(jsonPath("$.counts.absent").value(1)).andExpect(jsonPath("$.sheets[0].rows[0][1]").value(1))
         report().andExpect(status().isBadRequest)
