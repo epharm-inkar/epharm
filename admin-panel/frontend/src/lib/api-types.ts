@@ -874,6 +874,11 @@ export interface PharmacistReportRowDto {
   accepted: number
   /** Sasha, 10.12.2026: bonuses earned in those days, whole tenge (credited to the balance as earned). */
   bonus: number
+  /** Null: the pharmacy of the row is not in the division table. */
+  division?: number | null
+  /** The head of the division and the network manager (МАС); blank: unknown. */
+  director?: string
+  manager?: string
 }
 
 export type PharmacistEventKind = 'all' | 'shown' | 'accepted' | 'sales' | 'promo'
@@ -1012,6 +1017,8 @@ export interface SubstitutionPharmacyDto {
   /** Null: the pharmacy is not in the division table. */
   division: number | null
   director: string
+  /** The pharmacy network manager (МАС); absent: unknown. */
+  manager?: string
 }
 
 /** One pharmacist in one pharmacy: what they sold in a period (GET /api/admin/dashboard/sales). */
@@ -2090,6 +2097,10 @@ export interface TrainingReportDto {
   daily: { date: string; people: number }[]
   cities: string[]
   networks: string[]
+  /** Number 0: pharmacies that are not in the division table. */
+  divisions: { number: number; director: string }[]
+  /** Network managers (МАС) with the divisions of their pharmacies. */
+  managers: { name: string; divisions: number[] }[]
   sheets: TrainingReportSheetDto[]
 }
 

@@ -55,10 +55,11 @@ class PeopleReportController(private val access: AdministrativeScope, private va
 
     private fun read(query: PeopleReportQuery, request: HttpServletRequest, actor: AdminPrincipal): PeopleReportDto {
         for (action in listOf("export", "view")) access.requireExplicitPermission(UnifiedAdminCatalog.key("training", "assignments", action))
-        // City and network names may hold a comma: repeated parameters read as they are, never split by Spring.
+        // Names of cities, networks and managers may hold a comma: repeated parameters read as they are, never split by Spring.
         val wanted = try {
             PeopleReportRequest.of(query.kind, query.groups, query.columns, query.sheets, query.split,
-                request.getParameterValues("city")?.toList(), request.getParameterValues("network")?.toList())
+                request.getParameterValues("city")?.toList(), request.getParameterValues("network")?.toList(),
+                request.getParameterValues("division")?.toList(), request.getParameterValues("manager")?.toList())
         } catch (e: IllegalArgumentException) {
             throw AppException(ErrorCode.VALIDATION_FAILED, e.message ?: "Проверьте параметры отчёта")
         }

@@ -7,6 +7,7 @@ import kotlin.math.roundToLong
 import kz.epharm.dashboard.dto.PharmacistReportDto
 import kz.epharm.dashboard.dto.PharmacistReportRowDto
 import kz.epharm.dashboard.dto.PharmacistReportUnknownDto
+import kz.epharm.dashboard.dto.SubstitutionPharmacyDto
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -48,11 +49,13 @@ class PharmacistReportQuery(
 
         val byPerson = places.filter { it.pharmacistId.isNotBlank() }.groupBy { it.pharmacistId }
         val people = people()
-        val pharmacies = pharmacies()
-        val rows = (byPerson.keys + activeDays.keys + earned.keys).map { id ->
+        val pharmacyOf = (byPerson.keys + activeDays.keys + earned.keys)
+            .associateWith { id -> mainPharmacy(byPerson[id].orEmpty()) ?: people[id]?.pharmacyId }
+        val pharmacies = pharmacies(pharmacyOf.values.filterNotNull().toSet())
+        val rows = pharmacyOf.map { (id, pharmacyId) ->
             val cells = byPerson[id].orEmpty()
             val person = people[id]
-            val pharmacy = pharmacies[mainPharmacy(cells) ?: person?.pharmacyId]
+            val pharmacy = pharmacies[pharmacyId]
             PharmacistReportRowDto(
                 id = id,
                 name = person?.name ?: cells.firstNotNullOfOrNull { it.reportedName } ?: id,
@@ -67,6 +70,9 @@ class PharmacistReportQuery(
                 shown = cells.sumOf { it.shown },
                 accepted = cells.sumOf { it.accepted },
                 bonus = earned[id] ?: 0,
+                division = pharmacy?.division,
+                director = pharmacy?.director.orEmpty(),
+                manager = pharmacy?.manager.orEmpty(),
             )
         }
         val unknown = places.filter { it.pharmacistId.isBlank() }
@@ -104,7 +110,6 @@ class PharmacistReportQuery(
     )
 
     private data class Person(val name: String, val pharmacyId: String?)
-    private data class Pharmacy(val name: String, val city: String)
 
     private fun params(period: AnalyticsPeriod) = MapSqlParameterSource()
         .addValue("since", Timestamp.from(period.since))
@@ -154,10 +159,8 @@ class PharmacistReportQuery(
             rs.getString("id") to Person(rs.getString("name"), rs.getString("pharmacy_id"))
         }.toMap()
 
-    private fun pharmacies(): Map<String, Pharmacy> =
-        jdbc.query("SELECT id, name, CASE WHEN city = '—' THEN '' ELSE city END AS city FROM pharmacies") { rs, _ ->
-            rs.getString("id") to Pharmacy(rs.getString("name"), rs.getString("city").orEmpty())
-        }.toMap()
+    private fun pharmacies(ids: Set<String>): Map<String, SubstitutionPharmacyDto> =
+        PharmacyPlaces.pharmacies(jdbc, ids).associateBy { it.id }
 
     private companion object {
         const val ACTIVE_DAYS = 30L

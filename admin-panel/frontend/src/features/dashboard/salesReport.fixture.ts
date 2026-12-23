@@ -34,9 +34,9 @@ export const salesData = (): SalesReportDto => ({
     { id: 'c', name: 'Вера' },
   ],
   pharmacies: [
-    { id: 'Абая', name: 'Аптека Абая', city: 'Алматы', division: 6, director: 'Директор Шесть' },
-    { id: 'Кокшетау', name: 'Аптека Кокшетау', city: 'Кокшетау', division: 6, director: 'Директор Шесть' },
-    { id: 'Степная', name: 'Аптека Степная', city: 'Алматы', division: 10, director: 'Директор Десять' },
+    { id: 'Абая', name: 'Аптека Абая', city: 'Алматы', division: 6, director: 'Директор Шесть', manager: 'Первая А. А.' },
+    { id: 'Кокшетау', name: 'Аптека Кокшетау', city: 'Кокшетау', division: 6, director: 'Директор Шесть', manager: 'Первая А. А.' },
+    { id: 'Степная', name: 'Аптека Степная', city: 'Алматы', division: 10, director: 'Директор Десять', manager: 'Третья В. В.' },
     { id: 'Склад', name: 'Склад', city: '', division: null, director: '' },
   ],
 })
@@ -69,8 +69,8 @@ export const networkData = (complete = true): SalesReportDto => ({
       { date: '2026-12-13', receipts: 15, amount: 6000, promoAmount: 800 },
     ],
     pharmacies: [
-      { id: 'Абая', name: 'Аптека Абая', city: 'Алматы', division: 6, director: 'Директор Шесть' },
-      { id: 'Степная', name: 'Аптека Степная', city: 'Алматы', division: 10, director: 'Директор Десять' },
+      { id: 'Абая', name: 'Аптека Абая', city: 'Алматы', division: 6, director: 'Директор Шесть', manager: 'Первая А. А.' },
+      { id: 'Степная', name: 'Аптека Степная', city: 'Алматы', division: 10, director: 'Директор Десять', manager: 'Третья В. В.' },
       { id: 'sn:77', name: 'Аптека 77', city: 'Астана', division: null, director: '' },
     ],
   },

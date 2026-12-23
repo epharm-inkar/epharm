@@ -28,7 +28,22 @@ export interface ReportPeriod {
   to: string
 }
 
+/** Whom the report is narrowed to; an empty list means everybody. */
+export interface ReportFilters {
+  /** Numbers of the divisions as text; «0»: pharmacies without a division. */
+  divisions: string[]
+  /** Network managers (МАС). */
+  managers: string[]
+  cities: string[]
+  networks: string[]
+}
+
+export const NO_FILTERS: ReportFilters = { divisions: [], managers: [], cities: [], networks: [] }
+
 const PERSON: Option[] = [
+  { key: 'division', label: 'Дивизион' },
+  { key: 'director', label: 'Дивизионер' },
+  { key: 'manager', label: 'МАС' },
   { key: 'city', label: 'Город' },
   { key: 'pharmacy', label: 'Аптека' },
   { key: 'network', label: 'Юрлицо' },
@@ -75,6 +90,8 @@ export const COLUMNS: Record<ReportKind, Option[]> = {
 
 export const SHEETS: Option[] = [
   { key: 'summary', label: 'Сводка' },
+  { key: 'divisions', label: 'По дивизионерам' },
+  { key: 'managers', label: 'По МАС' },
   { key: 'people', label: 'Список фармацевтов' },
   { key: 'pharmacies', label: 'По аптекам' },
   { key: 'cities', label: 'По городам' },
@@ -84,6 +101,15 @@ export const SHEETS: Option[] = [
 /** The tables that were made by hand before: a click fills the boxes, then anything can be changed. */
 export const PRESETS: Record<ReportKind, ReportPreset[]> = {
   course: [
+    {
+      id: 'heads',
+      label: 'По дивизионерам и МАС',
+      hint: 'У кого сколько прошли, до каждой аптеки и фармацевта',
+      groups: ['passed', 'started', 'not_started'],
+      columns: ['division', 'director', 'manager', 'city', 'pharmacy', 'fio', 'status', 'completed'],
+      sheets: ['divisions', 'managers', 'people', 'pharmacies'],
+      split: false,
+    },
     {
       id: 'passed',
       label: 'Кто прошёл: город и аптека',
@@ -113,6 +139,15 @@ export const PRESETS: Record<ReportKind, ReportPreset[]> = {
     },
   ],
   usage: [
+    {
+      id: 'heads',
+      label: 'По дивизионерам и МАС',
+      hint: 'У кого сколько заходят, до каждой аптеки и фармацевта',
+      groups: ['visited', 'absent'],
+      columns: ['division', 'director', 'manager', 'city', 'pharmacy', 'fio', 'status', 'lastVisit'],
+      sheets: ['divisions', 'managers', 'people', 'pharmacies'],
+      split: false,
+    },
     {
       id: 'visited',
       label: 'Кто пользуется',
@@ -184,14 +219,13 @@ export function problemOf(choice: ReportChoice, period: ReportPeriod): string | 
   return undefined
 }
 
-/** Names of cities and legal entities may hold a comma, so they are repeated, not joined. */
+/** Names of cities, managers and legal entities may hold a comma, so they are repeated, not joined. */
 export function reportQuery(
   kind: ReportKind,
   programId: string,
   period: ReportPeriod,
   choice: ReportChoice,
-  cities: string[],
-  networks: string[],
+  filters: ReportFilters = NO_FILTERS,
 ): string {
   const params = new URLSearchParams({ kind })
   if (kind === 'course') params.set('programId', programId)
@@ -201,21 +235,33 @@ export function reportQuery(
   params.set('columns', choice.columns.join(','))
   params.set('sheets', choice.sheets.join(','))
   if (choice.split) params.set('split', 'true')
-  cities.forEach((city) => params.append('city', city))
-  networks.forEach((network) => params.append('network', network))
+  filters.divisions.forEach((division) => params.append('division', division))
+  filters.managers.forEach((manager) => params.append('manager', manager))
+  filters.cities.forEach((city) => params.append('city', city))
+  filters.networks.forEach((network) => params.append('network', network))
   return params.toString()
 }
 
 const ruDay = (day: string) => day.split('-').reverse().join('.')
 
-/** «Петровакс 7 решений, прошли, 22.12.2026.xlsx»: the file says what is in it. */
-export function reportFilename(kind: ReportKind, title: string, choice: ReportChoice, period: ReportPeriod, today: string): string {
+/** «Петровакс 7 решений, прошли, дивизион 3, на 22.12.2026.xlsx»: the file says what is in it. */
+export function reportFilename(
+  kind: ReportKind,
+  title: string,
+  choice: ReportChoice,
+  period: ReportPeriod,
+  today: string,
+  filters: ReportFilters = NO_FILTERS,
+): string {
+  // A file for one head or one manager is sent to them: it carries their name. Several do not fit into a name.
+  const division = filters.divisions.length === 1 && filters.divisions[0] !== '0' ? `дивизион ${filters.divisions[0]}` : ''
+  const manager = filters.managers.length === 1 ? filters.managers[0] : ''
   const what = GROUPS[kind].filter((group) => choice.groups.includes(group.key))
   const who = what.length === GROUPS[kind].length ? '' : what.map((group) => group.label.toLowerCase()).join(' и ')
   const when =
     period.from || period.to
       ? [period.from && `с ${ruDay(period.from)}`, period.to && `по ${ruDay(period.to)}`].filter(Boolean).join(' ')
       : `на ${ruDay(today)}`
-  const name = [kind === 'course' ? title : 'ePharm', who, when].filter(Boolean).join(', ')
+  const name = [kind === 'course' ? title : 'ePharm', who, manager || division, when].filter(Boolean).join(', ')
   return `${name.replace(/[\\/:*?"<>|\n\r\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150)}.xlsx`
 }

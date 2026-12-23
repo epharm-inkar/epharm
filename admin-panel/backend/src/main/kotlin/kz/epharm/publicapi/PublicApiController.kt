@@ -65,7 +65,7 @@ class PublicApiController(
     fun pharmacies(@RequestHeader(KEY_HEADER, required = false) key: String?): ResponseEntity<List<SubstitutionPharmacyDto>> {
         keys.require(key)
         val ids = jdbc.query("SELECT id FROM pharmacies") { rs, _ -> rs.getString("id") }.toSet()
-        return noStore(PharmacyPlaces.pharmacies(jdbc, ids))
+        return noStore(PharmacyPlaces.pharmacies(jdbc, ids).map { it.copy(manager = "") })
     }
 
     private fun <T> noStore(body: T): ResponseEntity<T> =

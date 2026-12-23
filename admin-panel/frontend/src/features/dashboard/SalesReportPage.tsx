@@ -30,7 +30,8 @@ import {
   type SalesMetric,
 } from './salesReport'
 
-type ChartPlace = 'city' | 'division'
+const CHART_PLACES = ['city', 'division', 'manager'] as const
+type ChartPlace = (typeof CHART_PLACES)[number]
 
 export default function SalesReportPage() {
   const t = useT()
@@ -210,7 +211,7 @@ const METRIC_TITLE: Record<SalesMetric, string> = {
   tipAmount: 'sales.chTips',
 }
 
-/** Sasha's three charts by city or by division, each place with its growth when it is honest. */
+/** Sasha's three charts by city, division or manager (МАС), each place with its growth when it is honest. */
 function PlaceCharts({ data, netGrowth, epharmOk }: { data: SalesReportDto; netGrowth: boolean; epharmOk: boolean }) {
   const t = useT()
   const titleOf = usePlaceTitle()
@@ -236,12 +237,12 @@ function PlaceCharts({ data, netGrowth, epharmOk }: { data: SalesReportDto; netG
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[18px] font-extrabold text-ink-900">{t('sales.byPlaceTitle')}</h2>
         <div
-          className="hairline inline-grid grid-cols-2 gap-1 rounded-md border bg-paper-hover p-1"
+          className="hairline inline-grid grid-cols-3 gap-1 rounded-md border bg-paper-hover p-1"
           role="group"
           aria-label={t('sales.byPlaceAria')}
           data-testid="sales-chart-by"
         >
-          {(['city', 'division'] as const).map((value) => (
+          {CHART_PLACES.map((value) => (
             <button
               key={value}
               type="button"

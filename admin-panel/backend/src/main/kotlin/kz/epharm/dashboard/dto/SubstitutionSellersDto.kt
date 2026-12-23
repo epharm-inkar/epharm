@@ -1,5 +1,7 @@
 package kz.epharm.dashboard.dto
 
+import com.fasterxml.jackson.annotation.JsonInclude
+
 /**
  * Substitution tips of the period. One cell is one pharmacist in one pharmacy, so the page can add the same tips up by
  * pharmacist, pharmacy, city or division, and open a pharmacy from its division, without another request.
@@ -35,4 +37,7 @@ data class SubstitutionPharmacyDto(
     /** Null: the pharmacy is not in the division table. */
     val division: Int?,
     val director: String,
+    /** The pharmacy network manager (МАС). Absent when unknown, and always absent in the public API. */
+    @field:JsonInclude(JsonInclude.Include.NON_EMPTY)
+    val manager: String = "",
 )

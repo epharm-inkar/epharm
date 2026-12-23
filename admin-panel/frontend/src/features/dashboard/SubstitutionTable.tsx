@@ -18,7 +18,8 @@ export function SubstitutionTable({ by, rows, from, onOpen }: Props) {
   const t = useT()
   const place = by !== 'seller'
   // A city has no second column of its own: the number of its pharmacies stands there.
-  const second = { seller: 'subst.col.pharmacy', pharmacy: 'subst.colCity', city: 'subst.colPharmacies', division: 'subst.colDirector' } as const
+  const second = { seller: 'subst.col.pharmacy', pharmacy: 'subst.colCity', city: 'subst.colPharmacies', division: 'subst.colDirector', manager: 'subst.colDirector' } as const
+  const led = by === 'division' || by === 'manager'
   return (
     <table className="w-full text-[13px]" data-testid="an-subst-table">
       <thead className="hairline border-b">
@@ -26,7 +27,7 @@ export function SubstitutionTable({ by, rows, from, onOpen }: Props) {
           <th className="w-6 py-2.5 pr-1 sm:w-8 sm:pr-2">№</th>
           <th className="py-2.5 pr-2 sm:pr-3">{t(`subst.col.${by}`)}</th>
           <th className="hidden py-2.5 pr-3 md:table-cell">{t(second[by])}</th>
-          {by === 'division' && <th className="hidden py-2.5 pr-3 text-right md:table-cell">{t('subst.colPharmacies')}</th>}
+          {led && <th className="hidden py-2.5 pr-3 text-right md:table-cell">{t('subst.colPharmacies')}</th>}
           {place && <th className="hidden py-2.5 pr-3 text-right lg:table-cell">{t('subst.colSellersDone')}</th>}
           <th className="py-2.5 pr-2 text-right sm:pr-3">{t('subst.colShown')}</th>
           <th className="py-2.5 pr-2 text-right sm:pr-3">{t('subst.colDone')}</th>
@@ -43,6 +44,7 @@ export function SubstitutionTable({ by, rows, from, onOpen }: Props) {
             pharmacy: row.sub,
             city: pharmaciesN,
             division: [row.sub, pharmaciesN].filter(Boolean).join(' · '),
+            manager: [row.sub, pharmaciesN].filter(Boolean).join(' · '),
           }[by]
           return (
             <tr key={row.id} className="hover:bg-paper-hover" data-testid={`an-subst-row-${row.id}`}>
@@ -70,7 +72,7 @@ export function SubstitutionTable({ by, rows, from, onOpen }: Props) {
               <td className={`hidden py-2.5 pr-3 text-ink-600 md:table-cell ${by === 'city' ? 'num' : ''}`}>
                 {by === 'city' ? formatNum(row.pharmacies) : row.sub}
               </td>
-              {by === 'division' && (
+              {led && (
                 <td className="num hidden py-2.5 pr-3 text-right text-ink-600 md:table-cell">{formatNum(row.pharmacies)}</td>
               )}
               {place && <td className="num hidden py-2.5 pr-3 text-right text-ink-600 lg:table-cell">{sellersOf}</td>}

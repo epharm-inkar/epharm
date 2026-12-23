@@ -5,7 +5,7 @@
 
 import { useState } from 'react'
 import { Button, Empty, IconButton, Input, PageHeader } from '@/ui'
-import { IconChevLeft, IconChevRight, IconPharmacist } from '@/ui/icons'
+import { IconChevLeft, IconChevRight, IconClose, IconPharmacist } from '@/ui/icons'
 import { describeError } from '@/lib/describeError'
 import { usePharmacistReport } from '@/lib/queries/dashboard'
 import { useT } from '@/i18n'
@@ -15,7 +15,21 @@ import ReportDownloadButton from '@/features/reports/ReportDownloadButton'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { PharmacistReportTable, WIDE_REPORT } from './PharmacistReportTable'
 import { ruDay, useAnalyticsPeriod } from './analyticsPeriod'
-import { hasWork, reportTotals, searchReport, sortReport, type ReportSort } from './pharmacistReport'
+import { usePlaceTitle } from './placeTitle'
+import {
+  NEXT_GROUP,
+  REPORT_GROUPS,
+  groupReport,
+  hasWork,
+  narrowReport,
+  reportTotals,
+  searchReport,
+  sortReport,
+  type ReportFilter,
+  type ReportGroup,
+  type ReportRow,
+  type ReportSort,
+} from './pharmacistReport'
 
 const PAGE_SIZE = 25
 
@@ -27,6 +41,9 @@ export default function PharmacistReportPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [by, setBy] = useState<ReportGroup>('seller')
+  const [places, setPlaces] = useState<ReportFilter[]>([])
+  const titleOf = usePlaceTitle()
   const wide = useMediaQuery(WIDE_REPORT)
   const data = query.data
 
@@ -60,7 +77,9 @@ export default function PharmacistReportPage() {
   }
 
   const working = data.rows.filter(hasWork)
-  const rows = sortReport(searchReport(working, search), sort)
+  const inside = narrowReport(working, places)
+  const listed: ReportRow[] = by === 'seller' ? inside : groupReport(inside, by, (id) => titleOf(by, id))
+  const rows = sortReport(searchReport(listed, search), sort)
   const totals = reportTotals(rows)
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const current = Math.min(page, pages - 1)
@@ -68,6 +87,17 @@ export default function PharmacistReportPage() {
   const goTo = (next: number) => {
     setPage(next)
     setOpenId(null)
+  }
+
+  const show = (next: ReportGroup, filters: ReportFilter[]) => {
+    setBy(next)
+    setPlaces(filters)
+    setSearch('')
+    goTo(0)
+  }
+  const open = (id: string) => {
+    if (by === 'seller') return setOpenId(openId === id ? null : id)
+    show(NEXT_GROUP[by], [...places.filter((p) => p.place !== by), { place: by, id }])
   }
 
   return (
@@ -95,9 +125,49 @@ export default function PharmacistReportPage() {
       )}
 
       <section className="card min-w-0 p-4 sm:p-5" aria-label={t('prep.title')}>
+        <div
+          className="hairline mb-3 grid grid-cols-2 gap-1 rounded-md border bg-paper-hover p-1 sm:inline-grid sm:grid-cols-4"
+          role="group"
+          aria-label={t('subst.byAria')}
+          data-testid="prep-by"
+        >
+          {REPORT_GROUPS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={by === value}
+              onClick={() => show(value, places)}
+              className={`h-9 rounded px-4 text-[13px] font-bold transition-colors ${
+                by === value ? 'bg-paper-card text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-900'
+              }`}
+            >
+              {t(`subst.by.${value}`)}
+            </button>
+          ))}
+        </div>
+        {places.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2" data-testid="prep-places">
+            {places.map((place) => {
+              const title = titleOf(place.place, place.id)
+              return (
+                <button
+                  key={place.place}
+                  type="button"
+                  onClick={() => show(place.place, places.filter((p) => p !== place))}
+                  aria-label={t('subst.clear', { v: title })}
+                  title={t('subst.clear', { v: title })}
+                  className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-md bg-brand-green-100 px-3 py-1 text-left text-[13px] font-bold text-brand-green-700"
+                >
+                  <span className="min-w-0 break-words">{title}</span>
+                  <IconClose size={14} className="shrink-0" />
+                </button>
+              )
+            })}
+          </div>
+        )}
         <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="min-w-0 flex-1 basis-[320px] text-[13px] leading-5 text-ink-700" data-testid="prep-how">
-            {t(wide ? 'prep.how' : 'prep.howList')}
+            {t(by !== 'seller' ? 'prep.howGroup' : wide ? 'prep.how' : 'prep.howList')}
           </p>
           <ReportDownloadButton
             allowed
@@ -124,6 +194,7 @@ export default function PharmacistReportPage() {
         ) : (
           <div className={query.isFetching ? 'opacity-70' : ''}>
             <PharmacistReportTable
+              by={by}
               rows={visible}
               totals={totals}
               from={current * PAGE_SIZE + 1}
@@ -134,14 +205,16 @@ export default function PharmacistReportPage() {
               }}
               period={period}
               openId={openId}
-              onOpen={(id) => setOpenId(openId === id ? null : id)}
+              onOpen={open}
             />
             <nav
               className="hairline mt-1 flex flex-wrap items-center justify-between gap-2 border-t pt-3"
               aria-label={t('subst.pages')}
             >
               <span className="text-[12px] text-ink-500" data-testid="prep-count">
-                {t('prep.count', { n: formatNum(rows.length), z: formatNum(data.rows.length - working.length) })}
+                {by === 'seller'
+                  ? t('prep.count', { n: formatNum(rows.length), z: formatNum(data.rows.length - working.length) })
+                  : t('prep.countGroups', { n: formatNum(rows.length) })}
               </span>
               {pages > 1 && (
                 <span className="flex items-center gap-2">

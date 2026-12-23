@@ -106,7 +106,8 @@ class SalesNetworkQuery(
     private fun places(profiles: Set<Long>): Map<Long, SubstitutionPharmacyDto> {
         if (profiles.isEmpty()) return emptyMap()
         return jdbc.query(
-            "WITH ${SnSalesQuery.PLACE} SELECT * FROM place WHERE profile_id IN (:ids)",
+            "WITH ${SnSalesQuery.PLACE} SELECT place.*, COALESCE(m.manager, '') AS manager FROM place " +
+                "LEFT JOIN pharmacy_managers m ON m.standardn_profile_id = place.profile_id WHERE place.profile_id IN (:ids)",
             MapSqlParameterSource("ids", profiles),
         ) { rs, _ ->
             val profile = rs.getLong("profile_id")
@@ -116,6 +117,7 @@ class SalesNetworkQuery(
                 city = rs.getString("city").orEmpty(),
                 division = rs.getObject("division")?.let { (it as Number).toInt() },
                 director = rs.getString("director").orEmpty(),
+                manager = rs.getString("manager").orEmpty(),
             )
         }.toMap()
     }

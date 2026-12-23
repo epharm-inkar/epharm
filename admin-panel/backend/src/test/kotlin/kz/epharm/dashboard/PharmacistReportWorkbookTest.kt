@@ -15,7 +15,8 @@ class PharmacistReportWorkbookTest {
         PharmacistReportRowDto(
             id = id, name = name, pharmacyName = "Аптека $name", city = "Алматы", activeDays = 3, receipts = receipts,
             packs = 2.5, amount = amount, promoPacks = 1.0, promoAmount = amount / 2, shown = shown, accepted = shown / 2,
-            bonus = bonus,
+            bonus = bonus, division = if (name == "Вера") null else 4, director = if (name == "Вера") "" else "Глава Четыре",
+            manager = if (name == "Анна") "Первая А. А." else if (name == "Вера") "" else "Вторая Б. Б.",
         )
 
     private val report = PharmacistReportDto(
@@ -61,6 +62,21 @@ class PharmacistReportWorkbookTest {
             assertEquals(10.0, total.getCell(8).numericCellValue)
             assertTrue(book.getFontAt(total.getCell(5).cellStyle.fontIndex).bold)
             assertEquals("#,##0\" ₸\"", sheet.getRow(1).getCell(5).cellStyle.dataFormatString)
+        }
+    }
+
+    @Test
+    fun `division heads and managers get their own sheets with the same sums`() {
+        open().use { book ->
+            assertEquals(listOf("Отчёт", "По дивизионерам", "По МАС", "Как считали"), (0..3).map(book::getSheetName))
+            val divisions = book.getSheet("По дивизионерам")
+            assertEquals("Глава Четыре", divisions.getRow(1).getCell(1).stringCellValue)
+            assertEquals(3.0, divisions.getRow(1).getCell(2).numericCellValue)
+            assertEquals(17_000.0, divisions.getRow(1).getCell(4).numericCellValue)
+            assertEquals("Дивизион не указан", divisions.getRow(2).getCell(1).stringCellValue)
+            val managers = book.getSheet("По МАС")
+            assertEquals(listOf("Вторая Б. Б.", "Первая А. А.", "МАС не указан"), (1..3).map { managers.getRow(it).getCell(0).stringCellValue })
+            assertEquals("Вторая Б. Б.", book.getSheet("Отчёт").getRow(1).getCell(13).stringCellValue)
         }
     }
 

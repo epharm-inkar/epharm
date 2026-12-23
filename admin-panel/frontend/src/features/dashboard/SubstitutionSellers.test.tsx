@@ -17,12 +17,13 @@ const cell = (sellerId: string, pharmacyId: string, shown: number, done: number)
   done,
   amount: done * 1500,
 })
-const pharmacy = (id: string, city: string, division: number | null, director = '') => ({
+const pharmacy = (id: string, city: string, division: number | null, director = '', manager?: string) => ({
   id,
   name: `Аптека ${id}`,
   city,
   division,
   director,
+  manager,
 })
 /** Анна sells in two pharmacies of division 6; one tip in «Абая» has no seller. «Склад» has neither city nor division. */
 const data = (over: Partial<SubstitutionSellersDto> = {}): SubstitutionSellersDto => ({
@@ -44,9 +45,9 @@ const data = (over: Partial<SubstitutionSellersDto> = {}): SubstitutionSellersDt
     { id: 'd', name: 'Галия' },
   ],
   pharmacies: [
-    pharmacy('Абая', 'Алматы', 6, 'Директор Шесть'),
-    pharmacy('Кокшетау', 'Кокшетау', 6, 'Директор Шесть'),
-    pharmacy('Степная', 'Алматы', 10, 'Директор Десять'),
+    pharmacy('Абая', 'Алматы', 6, 'Директор Шесть', 'Первая А. А.'),
+    pharmacy('Кокшетау', 'Кокшетау', 6, 'Директор Шесть', 'Вторая Б. Б.'),
+    pharmacy('Степная', 'Алматы', 10, 'Директор Десять', 'Третья В. В.'),
     pharmacy('Склад', '', null),
   ],
   ...over,
@@ -128,6 +129,8 @@ describe('SubstitutionSellers', () => {
     await tab('Дивизионы')
     expect(order()).toEqual(['Дивизион 6', 'Дивизион 10', 'Дивизион не указан'])
     expect(screen.getByTestId('an-subst-row-6')).toHaveTextContent('Директор Шесть')
+    await tab('МАС')
+    expect(order()).toContain('МАС не указан')
   })
 
   it('opens a division, then its pharmacy, and goes back', async () => {
@@ -135,13 +138,17 @@ describe('SubstitutionSellers', () => {
     render(<SubstitutionSellers period={period} />)
     await tab('Дивизионы')
     await tab('Открыть: Дивизион 6')
-    expect(order()).toEqual(['Аптека Абая', 'Аптека Кокшетау'])
+    expect(order()).toEqual(['Первая А. А.', 'Вторая Б. Б.'])
+    expect(screen.getByTestId('an-subst-row-Первая А. А.')).toHaveTextContent('Директор Шесть')
     expect(screen.getByTestId('an-subst-kpis')).toHaveTextContent('50')
+    await tab('Открыть: Первая А. А.')
+    expect(order()).toEqual(['Аптека Абая'])
     await tab('Открыть: Аптека Абая')
     expect(order()).toEqual(['Анна', 'Болат'])
     expect(screen.getByTestId('an-subst-row-a')).toHaveTextContent('30')
     await tab('Убрать отбор: Аптека Абая')
-    expect(order()).toEqual(['Аптека Абая', 'Аптека Кокшетау'])
+    await tab('Убрать отбор: Первая А. А.')
+    expect(order()).toEqual(['Первая А. А.', 'Вторая Б. Б.'])
     await tab('Убрать отбор: Дивизион 6')
     expect(screen.queryByTestId('an-subst-places')).toBeNull()
     expect(order()).toHaveLength(3)

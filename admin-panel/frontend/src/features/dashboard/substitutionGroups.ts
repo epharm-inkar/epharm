@@ -1,9 +1,9 @@
-// «Замены по подсказкам» (owner, 03.12.2026): the same tips by pharmacist, pharmacy, city or division. The server sends
+// «Замены по подсказкам» (owner, 03.12.2026): the same tips by pharmacist, pharmacy, city, division or manager (МАС). The server sends
 // one cell per pharmacist and pharmacy; everything else is added up here, so switching and opening need no request.
 
 import type { SubstitutionCellDto, SubstitutionPharmacyDto, SubstitutionSellersDto } from '@/lib/api-types'
 
-export const DIMENSIONS = ['seller', 'pharmacy', 'city', 'division'] as const
+export const DIMENSIONS = ['seller', 'pharmacy', 'city', 'division', 'manager'] as const
 export type Dimension = (typeof DIMENSIONS)[number]
 export type Place = Exclude<Dimension, 'seller'>
 
@@ -15,9 +15,9 @@ export interface PlaceFilter {
 
 export interface GroupRow {
   id: string
-  /** Blank: the city or the division is unknown, the page names it. */
+  /** Blank: the city, the division or the manager is unknown, the page names it. */
   name: string
-  /** What stands under the name: the pharmacy of a pharmacist, the city of a pharmacy, the head of a division. */
+  /** What stands under the name: the pharmacy of a pharmacist, the city of a pharmacy, the head of a division or of a manager. */
   sub: string
   shown: number
   done: number
@@ -38,16 +38,22 @@ export interface GroupTotals {
   unknownDone: number
 }
 
-/** Opening a row leads to the next level: a division or a city to its pharmacies, a pharmacy to its pharmacists. */
-export const NEXT_DIMENSION: Record<Place, Dimension> = { division: 'pharmacy', city: 'pharmacy', pharmacy: 'seller' }
+/** Opening a row leads to the next level: a division to its managers (МАС), a manager or a city to the pharmacies, a pharmacy to its pharmacists. */
+export const NEXT_DIMENSION: Record<Place, Dimension> = {
+  division: 'manager',
+  manager: 'pharmacy',
+  city: 'pharmacy',
+  pharmacy: 'seller',
+}
 
 const UNKNOWN_PHARMACY: SubstitutionPharmacyDto = { id: '', name: '', city: '', division: null, director: '' }
 
 const pharmacyMap = (data: SubstitutionSellersDto) => new Map(data.pharmacies.map((p) => [p.id, p]))
 
-function placeId(place: Place, pharmacyId: string, pharmacy: SubstitutionPharmacyDto): string {
+export function placeId(place: Place, pharmacyId: string, pharmacy: SubstitutionPharmacyDto): string {
   if (place === 'pharmacy') return pharmacyId
   if (place === 'city') return pharmacy.city
+  if (place === 'manager') return pharmacy.manager ?? ''
   return pharmacy.division === null ? '' : String(pharmacy.division)
 }
 
@@ -111,6 +117,7 @@ export function groupRows(data: SubstitutionSellersDto, by: Dimension, places: P
       pharmacy: [first.name || id, first.city],
       city: [id, ''],
       division: [id, first.director],
+      manager: [id, first.director],
     }
     const [name, sub] = names[by]
     return {
