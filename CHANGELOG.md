@@ -7,6 +7,8 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Added
 
+- Till 1.1.5: «Диагностика» adds `screens.txt`: what the board of each monitor answers about its power and brightness,
+  the customer window and the clip. Windows counts a dark screen as connected, so «2 monitors» is not proof. INK-738.
 - «Обучение → Отчёты»: one course, a period, who passed / began and did not finish / did not begin, own columns and sheets
   (by pharmacy, by city, by legal entity), a preview and Excel; «Кто пользуется ePharm» the same way. A course card shows
   how many began and did not finish. The two Excel buttons over all courses are gone. INK-705 (Dana, Дмитрий).

@@ -27,6 +27,10 @@ pharmacy stock and hides such offers.
   candidates per basket product and kind (thirty per kind), the till hides those out of stock and shows the first five.
 - **Switch.** `POSM_TILL_STOCK_FILTER=false` on the server (compose env) turns it off for every till without a new
   build: the answer then carries `stockFilter: false`, five candidates per product, and the till shows all of them.
+- **Customer screen check (1.1.5, INK-738).** «Диагностика» adds `screens.txt`: per monitor its model and what its board
+  answers over DDC/CI (power mode, brightness), then the customer window, the clip, uptime, display timeout and fast
+  startup. Windows lists a monitor by its EDID, which is readable with the panel dark, so `monitorCount=2` never proves
+  that customers see the clips. A silent board is a sign only next to a till of the same model that answers. Read-only.
 - **Diagnostics.** «Диагностика» in «Все кассы» adds `standardn-stock-schema.txt` (columns and indexes of `WAREBASE` and
   `PARTS` in this release) and `standardn-stock.csv` (every non-zero lot with price, supplier document and dates), for
   research only. `state.txt` has the line «Остатки Стандарт-Н».
