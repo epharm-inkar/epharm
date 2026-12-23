@@ -103,6 +103,34 @@ class TrainingLearningExportIntegrationTest {
     private fun stage(assignment:UUID,definition:UUID)=UUID.randomUUID().also {id->jdbc.update("""insert into training_assignment_stages(id,assignment_id,program_stage_id,status,progress_pct,score,attempts_used)
         values(?,?,?,'in_progress',42,null,1)""",id,assignment,definition)}
 
+    /** INK-705: the preview of «Отчёты» and its file, one course, real tables. */
+    @Test fun `people report counts passed started and not started with the period and the scope of the admin`() {
+        val passed=jdbc.update("update training_assignments set status='completed',started_at=TIMESTAMPTZ '2026-12-10 10:00:00+05',completed_at=TIMESTAMPTZ '2026-12-20 00:30:00+05',score=91 where id=?",assignmentA)
+        assertEquals(1,passed)
+        jdbc.update("update training_assignments set started_at=TIMESTAMPTZ '2026-12-18 10:00:00+05' where id=?",assignmentB)
+        jdbc.update("insert into cabinet_events(pharmacist_id,visit,name,source,device,occurred_at) values('learning-person-a','v1','open','till','desktop',TIMESTAMPTZ '2026-12-21 23:50:00+05')")
+        fun report(vararg params:Pair<String,String>)=mvc.perform(get("/api/admin/training/exports/report").header("Authorization",auth)
+            .apply {(mapOf("groups" to "passed,started","columns" to "city,pharmacy,completed","sheets" to "people,cities")+params).forEach {(k,v)->param(k,v)}})
+        report("programId" to "$program").andExpect(status().isOk).andExpect(jsonPath("$.people").value(2))
+            .andExpect(jsonPath("$.counts.passed").value(1)).andExpect(jsonPath("$.counts.started").value(1)).andExpect(jsonPath("$.counts.not_started").value(0))
+            .andExpect(jsonPath("$.sheets[0].rows.length()").value(2)).andExpect(jsonPath("$.sheets[0].rows[0][0]").value("City A"))
+            .andExpect(jsonPath("$.daily[0].date").value("2026-12-20"))
+        report("programId" to "$program","from" to "2026-12-20","to" to "2026-12-20").andExpect(jsonPath("$.counts.passed").value(1))
+            .andExpect(jsonPath("$.counts.started").value(0)).andExpect(jsonPath("$.outsidePeriod").value(1))
+        report("programId" to "$program","city" to "City B").andExpect(jsonPath("$.people").value(1)).andExpect(jsonPath("$.counts.passed").value(0))
+        report("kind" to "usage","groups" to "visited","columns" to "fio,visitDays","from" to "2026-12-21","to" to "2026-12-21").andExpect(status().isOk)
+            .andExpect(jsonPath("$.counts.visited").value(1)).andExpect(jsonPath("$.counts.absent").value(1)).andExpect(jsonPath("$.sheets[0].rows[0][1]").value(1))
+        report().andExpect(status().isBadRequest)
+        report("programId" to "${UUID.randomUUID()}").andExpect(status().isNotFound)
+        report("programId" to "$program","columns" to "iin").andExpect(status().isBadRequest)
+        val file=mvc.perform(get("/api/admin/training/exports/report.xlsx").header("Authorization",auth).param("programId","$program").param("groups","passed")
+            .param("columns","city,pharmacy").param("sheets","people")).andExpect(status().isOk).andExpect(header().string("Cache-Control","no-store")).andReturn().response.contentAsByteArray
+        XSSFWorkbook(ByteArrayInputStream(file)).use {assertEquals(1,it.numberOfSheets);assertEquals("Business learning-a",it.getSheet("Прошли").getRow(1).getCell(1).stringCellValue)}
+        grants(setOf("learning-b"))
+        report("programId" to "$program").andExpect(jsonPath("$.people").value(1)).andExpect(jsonPath("$.counts.passed").value(0))
+        setGrants(grant("assignments","view"));report("programId" to "$program").andExpect(status().isForbidden)
+    }
+
     @Test fun `D6 learning history follows current pharmacy while foreign rows and financial fields without explicit access stay excluded`() {
         jdbc.update("update pharmacists set pharmacy_id='learning-b',pharmacy_name='Business learning-b',city='City B' where id='learning-person-a'")
         grants(setOf("learning-a"))

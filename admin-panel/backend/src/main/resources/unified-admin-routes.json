@@ -1400,6 +1400,28 @@
     "explicitAccess": true
   },
   {
+    "api": "GET /api/admin/training/exports/report",
+    "permission": {
+      "module": "training",
+      "subsection": "assignments",
+      "action": "export",
+      "kind": "EXPORT"
+    },
+    "mode": "SCOPED",
+    "explicitAccess": true
+  },
+  {
+    "api": "GET /api/admin/training/exports/report.xlsx",
+    "permission": {
+      "module": "training",
+      "subsection": "assignments",
+      "action": "export",
+      "kind": "EXPORT"
+    },
+    "mode": "SCOPED",
+    "explicitAccess": true
+  },
+  {
     "api": "GET /api/admin/training/exports/courses.xlsx",
     "permission": {
       "module": "training",

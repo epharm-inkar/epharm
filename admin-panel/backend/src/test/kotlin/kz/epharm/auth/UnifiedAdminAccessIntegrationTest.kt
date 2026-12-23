@@ -368,8 +368,9 @@ class UnifiedAdminAccessIntegrationTest {
         // the collector's recompute, month statement and matrix upload (26.11.2026), NOT_READY like the import; 284 with
         // the three routes of «ИИН указали сами» (identity claims, 26.11.2026), NOT_READY like the seller mappings; 288 with
         // the four routes of «Сейчас за кассой» and of the course and people choice for notices (26.11.2026), NOT_READY too;
-        // 289 with GET /api/admin/training/exports/progress.xlsx (readable training progress, 17.12.2026).
-        assertThat(catalog.routes).hasSize(289)
+        // 289 with GET /api/admin/training/exports/progress.xlsx (readable training progress, 17.12.2026);
+        // 291 with the preview and the file of «Отчёты» in the training section (INK-705, 22.12.2026).
+        assertThat(catalog.routes).hasSize(291)
         val premiumRoutes = catalog.routes.filter { it.permission.subsection == "sales_premium" }
         assertThat(premiumRoutes.map { it.api }).containsExactlyInAnyOrder(
             "POST /api/admin/finance/sales-premium/import",
@@ -536,7 +537,8 @@ class UnifiedAdminAccessIntegrationTest {
             it.api.contains(" /api/admin/pharmacists") || it.api.contains(" /api/admin/pharmacies") ||
                 it.api in reviewedTraining || it.api == "GET /api/admin/training/pharmacists" || it.explicitAccess && it.api in setOf(
                     "GET /api/admin/training/exports/assignments.xlsx", "GET /api/admin/training/exports/results.xlsx",
-                    "GET /api/admin/training/exports/progress.xlsx") ||
+                    "GET /api/admin/training/exports/progress.xlsx", "GET /api/admin/training/exports/report",
+                    "GET /api/admin/training/exports/report.xlsx") ||
                 it.explicitAccess && (it.api in reviewedNative || it.api in reviewedSales)
         }).isTrue()
         org.junit.jupiter.api.assertThrows<IllegalArgumentException> { grant("pharmacies_products", "pharmacies", "view", emptySet()).toGrant() }

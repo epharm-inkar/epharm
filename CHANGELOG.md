@@ -7,6 +7,9 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Added
 
+- «Обучение → Отчёты»: one course, a period, who passed / began and did not finish / did not begin, own columns and sheets
+  (by pharmacy, by city, by legal entity), a preview and Excel; «Кто пользуется ePharm» the same way. A course card shows
+  how many began and did not finish. The two Excel buttons over all courses are gone. INK-705 (Dana, Дмитрий).
 - The pharmacist cabinet `/learn` and both sign-in pages wear a New Year look from 15 December to 10 January by themselves:
   a winter scene, lights, snow with an off switch, no motion for people who asked for less. INK-681.
 - «Кабинет фармацевта» in «Аналитика»: visitors by day, sections, where they come from, devices and errors on their

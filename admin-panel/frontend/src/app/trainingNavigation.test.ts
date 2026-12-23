@@ -7,8 +7,8 @@ import {
 } from './trainingNavigation'
 
 describe('training navigation', () => {
-  it('has only the courses and the certificates', () => {
-    expect(TRAINING_NAVIGATION.map((item) => item.value)).toEqual(['courses', 'certificates'])
+  it('has the courses, the reports and the certificates', () => {
+    expect(TRAINING_NAVIGATION.map((item) => item.value)).toEqual(['courses', 'reports', 'certificates'])
   })
 
   it.each(TRAINING_NAVIGATION)('builds and reads the deep link of $value', ({ value }) => {

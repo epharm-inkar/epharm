@@ -1,12 +1,13 @@
 import type { ComponentType } from 'react'
-import { IconPlayCircle, IconShield } from '@/ui/icons'
+import { IconDownload, IconPlayCircle, IconShield } from '@/ui/icons'
 
 /**
  * Owner, 17.12.2026: «программа = онлайн-курс», so the training section is two tabs. The program,
  * its assignments and certificate settings live inside the course card; offline events, attendance,
- * results, analytics, settings and the AI exam are gone.
+ * results, analytics, settings and the AI exam are gone. «Отчёты» came on 22.12.2026 (INK-705): who passed one
+ * course by city and pharmacy, who uses ePharm, for a period and in Excel.
  */
-export type TrainingTab = 'courses' | 'certificates'
+export type TrainingTab = 'courses' | 'reports' | 'certificates'
 
 type TrainingNavigationIcon = ComponentType<{ size?: number; className?: string }>
 
@@ -27,6 +28,14 @@ export const TRAINING_NAVIGATION: readonly TrainingNavigationItem[] = [
     title: 'Курсы',
     subtitle: 'Сколько фармацевтов прошли каждый курс',
     Icon: IconPlayCircle,
+  },
+  {
+    value: 'reports',
+    label: 'Отчёты',
+    sidebarLabel: 'Отчёты',
+    title: 'Отчёты по обучению',
+    subtitle: 'Кто прошёл курс, кто начал и кто пользуется ePharm. Таблицу собираете сами и скачиваете в Excel',
+    Icon: IconDownload,
   },
   {
     value: 'certificates',

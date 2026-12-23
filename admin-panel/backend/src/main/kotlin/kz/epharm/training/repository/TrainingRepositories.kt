@@ -100,6 +100,7 @@ interface TrainingAssignmentRepository : JpaRepository<TrainingAssignmentEntity,
     fun countByStatusRaw(statusRaw: String): Long
     fun countByProgramVersionId(programVersionId: UUID): Long
     fun countByProgramVersionIdAndStatusRaw(programVersionId: UUID, statusRaw: String): Long
+    fun countByProgramVersionIdAndStartedAtIsNotNullAndStatusRawNotIn(programVersionId: UUID, statusRaw: Collection<String>): Long
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from TrainingAssignmentEntity a where a.id = :id")

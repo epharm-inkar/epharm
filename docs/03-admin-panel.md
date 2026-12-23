@@ -11,11 +11,14 @@ The owner: little text, numbers that show at a glance what is good and what is b
 - **Removed pages**: «Сверка чеков» (receipts are checked automatically; the queue was empty), «Фармацевты» with
   «Добавить фармацевта», ЛК credentials and the Excel registry, «Сеть аптек», «Витрина / Каталог», «AI-экзаменация»,
   and the month picker in the header (nothing read it). Their routes redirect (list below). The backend endpoints stay.
-- **Обучение** is two tabs (`app/trainingNavigation.tsx`, `features/lms`):
+- **Обучение** is three tabs (`app/trainingNavigation.tsx`, `features/lms`):
   - «Курсы» (`CourseCards.tsx`): a program is the course's settings now, no separate «Программы» tab. One card per
     course: status, lessons, minutes, bonus, the share of assigned pharmacists who passed it as a big number with a bar,
     certificates and the week's new ones; buttons Уроки, Настройки, Назначить, or «Открыть фармацевтам» for a course
     without a program (creates the program with this course). Archived courses sit behind «Архив · N».
+  - «Отчёты» (`report/TrainingReport.tsx`, INK-705, 22.12.2026): one course or «Кто пользуется ePharm», a period, the
+    groups (passed, began and did not finish, did not begin), ready tables or own columns and sheets, cities and legal
+    entities, a preview of the file and Excel. The last own table is kept in this browser. Server: `docs/02-backend.md`.
   - «Сертификаты» (`CertificatesSearch.tsx`): one search over number, pharmacist, course and issue date (every word must
     match, ё = е), course and period filters, column sorting (on, reversed, off), 25 per page; cards on a phone.
   - Removed: dashboard, «Назначения», offline events, attendance, results and exams, training analytics, training

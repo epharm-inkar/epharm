@@ -15,8 +15,7 @@ import { describeError } from '@/lib/describeError'
 import { isTrainingReadOnlyRole } from '@/app/accessPolicy'
 import { useUiStore } from '@/app/store'
 import { useAdministrativeCapabilities } from '@/app/useAdministrativeCapabilities'
-import ReportDownloadButton from '@/features/reports/ReportDownloadButton'
-import TrainingProgressExport from './TrainingProgressExport'
+import { TrainingReport } from './report/TrainingReport'
 import { trainingItem, trainingTabFromSearch, type TrainingTab } from '@/app/trainingNavigation'
 import { trainingAllowed, type TrainingActions } from './training-actions'
 import { TrainingTabs } from './TrainingTabs'
@@ -28,7 +27,8 @@ import { CourseCards } from './CourseCards'
 import { CertificatesSearch } from './CertificatesSearch'
 
 /**
- * «Обучение» after the owner's simplification of 17.12.2026: «Курсы» and «Сертификаты». A course card holds
+ * «Обучение» after the owner's simplification of 17.12.2026: «Курсы» and «Сертификаты», and since 22.12.2026
+ * «Отчёты» instead of the two Excel buttons over all courses (INK-705). A course card holds
  * what used to be the program (settings, bonus, certificate, assignment); the dashboard, offline events,
  * attendance, results, analytics, settings and the AI exam are gone.
  */
@@ -52,6 +52,8 @@ export default function LMSPage() {
     else nextParams.set('tab', nextTab)
     setSearchParams(nextParams)
   }
+  const openReport = (program: TrainingProgramDto) =>
+    setSearchParams({ tab: 'reports', program: program.id })
 
   const [courseModalOpen, setCourseModalOpen] = useState(false)
   const [courseImportOpen, setCourseImportOpen] = useState(false)
@@ -143,24 +145,7 @@ export default function LMSPage() {
       <PageHeader
         title={currentSection.title}
         subtitle={currentSection.subtitle}
-        actions={
-          <div className="flex flex-wrap items-start gap-2">
-            {action}
-            {tab === 'courses' && (
-              <ReportDownloadButton
-                allowed={exportAccess.canExportTrainingCourses}
-                path="/api/admin/training/exports/courses.xlsx"
-                params={{}}
-                filename="training-courses.xlsx"
-                label="Excel"
-                note="Все курсы и статусы, без ключей тестов."
-              />
-            )}
-            {tab === 'courses' && (
-              <TrainingProgressExport allowed={exportAccess.canExportTrainingAssignments} />
-            )}
-          </div>
-        }
+        actions={action}
       />
 
       <div className="card px-3 pt-1 sm:px-5">
@@ -187,6 +172,15 @@ export default function LMSPage() {
           onOpenSettings={setSettingsTarget}
           onOpenToPharmacists={(course) => setOpenCourseId(course.id)}
           onAssign={setAssignTarget}
+          onOpenReport={openReport}
+        />
+      ) : tab === 'reports' ? (
+        <TrainingReport
+          allowed={exportAccess.canExportTrainingAssignments}
+          checking={exportAccess.isLoading}
+          courses={courses}
+          programs={programs}
+          loading={coursesQuery.isLoading || programsQuery.isLoading}
         />
       ) : (
         <CertificatesSearch certificates={certificates} loading={certificatesQuery.isLoading} />

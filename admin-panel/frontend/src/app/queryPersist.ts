@@ -32,6 +32,8 @@ export function mayPersistQuery(key: readonly unknown[]): boolean {
     typeof first === 'string' &&
     first !== 'promo-changes' &&
     first !== 'recommendation-rewards' &&
+    // A list of a thousand people per set of ticked boxes: always read fresh.
+    !(first === 'training' && key[1] === 'report') &&
     !/^(access|admin-access|unified-access|unified-admin-access)(?:$|[-/:.])/.test(first)
   )
 }
