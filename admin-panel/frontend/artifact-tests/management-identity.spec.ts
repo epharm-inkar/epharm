@@ -192,11 +192,14 @@ test('HQ explicitly verifies a person and binds source/pharmacist records withou
   await proof()
   await page.getByRole('button', { name: 'Подтвердить действие', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Связать фармацевта' })).toBeVisible()
-  expect(writes.map((write) => write.path)).toEqual([
-    '/api/admin/access/people',
-    '/api/admin/access/source-accounts/source-demo/bind',
-    '/api/admin/access/pharmacist-person-links',
-  ])
+  // The button lies on the page under the dialog, so its visibility does not mean the last request has gone out.
+  await expect
+    .poll(() => writes.map((write) => write.path))
+    .toEqual([
+      '/api/admin/access/people',
+      '/api/admin/access/source-accounts/source-demo/bind',
+      '/api/admin/access/pharmacist-person-links',
+    ])
   expect(
     await page.evaluate(() =>
       JSON.stringify([Object.values(localStorage), Object.values(sessionStorage)]),
