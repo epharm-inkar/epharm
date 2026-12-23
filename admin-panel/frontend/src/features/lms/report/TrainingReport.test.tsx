@@ -6,7 +6,9 @@ import { MemoryRouter } from 'react-router-dom'
 import type { CourseDto, TrainingProgramDto, TrainingReportDto } from '@/lib/api-types'
 import { api } from '@/lib/api'
 import { TrainingReport } from './TrainingReport'
-import { PRESETS, loadChoice, problemOf, reportFilename, reportQuery } from './reportOptions'
+import { NO_FILTERS, PRESETS, choiceOf, loadChoice, problemOf, reportFilename, reportQuery, saveChoice } from './reportOptions'
+
+const [heads, passed, producer] = PRESETS.course
 
 const course = { id: 'c1', title: 'Петровакс: 7 решений', status: 'published' } as CourseDto
 const program = { id: 'p1', name: 'П', status: 'published', onlineCourseId: 'c1', assignments: 1055 } as TrainingProgramDto
@@ -21,6 +23,15 @@ const report: TrainingReportDto = {
   daily: [],
   cities: ['Алматы', 'Астана'],
   networks: ['JNK-фарм'],
+  divisions: [
+    { number: 1, director: 'Глава Один' },
+    { number: 10, director: 'Глава Десять' },
+    { number: 0, director: 'Дивизион не указан' },
+  ],
+  managers: [
+    { name: 'Вторая Б. Б.', divisions: [10] },
+    { name: 'Первая А. А.', divisions: [1] },
+  ],
   sheets: [
     {
       key: 'people',
@@ -65,6 +76,7 @@ function open(path = '/lms?tab=reports', allowed = true) {
 describe('TrainingReport', () => {
   beforeEach(() => {
     localStorage.clear()
+    saveChoice('course', choiceOf(passed))
     get.mockReset().mockResolvedValue({ data: report })
   })
 
@@ -83,6 +95,7 @@ describe('TrainingReport', () => {
     open()
     await screen.findByText('164')
     await userEvent.click(screen.getByRole('checkbox', { name: 'Начали, не закончили' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Настроить колонки и листы' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'ФИО' }))
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Города' }), 'Астана')
     await userEvent.click(screen.getByRole('button', { name: '7 дней' }))
@@ -93,6 +106,60 @@ describe('TrainingReport', () => {
     expect(loadChoice('course').groups).toEqual(['passed', 'started'])
     await userEvent.click(screen.getByRole('button', { name: 'Убрать: Астана' }))
     await waitFor(() => expect(lastQuery().has('city')).toBe(false))
+  })
+
+  it('starts with division heads and managers, and opens a head into the managers and the pharmacies', async () => {
+    localStorage.clear()
+    const row = (key: string, columns: string[], cells: (string | number | null)[][]) => ({
+      key,
+      name: key === 'divisions' ? 'По дивизионерам' : key === 'managers' ? 'По МАС' : 'По аптекам',
+      columns: columns.map((column) => ({ key: column, label: column, type: 'TEXT' as const, width: 10 })),
+      rows: cells,
+      total: null,
+    })
+    get.mockResolvedValue({
+      data: {
+        ...report,
+        sheets: [
+          row('divisions', ['division', 'director'], [[1, 'Глава Один'], [null, 'Дивизион не указан']]),
+          row('managers', ['manager', 'director'], [['Первая А. А.', 'Глава Один']]),
+          row('pharmacies', ['city', 'pharmacy'], [['Алматы', 'Абая 1']]),
+        ],
+      },
+    })
+    open()
+    await userEvent.click(await screen.findByRole('button', { name: 'Открыть: Глава Один' }))
+    await waitFor(() => expect(lastQuery().getAll('division')).toEqual(['1']))
+    expect(lastQuery().get('sheets')).toBe('divisions,managers,people,pharmacies')
+    // Only the managers of the chosen division are offered.
+    const offered = within(screen.getByRole('combobox', { name: 'МАС' })).getAllByRole('option').map((o) => o.textContent)
+    expect(offered).toEqual(['Все МАС', 'Первая А. А.'])
+    await userEvent.click(await screen.findByRole('button', { name: 'Открыть: Первая А. А.' }))
+    await waitFor(() => expect(lastQuery().getAll('manager')).toEqual(['Первая А. А.']))
+    expect(await screen.findByText('Абая 1')).toBeInTheDocument()
+    // Another division drops the manager who has no pharmacies there.
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Дивизионеры' }), '10')
+    await userEvent.click(screen.getByRole('button', { name: 'Убрать: 1. Глава Один' }))
+    await waitFor(() => expect(lastQuery().getAll('division')).toEqual(['10']))
+    expect(lastQuery().has('manager')).toBe(false)
+    await userEvent.click(screen.getByRole('button', { name: 'Показать всю сеть' }))
+    await waitFor(() => expect(lastQuery().has('division')).toBe(false))
+  })
+
+  it('narrows to the pharmacies without a division', async () => {
+    localStorage.clear()
+    get.mockResolvedValue({
+      data: {
+        ...report,
+        sheets: [{ ...report.sheets[1], key: 'divisions', columns: [
+          { key: 'division', label: 'Дивизион', type: 'NUMBER', width: 10 },
+          { key: 'director', label: 'Дивизионер', type: 'TEXT', width: 10 },
+        ], rows: [[null, 'Дивизион не указан']], total: null }],
+      },
+    })
+    open()
+    await userEvent.click(await screen.findByRole('button', { name: 'Открыть: Дивизион не указан' }))
+    await waitFor(() => expect(lastQuery().getAll('division')).toEqual(['0']))
   })
 
   it('sorts a sheet by its heading and gives the own order back on the third click', async () => {
@@ -138,9 +205,11 @@ describe('TrainingReport', () => {
 })
 
 describe('report options', () => {
-  const [passed, producer] = PRESETS.course
   it('keeps a city with a comma whole and names the file by its content', () => {
-    const query = reportQuery('course', 'p1', { from: '2026-12-01', to: '' }, passed, ['Алматы, центр'], [])
+    const query = reportQuery('course', 'p1', { from: '2026-12-01', to: '' }, passed, {
+      ...NO_FILTERS,
+      cities: ['Алматы, центр'],
+    })
     expect(new URLSearchParams(query).getAll('city')).toEqual(['Алматы, центр'])
     expect(reportFilename('course', 'Петровакс: 7 решений', passed, { from: '', to: '' }, '2026-12-22')).toBe(
       'Петровакс 7 решений, прошли, на 22.12.2026.xlsx',
@@ -150,9 +219,18 @@ describe('report options', () => {
     )
   })
 
+  it('names the file by the only division or manager in it', () => {
+    const name = (over: object) =>
+      reportFilename('course', 'Курс', heads, { from: '', to: '' }, '2026-12-22', { ...NO_FILTERS, ...over })
+    expect(name({ divisions: ['3'] })).toBe('Курс, дивизион 3, на 22.12.2026.xlsx')
+    expect(name({ divisions: ['3'], managers: ['Первая А. А.'] })).toBe('Курс, Первая А. А., на 22.12.2026.xlsx')
+    expect(name({ divisions: ['3', '4'] })).toBe('Курс, на 22.12.2026.xlsx')
+    expect(name({ divisions: ['0'] })).toBe('Курс, на 22.12.2026.xlsx')
+  })
+
   it('falls back to the first preset when the saved table is broken', () => {
     localStorage.setItem('epharm.training-report.course', '{"groups":["nobody"],"columns":[],"sheets":5}')
-    expect(loadChoice('course').columns).toEqual(passed.columns)
+    expect(loadChoice('course').columns).toEqual(heads.columns)
     expect(problemOf(passed, { from: '2026-12-21', to: '2026-12-01' })).toBe('Начало периода позже конца')
   })
 })

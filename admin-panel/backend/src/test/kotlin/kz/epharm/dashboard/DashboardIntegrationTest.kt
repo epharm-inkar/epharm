@@ -1032,6 +1032,7 @@ class DashboardIntegrationTest {
         jdbcTemplate.update("DELETE FROM pharmacy_divisions")
         jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = 990001, standardn_profile_source = 'manual' WHERE id = 'ph_lo'")
         jdbcTemplate.update("INSERT INTO pharmacy_divisions (standardn_profile_id, division, director) VALUES (990001, 4, 'Директор Тестовый')")
+        jdbcTemplate.update("INSERT INTO pharmacy_managers (standardn_profile_id, manager) VALUES (990001, 'Менеджер Тестовый')")
         substitution("sub_1", "seller_a", "s1", "p_other", pharmacy = "ph_lo")
         substitution("sub_2", "seller_a", "s2", "p_other")
         try {
@@ -1039,9 +1040,11 @@ class DashboardIntegrationTest {
                 .andExpect(status().isOk)
                 .andExpect(jsonPath("$.pharmacies[?(@.id == 'ph_lo')].division").value(4))
                 .andExpect(jsonPath("$.pharmacies[?(@.id == 'ph_lo')].director").value("Директор Тестовый"))
+                .andExpect(jsonPath("$.pharmacies[?(@.id == 'ph_lo')].manager").value("Менеджер Тестовый"))
                 .andExpect(jsonPath("$.pharmacies[?(@.id != 'ph_lo' && @.division == null)].director").value(""))
         } finally {
             jdbcTemplate.update("DELETE FROM pharmacy_divisions")
+            jdbcTemplate.update("DELETE FROM pharmacy_managers WHERE standardn_profile_id = 990001")
             jdbcTemplate.update("UPDATE pharmacies SET standardn_profile_id = NULL, standardn_profile_source = NULL WHERE id = 'ph_lo'")
         }
     }

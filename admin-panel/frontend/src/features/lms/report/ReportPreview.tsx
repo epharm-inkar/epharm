@@ -32,13 +32,44 @@ function compare(a: Cell, b: Cell, dir: 'asc' | 'desc'): number {
   return dir === 'asc' ? order : -order
 }
 
-export function ReportPreview({ sheets }: { sheets: TrainingReportSheetDto[] }) {
+export type HeadKind = 'divisions' | 'managers'
+
+/** Where a click on a head leads: a division to its managers, a manager to the pharmacies, then to the people. */
+const NEXT_SHEET: Record<HeadKind, string[]> = {
+  divisions: ['managers', 'pharmacies', 'people'],
+  managers: ['pharmacies', 'people'],
+}
+
+/** The value the report is narrowed by: the number of the division («0»: none) or the name of the manager. */
+const headOf = (row: Cell[]) => String(row[0] ?? 0)
+
+export function ReportPreview({
+  sheets,
+  onOpen,
+}: {
+  sheets: TrainingReportSheetDto[]
+  /** A division head or a manager was clicked: the page narrows the whole report to them. */
+  onOpen: (kind: HeadKind, value: string) => void
+}) {
   const [picked, setPicked] = useState('')
   const sheet = sheets.find((item) => item.key === picked) ?? sheets[0]
   if (!sheet) return null
+  const head = sheet.key === 'divisions' || sheet.key === 'managers' ? sheet.key : null
+  const open = head
+    ? (row: Cell[]) => {
+        const next = NEXT_SHEET[head].flatMap((key) => sheets.filter((item) => item.key.split(':')[0] === key))[0]
+        if (next) setPicked(next.key)
+        onOpen(head, headOf(row))
+      }
+    : undefined
   return (
     <div className="card min-w-0 p-3 sm:p-5" data-testid="report-preview">
       <h3 className="text-[15px] font-bold text-ink-900">Так будет в файле</h3>
+      {head && (
+        <p className="text-[12.5px] text-ink-500">
+          {head === 'divisions' ? 'Нажмите на дивизионера, чтобы увидеть его МАС' : 'Нажмите на МАС, чтобы увидеть аптеки'}
+        </p>
+      )}
       <div
         className="scrollbar-thin hairline mt-2 flex gap-5 overflow-x-auto border-b"
         role="group"
@@ -60,12 +91,12 @@ export function ReportPreview({ sheets }: { sheets: TrainingReportSheetDto[] }) 
         ))}
       </div>
       {/* Another sheet or other columns start from the sheet's own order and its first rows. */}
-      <SheetTable key={`${sheet.key}|${sheet.columns.map((c) => c.key).join()}`} sheet={sheet} />
+      <SheetTable key={`${sheet.key}|${sheet.columns.map((c) => c.key).join()}`} sheet={sheet} onOpen={open} />
     </div>
   )
 }
 
-function SheetTable({ sheet }: { sheet: TrainingReportSheetDto }) {
+function SheetTable({ sheet, onOpen }: { sheet: TrainingReportSheetDto; onOpen?: (row: Cell[]) => void }) {
   const [sort, setSort] = useState<ColumnSort<string> | null>(null)
   const [limit, setLimit] = useState(PAGE)
   const rows = useMemo(() => {
@@ -76,6 +107,7 @@ function SheetTable({ sheet }: { sheet: TrainingReportSheetDto }) {
   if (!sheet.rows.length)
     return <p className="py-6 text-center text-[13px] text-ink-500">Таких фармацевтов нет: смените период или отбор</p>
   const plain = sheet.key === 'summary'
+  const link = onOpen ? (sheet.key === 'divisions' ? 'director' : 'manager') : ''
   return (
     <>
       <TableScroll label={sheet.name}>
@@ -132,6 +164,15 @@ function SheetTable({ sheet }: { sheet: TrainingReportSheetDto }) {
                       <a className="font-semibold underline" href={String(row[i])} target="_blank" rel="noreferrer">
                         Открыть
                       </a>
+                    ) : column.key === link && onOpen ? (
+                      <button
+                        type="button"
+                        className="-my-1.5 min-h-8 text-left font-bold text-brand-green-700 underline-offset-2 hover:underline"
+                        aria-label={`Открыть: ${text(row[i], column)}`}
+                        onClick={() => onOpen(row)}
+                      >
+                        {text(row[i], column)}
+                      </button>
                     ) : (
                       text(row[i], column)
                     )}

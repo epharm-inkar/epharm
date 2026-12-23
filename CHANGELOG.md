@@ -7,6 +7,10 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Added
 
+- Reports by division head and by network manager (МАС): «Обучение → Отчёты» has both as sheets, columns and filters, a ready
+  table «По дивизионерам и МАС», and a click opens a division into its managers and a manager into the pharmacies; the
+  filters stand on top, columns and sheets open on request. «Продажи», «Замены по подсказкам» and «Отчёт по фармацевтам»
+  add up by МАС too; the Excel of the latter has both sheets. INK-741 (owner).
 - «Обучение → Отчёты»: one course, a period, who passed / began and did not finish / did not begin, own columns and sheets
   (by pharmacy, by city, by legal entity), a preview and Excel; «Кто пользуется ePharm» the same way. A course card shows
   how many began and did not finish. The two Excel buttons over all courses are gone. INK-705 (Dana, Дмитрий).

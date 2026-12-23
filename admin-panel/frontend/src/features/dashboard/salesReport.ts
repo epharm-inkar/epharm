@@ -11,7 +11,7 @@ import type {
   SubstitutionPharmacyDto,
 } from '@/lib/api-types'
 import { cycleSort, type ColumnSort } from '@/lib/tableSort'
-import { NEXT_DIMENSION, type Dimension, type Place, type PlaceFilter } from './substitutionGroups'
+import { NEXT_DIMENSION, placeId, type Dimension, type Place, type PlaceFilter } from './substitutionGroups'
 
 export { NEXT_DIMENSION }
 export type { Dimension, Place, PlaceFilter }
@@ -56,12 +56,6 @@ export interface SalesRow {
 const UNKNOWN_PHARMACY: SubstitutionPharmacyDto = { id: '', name: '', city: '', division: null, director: '' }
 
 const pharmacyMap = (data: SalesReportDto) => new Map(data.pharmacies.map((p) => [p.id, p]))
-
-function placeId(place: Place, pharmacyId: string, pharmacy: SubstitutionPharmacyDto): string {
-  if (place === 'pharmacy') return pharmacyId
-  if (place === 'city') return pharmacy.city
-  return pharmacy.division === null ? '' : String(pharmacy.division)
-}
 
 /** Every chosen place must match: Алматы inside division 6 is not the whole Алматы. */
 function narrowed(data: SalesReportDto, places: PlaceFilter[]): SalesCellDto[] {
@@ -118,6 +112,7 @@ export function groupSales(data: SalesReportDto, by: Dimension, places: PlaceFil
       pharmacy: [first.name || id, first.city],
       city: [id, ''],
       division: [id, first.director],
+      manager: [id, first.director],
     }
     const [name, sub] = names[by]
     return {
@@ -234,13 +229,13 @@ export function networkTotals(net: SalesNetworkDto): NetworkTotals {
   )
 }
 
-/** The network cells added up by city or division; blank id: the place is unknown. */
-export function groupNetwork(net: SalesNetworkDto, place: 'city' | 'division'): (NetworkTotals & { id: string })[] {
+/** The network cells added up by city, division or manager (МАС); blank id: the place is unknown. */
+export function groupNetwork(net: SalesNetworkDto, place: 'city' | 'division' | 'manager'): (NetworkTotals & { id: string })[] {
   const map = new Map(net.pharmacies.map((p) => [p.id, p]))
   const groups = new Map<string, NetworkTotals>()
   for (const cell of net.cells) {
     const pharmacy = map.get(cell.pharmacyId) ?? UNKNOWN_PHARMACY
-    const id = place === 'city' ? pharmacy.city : pharmacy.division === null ? '' : String(pharmacy.division)
+    const id = placeId(place, cell.pharmacyId, pharmacy)
     const sum = groups.get(id) ?? { now: EMPTY_NET, before: EMPTY_NET }
     groups.set(id, { now: addNet(sum.now, cell.now), before: addNet(sum.before, cell.before) })
   }

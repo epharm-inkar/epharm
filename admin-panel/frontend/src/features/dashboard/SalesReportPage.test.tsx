@@ -94,6 +94,8 @@ describe('SalesReportPage', () => {
     const list = screen.getByTestId('sales-list')
     await userEvent.click(within(screen.getByTestId('sales-by')).getByRole('button', { name: 'Дивизионы' }))
     await userEvent.click(within(list).getByRole('button', { name: 'Открыть: Дивизион 6' }))
+    expect(names()).toEqual(['Первая А. А.'])
+    await userEvent.click(within(list).getByRole('button', { name: 'Открыть: Первая А. А.' }))
     expect(names()).toEqual(['Аптека Абая', 'Аптека Кокшетау'])
     expect(screen.getByTestId('sales-total')).toHaveTextContent('1 800')
     const heading = () => screen.getByTestId('sales-sort-amountGrowth').closest('th')

@@ -1,5 +1,5 @@
 // «Замены по подсказкам»: who made how many substitutions and who uses the tips best (owner, 03.12.2026), by pharmacist,
-// pharmacy, city or division. The numbers come for the page period; the list is added up, sorted and paged in the browser.
+// pharmacy, city, division or manager (МАС). The numbers come for the page period; the list is added up, sorted and paged in the browser.
 
 import { useState } from 'react'
 import { Button, Empty, IconButton, Input, Metric } from '@/ui'
@@ -9,6 +9,7 @@ import { useSubstitutionSellers, type PeriodParams } from '@/lib/queries/dashboa
 import { useT } from '@/i18n'
 import { formatKzt, formatNum } from '@/mocks/fixtures'
 import { percentRu } from './pharmacistUsage'
+import { usePlaceTitle } from './placeTitle'
 import {
   DIMENSIONS,
   NEXT_DIMENSION,
@@ -24,16 +25,6 @@ import { SubstitutionTable } from './SubstitutionTable'
 const PAGE_SIZE = 20
 
 const shareRu = (row: { done: number; shown: number }) => percentRu(Math.round(share(row) * 1000) / 10)
-
-/** The name of a row or of the chosen place: an unknown city or division gets a name too. */
-function usePlaceTitle() {
-  const t = useT()
-  return (by: Dimension, name: string) => {
-    if (by === 'division') return name ? t('subst.division', { n: name }) : t('subst.noDivision')
-    if (by === 'city') return name || t('subst.noCity')
-    return name
-  }
-}
 
 export function SubstitutionSellers({ period }: { period: PeriodParams }) {
   const t = useT()
@@ -142,9 +133,9 @@ export function SubstitutionSellers({ period }: { period: PeriodParams }) {
         />
       </div>
       <div className="card min-w-0 p-4 sm:p-5">
-        {/* Four words do not fit one phone line, and a clipped one would hide the divisions: two by two there. */}
+        {/* Five words do not fit one phone line, and a clipped one would hide the managers: three in a row there. */}
         <div
-          className="hairline mb-3 grid grid-cols-2 gap-1 rounded-md border bg-paper-hover p-1 sm:inline-grid sm:grid-cols-4"
+          className="hairline mb-3 grid grid-cols-3 gap-1 rounded-md border bg-paper-hover p-1 sm:inline-grid sm:grid-cols-5"
           data-testid="an-subst-by"
           role="group"
           aria-label={t('subst.byAria')}
@@ -155,7 +146,7 @@ export function SubstitutionSellers({ period }: { period: PeriodParams }) {
               type="button"
               aria-pressed={by === value}
               onClick={() => show(value, places)}
-              className={`h-9 rounded px-4 text-[13px] font-bold transition-colors ${
+              className={`h-9 rounded px-1 text-[13px] sm:px-4 font-bold transition-colors ${
                 by === value ? 'bg-paper-card text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-900'
               }`}
             >

@@ -55,9 +55,9 @@ export function SalesList({ data, fetching }: { data: SalesReportDto; fetching: 
   return (
     <section className="card min-w-0 p-4 sm:p-5" aria-label={t('sales.listTitle')} data-testid="sales-list">
       <h2 className="mb-3 text-[16px] font-extrabold text-ink-900">{t('sales.listTitle')}</h2>
-      {/* Four words do not fit one phone line, and a clipped one would hide the divisions: two by two there. */}
+      {/* Five words do not fit one phone line, and a clipped one would hide the managers: three in a row there. */}
       <div
-        className="hairline mb-3 grid grid-cols-2 gap-1 rounded-md border bg-paper-hover p-1 sm:inline-grid sm:grid-cols-4"
+        className="hairline mb-3 grid grid-cols-3 gap-1 rounded-md border bg-paper-hover p-1 sm:inline-grid sm:grid-cols-5"
         role="group"
         aria-label={t('subst.byAria')}
         data-testid="sales-by"
@@ -68,7 +68,7 @@ export function SalesList({ data, fetching }: { data: SalesReportDto; fetching: 
             type="button"
             aria-pressed={by === value}
             onClick={() => show(value, places)}
-            className={`h-9 rounded px-4 text-[13px] font-bold transition-colors ${
+            className={`h-9 rounded px-1 text-[13px] sm:px-4 font-bold transition-colors ${
               by === value ? 'bg-paper-card text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-900'
             }`}
           >

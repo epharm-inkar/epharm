@@ -62,6 +62,58 @@ class PeopleReportTest {
         assertThat(report.cities).containsExactly("Алматы", "Астана", "Семей")
     }
 
+    private val led = listOf(
+        people[0].copy(division = 1, director = "Глава Один", manager = "Первая А. А."),
+        people[1].copy(division = 1, director = "Глава Один", manager = "Первая А. А."),
+        people[2].copy(division = 10, director = "Глава Десять", manager = "Вторая Б. Б."),
+        // A slip of the table: another head in the same division does not split it.
+        people[3].copy(division = 10, director = "Глава Десять", manager = "Вторая Б. Б."),
+        people[4].copy(division = 10, director = "Чужая Глава", manager = "Третья В. В."),
+        people[5],
+    )
+
+    private fun led(columns: String, sheets: String, groups: String = "passed", divisions: List<String>? = null, managers: List<String>? = null) =
+        PeopleReport.build(PeopleReportRequest.of("course", groups, columns, sheets, false, null, null, divisions, managers),
+            "Петровакс", led, 0, { emptyList() }, null, null, now)
+
+    @Test
+    fun `divisions and managers are rows even with nobody passed, and name their head`() {
+        val report = led("city", "divisions,managers")
+        val (divisions, managers) = report.sheets
+        assertThat(divisions.columns.map { it.key }).containsExactly("division", "director", "pharmacies", "people", "passed", "share")
+        assertThat(divisions.rows).containsExactly(
+            listOf(1, "Глава Один", 1, 2, 1, 0.5), listOf(10, "Глава Десять", 2, 3, 1, 1.0 / 3),
+            listOf(null, "Дивизион не указан", 1, 1, 0, 0.0),
+        )
+        assertThat(divisions.total).isEqualTo(listOf("Итого", "", 4, 6, 2, 2.0 / 6))
+        assertThat(managers.rows.map { it.take(4) }).containsExactly(
+            listOf("Вторая Б. Б.", "Глава Десять", 1, 2), listOf("Первая А. А.", "Глава Один", 1, 2),
+            listOf("МАС не указан", "Дивизион не указан", 1, 1), listOf("Третья В. В.", "Чужая Глава", 1, 1),
+        )
+        assertThat(report.divisions).containsExactly(
+            ReportDivisionDto(1, "Глава Один"), ReportDivisionDto(10, "Глава Десять"), ReportDivisionDto(0, "Дивизион не указан"))
+        assertThat(report.managers.map { it.name }).containsExactly("Вторая Б. Б.", "Первая А. А.", "Третья В. В.", "МАС не указан")
+    }
+
+    @Test
+    fun `a division or a manager narrows every figure`() {
+        val one = led("fio", "people,cities", "passed,not_started", divisions = listOf("10"))
+        assertThat(one.people).isEqualTo(3)
+        assertThat(one.counts["passed"]).isEqualTo(1)
+        assertThat(one.divisions).hasSize(3)
+        assertThat(led("fio", "people", divisions = listOf("10"), managers = listOf("Третья В. В.")).people).isEqualTo(1)
+        assertThat(led("fio", "people", divisions = listOf("0")).people).isEqualTo(1)
+        assertThatThrownBy { led("fio", "people", divisions = listOf("десять")) }.hasMessageContaining("десять")
+    }
+
+    @Test
+    fun `heads stand by a pharmacy only when their columns are ticked`() {
+        assertThat(led("city", "pharmacies").sheets[0].columns.map { it.key }.take(3)).containsExactly("city", "pharmacy", "network")
+        val named = led("division,manager,fio", "people,pharmacies", "passed,not_started")
+        assertThat(named.sheets[1].rows[0].take(3)).isEqualTo(listOf(1, "Первая А. А.", "Алматы"))
+        assertThat(named.sheets[0].rows.map { it[0] }).containsExactly(1, 10, 10, 10)
+    }
+
     @Test
     fun `an unknown key or an empty choice is refused`() {
         assertThatThrownBy { request(columns = "city,iin") }.hasMessageContaining("iin")

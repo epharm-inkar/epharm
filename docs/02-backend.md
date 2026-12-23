@@ -1553,6 +1553,13 @@ leaderboard while the rating is hidden (`app.earn.rating-enabled`, off).
 `GET /api/admin/training/exports/report` (the preview) and `/report.xlsx` (the file) take the same query and make the same
 sheets (`reporting/training/PeopleReport*.kt`), so the page «Обучение → Отчёты» shows what Excel gets.
 
+By head (INK-741, 23.12.2026): the sheets `divisions` and `managers` (МАС), the columns `division`, `director`, `manager`
+and the repeated filters `division` (a number, `0` = no division) and `manager` (the name, «МАС не указан» = none). Both
+come from `pharmacy_divisions` and `pharmacy_managers` by the Standard-N profile of the pharmacist's pharmacy; a division
+or a manager with nobody passed is still a row. The names of heads stand in the sheet «По аптекам» only when their columns
+are ticked, so a table for a producer has none. The same `manager` goes to the dashboard reports (`PharmacyPlaces`); the
+public API leaves it out. New versions of both tables are loaded on the server: names of people do not belong in this public repository.
+
 - `kind=course&programId=…`: groups `passed`, `started` (began, not finished), `not_started`. `from`/`to` are whole Almaty
   days: passed by the day of finishing, started by the day of starting; not started is always as of now. One person is one
   row: of several assignments of a course the finished one wins, then the started one.

@@ -34,6 +34,10 @@ data class PharmacistReportRowDto(
     val accepted: Int,
     /** 10.12.2026, Sasha: bonuses earned in the period, whole tenge: what the wallet credited as earned in those days. */
     val bonus: Long = 0,
+    /** 23.12.2026, the owner: by division head and network manager (МАС) of the pharmacy of the row. */
+    val division: Int? = null,
+    val director: String = "",
+    val manager: String = "",
 )
 
 data class PharmacistReportUnknownDto(val receipts: Int, val amount: Long, val shown: Int, val accepted: Int)

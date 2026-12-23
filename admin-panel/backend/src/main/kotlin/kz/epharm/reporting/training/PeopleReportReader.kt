@@ -91,7 +91,7 @@ class PeopleReportReader(
         val report = PeopleReport.build(request, "Кто пользуется ePharm", real, found.size - real.size, { ids ->
             days(visits.filterKeys { it in ids }.flatMap { (id, days) -> days.keys.map { it to id } }, from, to)
         }, from, to, clock.instant())
-        val shown = real.filter { (request.cities.isEmpty() || it.city in request.cities) && (request.networks.isEmpty() || it.network in request.networks) }
+        val shown = real.filter(request::covers)
         fun having(key: String) = shown.count { (it.values[key] as Int) > 0 }
         return report.copy(counts = report.counts + mapOf(
             "learned" to shown.count { it.values["coursesStarted"] as Int > 0 || it.values["coursesPassed"] as Int > 0 },
@@ -105,7 +105,8 @@ class PeopleReportReader(
         return Found(
             ReportPerson(rs.getString("id"), name, rs.getString("city").orEmpty().trim().ifEmpty { "Город не указан" },
                 rs.getString("pharmacy_id").orEmpty(), pharmacy,
-                ChainNames.fromPharmacyName(pharmacy) ?: rs.getString("chain_name").orEmpty().ifBlank { "Не указано" }, group, values),
+                ChainNames.fromPharmacyName(pharmacy) ?: rs.getString("chain_name").orEmpty().ifBlank { "Не указано" }, group, values,
+                (rs.getObject("division") as? Number)?.toInt(), rs.getString("director").orEmpty().trim(), rs.getString("manager").orEmpty().trim()),
             real = pharmacy.isNotEmpty() && !rs.getBoolean("course_reviewer") && !PeopleReport.isTestName(name),
         )
     }
@@ -127,7 +128,10 @@ class PeopleReportReader(
         val FIRST_DAY: LocalDate = LocalDate.of(2026, 1, 1)
         val LAST_DAY: LocalDate = LocalDate.of(2999, 1, 1)
         const val PERSON = """ph.id,ph.name,ph.course_reviewer,ph.pharmacy_id,pharmacy.name AS pharmacy_name,pharmacy.chain_name,
-            COALESCE(NULLIF(trim(pharmacy.city),''),ph.city) AS city"""
+            COALESCE(NULLIF(trim(pharmacy.city),''),ph.city) AS city,
+            dv.division,dv.director,mas.manager"""
+        const val HEADS = """LEFT JOIN pharmacy_divisions dv ON dv.standardn_profile_id=pharmacy.standardn_profile_id
+              LEFT JOIN pharmacy_managers mas ON mas.standardn_profile_id=pharmacy.standardn_profile_id"""
 
         /** One row per person: a repeat or an older version of the course does not count a person twice, the best one wins. */
         const val COURSE_SQL = """
@@ -136,7 +140,7 @@ class PeopleReportReader(
                    (SELECT count(*) FROM course_lessons l WHERE l.course_id=v.online_course_id) AS lessons_total
               FROM training_assignments a JOIN pharmacists ph ON ph.id=a.pharmacist_id
               JOIN training_program_versions v ON v.id=a.program_version_id JOIN training_programs p ON p.id=v.program_id
-              LEFT JOIN pharmacies pharmacy ON pharmacy.id=ph.pharmacy_id
+              LEFT JOIN pharmacies pharmacy ON pharmacy.id=ph.pharmacy_id $HEADS
               LEFT JOIN LATERAL (SELECT count(DISTINCT lp.lesson_id) FILTER (WHERE lp.completed_at IS NOT NULL) AS done,max(lp.updated_at) AS last_at
                   FROM training_lesson_progress lp WHERE lp.assignment_id=a.id) lesson ON true
               LEFT JOIN LATERAL (SELECT c.certificate_number,c.qr_token FROM training_certificates c
@@ -160,7 +164,7 @@ class PeopleReportReader(
             GROUP BY 1,2"""
         const val USAGE_SQL = """
             SELECT $PERSON,COALESCE(course.started,0) AS courses_started,COALESCE(course.passed,0) AS courses_passed,COALESCE(sale.days,0) AS sale_days
-              FROM pharmacists ph LEFT JOIN pharmacies pharmacy ON pharmacy.id=ph.pharmacy_id
+              FROM pharmacists ph LEFT JOIN pharmacies pharmacy ON pharmacy.id=ph.pharmacy_id $HEADS
               LEFT JOIN (SELECT a.pharmacist_id,
                     count(DISTINCT v.program_id) FILTER (WHERE (a.started_at AT TIME ZONE 'Asia/Almaty')::date BETWEEN CAST(:from AS date) AND CAST(:to AS date)) AS started,
                     count(DISTINCT v.program_id) FILTER (WHERE a.status='completed'

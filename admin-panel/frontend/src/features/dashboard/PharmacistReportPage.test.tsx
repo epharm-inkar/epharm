@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { useUiStore } from '@/app/store'
 import type { PharmacistEventsDto, PharmacistReportDto, PharmacistReportRowDto } from '@/lib/api-types'
 import PharmacistReportPage from './PharmacistReportPage'
-import { hasWork, nextSort, reportTotals, searchReport, sortReport } from './pharmacistReport'
+import { groupReport, hasWork, nextSort, reportTotals, searchReport, sortReport } from './pharmacistReport'
 import { fmtElapsed } from './eventTime'
 
 const hooks = vi.hoisted(() => ({ usePharmacistReport: vi.fn(), usePharmacistEvents: vi.fn() }))
@@ -35,6 +35,11 @@ const rows = [
   row('Вера', { activeDays: 1 }),
   // Sold and was shown nothing in those days, but the premium of an earlier sale came in: she has a row.
   row('Гульнар', { bonus: 3_000 }),
+]
+const led = [
+  row('Анна', { receipts: 10, packs: 30, amount: 90_000, activeDays: 20, division: 1, director: 'Глава Один', manager: 'Первая А. А.' }),
+  row('Болат', { receipts: 3, packs: 4, amount: 12_000, division: 1, director: 'Глава Один', manager: 'Вторая Б. Б.' }),
+  row('Дана', { receipts: 1, packs: 1, amount: 1_000, division: null }),
 ]
 const report = (over: Partial<PharmacistReportDto> = {}): PharmacistReportDto => ({
   from: '2026-11-25',
@@ -262,5 +267,40 @@ describe('report by pharmacist: phone and states', () => {
     show()
     expect(screen.getByRole('alert')).toBeInTheDocument()
     expect(screen.getByTestId('prep-table')).toBeInTheDocument()
+  })
+})
+
+describe('by pharmacy, division head and manager', () => {
+  it('adds the rows up and names the unknown', () => {
+    const groups = groupReport(led, 'division', (id) => id || 'нет')
+    expect(groups.map((g) => [g.name, g.pharmacyName, g.people, g.amount, g.receipts])).toEqual([
+      ['1', 'Глава Один', 2, 102_000, 13],
+      ['нет', '', 1, 1_000, 1],
+    ])
+    expect(reportTotals(groups)).toMatchObject({ people: 3, amount: 103_000 })
+  })
+
+  it.each([true, false])('opens a division down to its pharmacists and back (wide: %s)', async (on) => {
+    wide(on)
+    hooks.usePharmacistReport.mockReturnValue(query({ data: report({ rows: led }) }))
+    show()
+    const by = within(screen.getByTestId('prep-by'))
+    await userEvent.click(by.getByRole('button', { name: 'Дивизионы' }))
+    expect(order()).toEqual(['1', ''])
+    expect(screen.getByTestId('prep-row-1')).toHaveTextContent('Глава Один')
+    expect(screen.getByTestId('prep-row-1')).toHaveTextContent('фармацевтов: 2')
+    expect(screen.getByTestId('prep-total')).toHaveTextContent('Итого, фармацевтов: 3')
+    const press = (id: string) => {
+      const line = screen.getByTestId(`prep-row-${id}`)
+      return userEvent.click(on ? line : within(line).getByRole('button'))
+    }
+    await press('1')
+    expect(order()).toEqual(['Первая А. А.', 'Вторая Б. Б.'])
+    await press('Первая А. А.')
+    expect(order()).toEqual(['Аптека Анна'])
+    await press('Аптека Анна')
+    expect(order()).toEqual(['Анна'])
+    await userEvent.click(screen.getByRole('button', { name: 'Убрать отбор: Первая А. А.' }))
+    expect(order()).toEqual(['Первая А. А.'])
   })
 })

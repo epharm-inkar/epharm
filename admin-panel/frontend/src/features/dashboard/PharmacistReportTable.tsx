@@ -7,7 +7,6 @@ import { Select } from '@/ui'
 import { useT } from '@/i18n'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { formatKzt, formatNum } from '@/mocks/fixtures'
-import type { PharmacistReportRowDto } from '@/lib/api-types'
 import type { PeriodParams } from '@/lib/queries/dashboard'
 import { PharmacistEvents } from './PharmacistEvents'
 import { ariaSort } from '@/lib/tableSort'
@@ -16,13 +15,16 @@ import {
   nextSort,
   qtyRu,
   type ReportColumn,
+  type ReportGroup,
+  type ReportRow,
   type ReportSort,
   type ReportSortKey,
   type ReportTotals,
 } from './pharmacistReport'
 
 interface Props {
-  rows: PharmacistReportRowDto[]
+  by: ReportGroup
+  rows: ReportRow[]
   /** Sums of the whole list, not only of this page. */
   totals: ReportTotals
   /** The number of the first row of the page. */
@@ -39,10 +41,13 @@ const cellText = (row: Record<ReportColumn, number>, column: ReportColumn) =>
   MONEY.includes(column) ? formatKzt(Math.round(row[column])) : qtyRu(row[column])
 
 /** Many pharmacy names already hold their city: it is not written twice. */
-const placeOf = (row: PharmacistReportRowDto) =>
+const placeOf = (row: ReportRow) =>
   row.city && !row.pharmacyName.includes(row.city)
     ? [row.pharmacyName, row.city].filter(Boolean).join(', ')
     : row.pharmacyName
+
+/** Active days belong to one person: a place has none. */
+const columnsOf = (by: ReportGroup) => REPORT_COLUMNS.filter((column) => by === 'seller' || column !== 'activeDays')
 
 /** From this width the report is a table with headings; below it a block per pharmacist and a sort list. */
 export const WIDE_REPORT = '(min-width: 1280px)'
@@ -53,7 +58,7 @@ export function PharmacistReportTable(props: Props) {
   return wide ? <WideTable {...props} /> : <NarrowList {...props} />
 }
 
-function WideTable({ rows, totals, from, sort, onSort, period, openId, onOpen }: Props) {
+function WideTable({ by: group, rows, totals, from, sort, onSort, period, openId, onOpen }: Props) {
   const t = useT()
   const header = (by: ReportSortKey, right: boolean) => (
     <th
@@ -75,7 +80,7 @@ function WideTable({ rows, totals, from, sort, onSort, period, openId, onOpen }:
         {sort?.by === by && (
           <IconChevDown size={12} className={`mr-0.5 inline ${sort.dir === 'desc' ? '' : 'rotate-180'}`} />
         )}
-        {t(`prep.col.${by}`)}
+        {by === 'name' ? t(`subst.col.${group}`) : t(`prep.col.${by}`)}
         {by === 'accepted' && (
           <span className="block text-[11px] font-medium tracking-normal text-ink-500">{t('prep.acceptedTime')}</span>
         )}
@@ -93,7 +98,7 @@ function WideTable({ rows, totals, from, sort, onSort, period, openId, onOpen }:
             №
           </th>
           {header('name', false)}
-          {REPORT_COLUMNS.map((column) => header(column, true))}
+          {columnsOf(group).map((column) => header(column, true))}
           <th scope="col" className="w-9" aria-label={t('prep.openCol')} />
         </tr>
       </thead>
@@ -101,7 +106,7 @@ function WideTable({ rows, totals, from, sort, onSort, period, openId, onOpen }:
         <tr className="bg-paper-hover font-extrabold text-ink-900" data-testid="prep-total">
           <td />
           <td className="py-2.5 pr-3">{t('prep.total', { n: formatNum(totals.people) })}</td>
-          {REPORT_COLUMNS.map((column) => (
+          {columnsOf(group).map((column) => (
             <td key={column} className="num whitespace-nowrap py-2.5 pl-3 text-right">
               {column === 'activeDays' ? '' : cellText(totals, column)}
             </td>
@@ -111,7 +116,7 @@ function WideTable({ rows, totals, from, sort, onSort, period, openId, onOpen }:
         {rows.map((row, i) => {
           const open = openId === row.id
           return (
-            <Fragment key={row.id}>
+            <Fragment key={row.id || 'none'}>
               <tr
                 className={`cursor-pointer ${open ? 'bg-paper-hover' : 'hover:bg-paper-hover'}`}
                 onClick={() => onOpen(row.id)}
@@ -121,8 +126,11 @@ function WideTable({ rows, totals, from, sort, onSort, period, openId, onOpen }:
                 <td className="py-2.5 pr-3 [overflow-wrap:anywhere]">
                   <div className="font-extrabold text-ink-900">{row.name}</div>
                   <div className="text-[11px] text-ink-500">{placeOf(row)}</div>
+                  {row.people !== undefined && (
+                    <div className="text-[11px] text-ink-500">{t('prep.people', { n: formatNum(row.people) })}</div>
+                  )}
                 </td>
-                {REPORT_COLUMNS.map((column) => (
+                {columnsOf(group).map((column) => (
                   <td
                     key={column}
                     className={`num whitespace-nowrap py-2.5 pl-3 text-right align-top ${
@@ -139,9 +147,9 @@ function WideTable({ rows, totals, from, sort, onSort, period, openId, onOpen }:
                 <td className="py-1.5 pl-1 text-right align-top">
                   <button
                     type="button"
-                    aria-expanded={open}
-                    aria-label={t('prep.open', { v: row.name })}
-                    title={t('prep.open', { v: row.name })}
+                    aria-expanded={group === 'seller' ? open : undefined}
+                    aria-label={t(group === 'seller' ? 'prep.open' : 'subst.open', { v: row.name })}
+                    title={t(group === 'seller' ? 'prep.open' : 'subst.open', { v: row.name })}
                     onClick={(e) => {
                       e.stopPropagation()
                       onOpen(row.id)
@@ -154,7 +162,7 @@ function WideTable({ rows, totals, from, sort, onSort, period, openId, onOpen }:
               </tr>
               {open && (
                 <tr data-testid={`prep-open-${row.id}`}>
-                  <td colSpan={REPORT_COLUMNS.length + 3} className="bg-paper-hover p-0">
+                  <td colSpan={columnsOf(group).length + 3} className="bg-paper-hover p-0">
                     <PharmacistEvents id={row.id} period={period} />
                   </td>
                 </tr>
@@ -169,7 +177,7 @@ function WideTable({ rows, totals, from, sort, onSort, period, openId, onOpen }:
 
 const DEFAULT_ORDER = 'default'
 
-function NarrowList({ rows, totals, from, sort, onSort, period, openId, onOpen }: Props) {
+function NarrowList({ by: group, rows, totals, from, sort, onSort, period, openId, onOpen }: Props) {
   const t = useT()
   return (
     <>
@@ -185,7 +193,10 @@ function NarrowList({ rows, totals, from, sort, onSort, period, openId, onOpen }
           }}
           options={[
             { value: DEFAULT_ORDER, label: t('prep.sortDefault') },
-            ...(['name', ...REPORT_COLUMNS] as const).map((by) => ({ value: by, label: t(`prep.col.${by}`) })),
+            ...(['name', ...columnsOf(group)] as const).map((by) => ({
+              value: by,
+              label: by === 'name' ? t(`subst.col.${group}`) : t(`prep.col.${by}`),
+            })),
           ]}
         />
       </label>
@@ -203,10 +214,10 @@ function NarrowList({ rows, totals, from, sort, onSort, period, openId, onOpen }
         {rows.map((row, i) => {
           const open = openId === row.id
           return (
-            <li key={row.id} className="py-3" data-testid={`prep-row-${row.id}`}>
+            <li key={row.id || 'none'} className="py-3" data-testid={`prep-row-${row.id}`}>
               <button
                 type="button"
-                aria-expanded={open}
+                aria-expanded={group === 'seller' ? open : undefined}
                 onClick={() => onOpen(row.id)}
                 className="flex min-h-11 w-full items-start gap-2 text-left"
               >
@@ -214,13 +225,18 @@ function NarrowList({ rows, totals, from, sort, onSort, period, openId, onOpen }
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <span className="block text-[14px] font-extrabold text-ink-900">{row.name}</span>
                   <span className="block text-[12px] text-ink-500">{placeOf(row)}</span>
+                  {row.people !== undefined && (
+                    <span className="block text-[12px] text-ink-500">{t('prep.people', { n: formatNum(row.people) })}</span>
+                  )}
                 </span>
                 <span className="shrink-0 pt-0.5 text-ink-500">
                   {open ? <IconChevDown size={18} /> : <IconChevRight size={18} />}
                 </span>
               </button>
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 pl-8 text-[13px] sm:grid-cols-5">
-                <Figure label={t('prep.cardActive')} value={t('prep.daysOf30', { n: formatNum(row.activeDays) })} />
+                {group === 'seller' && (
+                  <Figure label={t('prep.cardActive')} value={t('prep.daysOf30', { n: formatNum(row.activeDays) })} />
+                )}
                 <Figure
                   label={t('prep.cardSold')}
                   value={t('prep.pcs', { n: qtyRu(row.packs) })}

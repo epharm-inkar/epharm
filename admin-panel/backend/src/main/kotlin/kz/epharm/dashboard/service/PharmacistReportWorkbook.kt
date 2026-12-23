@@ -28,12 +28,19 @@ object PharmacistReportWorkbook {
         "Фармацевт", "Аптека", "Город", "Активных дней за последние 30", "Продал, штук", "Продал на сумму, ₸",
         "Продал промо, штук", "Продал промо на сумму, ₸", "Показано наших рекомендаций",
         "Принято рекомендаций (засчитываем, если товар в том же чеке; лимита времени нет)",
-        "Заработал бонусов, ₸",
+        "Заработал бонусов, ₸", "Дивизион", "Дивизионер", "МАС",
     )
+    private const val LAST_NUMBER = 10
+    private val GROUP_FIGURES = listOf(
+        "Фармацевтов", "Продал, штук", "Продал на сумму, ₸", "Продал промо, штук", "Продал промо на сумму, ₸",
+        "Показано наших рекомендаций", "Принято рекомендаций", "Заработал бонусов, ₸",
+    )
+    private const val DIVISIONS = "По дивизионерам"
+    private const val MANAGERS = "По МАС"
     private const val FIRST_NUMBER = 3
     private val MONEY = setOf(5, 7, 10)
     private val PACKS = setOf(4, 6)
-    private val WIDTHS = listOf(30, 30, 14, 14, 12, 16, 12, 16, 16, 24, 14)
+    private val WIDTHS = listOf(30, 30, 14, 14, 12, 16, 12, 16, 16, 24, 14, 11, 24, 24)
     private val DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     private val STAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
 
@@ -44,16 +51,57 @@ object PharmacistReportWorkbook {
             .sortedWith(compareByDescending<PharmacistReportRowDto> { it.amount }.thenBy { it.name }.thenBy { it.id })
         val data = ReportSheet(SHEET, COLUMNS, rows.map {
             listOf(it.name, it.pharmacyName, it.city, it.activeDays, it.packs, it.amount, it.promoPacks, it.promoAmount,
-                it.shown, it.accepted, it.bonus)
+                it.shown, it.accepted, it.bonus, it.division, it.director, it.manager)
         })
-        return ReportWorkbook.render(listOf(data, rules(report, rows.size))) { book ->
+        val divisions = groups(rows, DIVISIONS, listOf("Дивизион", "Дивизионер"), { it.division ?: 0 }) { some ->
+            listOf(some.first().division, common(some.map { it.director }).ifBlank { "Дивизион не указан" })
+        }
+        val managers = groups(rows, MANAGERS, listOf("МАС", "Дивизионер"), { it.manager }) { some ->
+            listOf(some.first().manager.ifBlank { "МАС не указан" },
+                some.groupBy { it.division ?: 0 }.toSortedMap().values.map { of -> common(of.map { it.director }) }
+                    .filter { it.isNotBlank() }.distinct().joinToString())
+        }
+        return ReportWorkbook.render(listOf(data, divisions, managers, rules(report, rows.size))) { book ->
             decorate(book, book.getSheet(SHEET), rows)
+            listOf(divisions, managers).forEach { decorateGroups(book, book.getSheet(it.name), it.rows.size) }
             book.getSheet(RULES).apply {
                 setColumnWidth(0, 34 * 256)
                 setColumnWidth(1, 110 * 256)
             }
             book.setActiveSheet(book.getSheetIndex(SHEET))
         }
+    }
+
+    /** The same rows added up by the head of the pharmacist's pharmacy, the largest turnover first. */
+    private fun <K> groups(
+        rows: List<PharmacistReportRowDto>, name: String, titles: List<String>,
+        by: (PharmacistReportRowDto) -> K, of: (List<PharmacistReportRowDto>) -> List<Any?>,
+    ): ReportSheet = ReportSheet(name, titles + GROUP_FIGURES, rows.groupBy(by).values
+        .sortedByDescending { some -> some.sumOf { it.amount } }
+        .map { some ->
+            of(some) + listOf(some.size, some.sumOf { it.packs }, some.sumOf { it.amount }, some.sumOf { it.promoPacks },
+                some.sumOf { it.promoAmount }, some.sumOf { it.shown }, some.sumOf { it.accepted }, some.sumOf { it.bonus })
+        })
+
+    private fun common(names: List<String>): String =
+        names.groupingBy { it }.eachCount().maxWith(compareBy({ it.value }, { it.key })).key
+
+    private fun decorateGroups(book: XSSFWorkbook, sheet: XSSFSheet, count: Int) {
+        val format = book.createDataFormat()
+        val number = book.createCellStyle().apply { dataFormat = format.getFormat("#,##0") }
+        val money = book.createCellStyle().apply { dataFormat = format.getFormat("#,##0\" ₸\"") }
+        val header = book.createCellStyle().apply {
+            cloneStyleFrom(sheet.getRow(0).getCell(0).cellStyle)
+            wrapText = true
+            verticalAlignment = VerticalAlignment.CENTER
+        }
+        sheet.getRow(0).forEach { it.cellStyle = header }
+        for (index in 1..count) GROUP_FIGURES.forEachIndexed { offset, title ->
+            sheet.getRow(index).getCell(offset + 2).cellStyle = if (title.endsWith("₸")) money else number
+        }
+        sheet.setColumnWidth(0, 24 * 256)
+        sheet.setColumnWidth(1, 28 * 256)
+        GROUP_FIGURES.indices.forEach { sheet.setColumnWidth(it + 2, 17 * 256) }
     }
 
     private fun rules(report: PharmacistReportDto, people: Int): ReportSheet {
@@ -67,6 +115,7 @@ object PharmacistReportWorkbook {
                 "следующий чек уже не считается",
             "Продажи" to "Чеки, которые дошли до ePharm, без возвратов. Промо: товары активных промо в админке",
             "Заработал бонусов" to BONUS_RULE,
+            "Дивизионеры и МАС" to "Фармацевт стоит у той аптеки, где у него больше всего чеков за период, со всеми своими цифрами",
             ("Без продавца" to "В строки не вошли: чеков ${num(unknown.receipts.toLong())} на ${num(unknown.amount)} ₸, " +
                 "показов ${num(unknown.shown.toLong())}, принято ${num(unknown.accepted.toLong())}")
                 .takeIf { unknown.receipts > 0 || unknown.shown > 0 },
@@ -99,7 +148,7 @@ object PharmacistReportWorkbook {
         }
         for (index in 1..rows.size) {
             val row = sheet.getRow(index)
-            for (column in FIRST_NUMBER until COLUMNS.size) row.getCell(column).cellStyle = numberStyle(column)
+            for (column in FIRST_NUMBER..LAST_NUMBER) row.getCell(column).cellStyle = numberStyle(column)
         }
         WIDTHS.forEachIndexed { column, width -> sheet.setColumnWidth(column, width * 256) }
         // Printed, it is one landscape page wide with the headings on every page.
