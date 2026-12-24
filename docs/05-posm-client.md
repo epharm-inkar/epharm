@@ -40,6 +40,8 @@ pharmacy stock and hides such offers.
   pharmacist's screen, and Standard-N remembers the place. While our window is on the customer screen, the till looks for it
   twice a second on both monitors and hides it (never closes it). A till with one monitor is left alone. A switch in
   Standard-N itself was not found on the open settings tabs; «? → Настройки → Администратор» asks for a password and was not seen.
+- **Refresh rate (1.1.7).** `screens.txt` has a line «режим» per monitor: the mode now, the saved one and the rates of this
+  size. The customer panel of Алтынсарина 87 supports 40 and 60 Hz and glows at 60; whether the rate matters is not proven.
 - **Layout.** A second monitor counts only with «Расширить» (Win+P). With «Повторяющийся» or «Только экран компьютера»
   Windows reports one monitor: `screens.txt` then shows the layout and the connected monitor that is not used.
 - **Diagnostics.** «Диагностика» in «Все кассы» adds `standardn-stock-schema.txt` (columns and indexes of `WAREBASE` and

@@ -41,6 +41,7 @@
     <Compile Include="..\App\Services\IdentityClaimRules.cs" Link="Services\IdentityClaimRules.cs" />
     <Compile Include="..\App\Services\EpharmHelpContent.cs" Link="Services\EpharmHelpContent.cs" />
     <Compile Include="..\App\Services\DisplayProbe.cs" Link="Services\DisplayProbe.cs" />
+    <Compile Include="..\App\Services\DisplayModes.cs" Link="Services\DisplayModes.cs" />
     <Compile Include="..\App\Services\DisplayPaths.cs" Link="Services\DisplayPaths.cs" />
     <Compile Include="..\App\Services\ForeignWindows.cs" Link="Services\ForeignWindows.cs" />
     <Compile Include="..\App\Services\StandardNCustomerWindow.cs" Link="Services\StandardNCustomerWindow.cs" />
