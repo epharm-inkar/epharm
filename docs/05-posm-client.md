@@ -45,7 +45,7 @@ pharmacy stock and hides such offers.
 - **Dark customer screen (1.1.8, INK-738).** On the all-in-one tills (pharmacist's panel `CHR7511`) the customer lamp is dark
   while that panel works at 59 Hz and glows at 60; Windows and AnyDesk show no difference. Proven on Талант 31Б/1: 59 dark,
   60 lit, 59 after a reboot dark again. The till sets 60 Hz and saves it: same size, only `CHR7511`, two monitors, no receipt
-  open, at most three attempts per start. The journal has one line per attempt.
+  open. It checks all day (a reboot or a driver update may bring 59 back): at most once an hour, and after three failures it stops. The journal has one line per attempt.
 - **Layout.** A second monitor counts only with «Расширить» (Win+P). With «Повторяющийся» or «Только экран компьютера»
   Windows reports one monitor: `screens.txt` then shows the layout and the connected monitor that is not used.
 - **Diagnostics.** «Диагностика» in «Все кассы» adds `standardn-stock-schema.txt` (columns and indexes of `WAREBASE` and

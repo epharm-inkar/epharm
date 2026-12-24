@@ -12,7 +12,7 @@ All notable production changes to Epharm are recorded here. The format follows
   filters stand on top, columns and sheets open on request. «Продажи», «Замены по подсказкам» and «Отчёт по фармацевтам»
   add up by МАС too; the Excel of the latter has both sheets. INK-741 (owner).
 - Till 1.1.8: the dark customer screens light up by themselves. On the all-in-one tills the lamp of the customer screen does
-  not glow while the pharmacist's panel works at 59 Hz; the till sets and saves 60 Hz once, with no receipt open. Five dark
+  not glow while the pharmacist's panel works at 59 Hz; the till sets and saves 60 Hz with no receipt open, and puts it back if a reboot returns 59. Five dark
   tills of five stood at 59 Hz on 24.12.2026. INK-738 (owner).
 - Till 1.1.7: Standard-N's own window «Дисплей покупателя» («Чек продажи») is hidden on tills where ePharm shows the clips and
   the receipt. A monitor mode change threw it onto the pharmacist's screen over the cash register, and a reboot kept it
