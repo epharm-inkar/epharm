@@ -73,4 +73,14 @@ public sealed class CustomerScreenTests
     [InlineData(null, null, false)]
     public void Only_the_customer_window_of_StandardN_is_hidden(string? title, string? process, bool expected) =>
         Assert.Equal(expected, StandardNCustomerWindow.IsIt(title, process));
+
+    [Theory]
+    [InlineData(@"MONITOR\CHR7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0005", 59, true, true)]
+    [InlineData(@"monitor\chr7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0005", 59, true, true)]
+    [InlineData(@"MONITOR\CHR7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0005", 60, true, false)] // already lit
+    [InlineData(@"MONITOR\CHR7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0005", 59, false, false)] // no such mode
+    [InlineData(@"MONITOR\BOE06A5\{4d36e96e-e325-11ce-bfc1-08002be10318}\0001", 59, true, false)] // another computer
+    [InlineData(null, 59, true, false)]
+    public void Only_the_known_panel_at_59_hertz_is_switched(string? panel, int frequency, bool canSixty, bool expected) =>
+        Assert.Equal(expected, MainScreenRate.Needed(panel, frequency, canSixty));
 }

@@ -44,6 +44,7 @@
     <Compile Include="..\App\Services\DisplayModes.cs" Link="Services\DisplayModes.cs" />
     <Compile Include="..\App\Services\DisplayPaths.cs" Link="Services\DisplayPaths.cs" />
     <Compile Include="..\App\Services\ForeignWindows.cs" Link="Services\ForeignWindows.cs" />
+    <Compile Include="..\App\Services\MainScreenRate.cs" Link="Services\MainScreenRate.cs" />
     <Compile Include="..\App\Services\StandardNCustomerWindow.cs" Link="Services\StandardNCustomerWindow.cs" />
     <Compile Include="..\App\Services\TillDiagnostics.cs" Link="Services\TillDiagnostics.cs" />
     <Compile Include="..\Models\Posm\Playlist.cs" Link="Models\Playlist.cs" />
