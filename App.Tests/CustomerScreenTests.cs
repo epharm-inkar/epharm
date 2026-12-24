@@ -31,6 +31,13 @@ public sealed class CustomerScreenTests
         Assert.True(target.Active);
     }
 
+    [Theory]
+    [InlineData(5u, "HDMI")]
+    [InlineData(11u, "встроенный eDP")]
+    [InlineData(0x80000000u, "встроенный")]
+    [InlineData(99u, "разъём 99")]
+    public void Connector_is_named(uint value, string expected) => Assert.Equal(expected, DisplayPaths.CableText(value));
+
     [Fact]
     public void No_paths_give_no_monitors() => Assert.Empty(DisplayPaths.Connected(new byte[0]));
 

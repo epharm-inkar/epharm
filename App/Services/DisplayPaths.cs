@@ -29,7 +29,7 @@ namespace CustomerDisplay.Services
                 return report.ToString();
             }
             foreach (var target in Connected(paths))
-                report.AppendLine("  " + NameOf(target) + ": " + (target.Active ? "используется" : "ПОДКЛЮЧЁН, НО ВЫКЛЮЧЕН В WINDOWS"));
+                report.AppendLine("  " + NameOf(target) + ", " + CableText(target.Technology) + ": " + (target.Active ? "используется" : "ПОДКЛЮЧЁН, НО ВЫКЛЮЧЕН В WINDOWS"));
             return report.ToString();
         }
 
@@ -46,6 +46,22 @@ namespace CustomerDisplay.Services
             }
         }
 
+        /// <summary>DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY: a built-in panel has its light driven by the computer, not by itself.</summary>
+        public static string CableText(uint technology)
+        {
+            switch (technology)
+            {
+                case 0: return "VGA";
+                case 4: return "DVI";
+                case 5: return "HDMI";
+                case 6: return "встроенный LVDS";
+                case 10: return "DisplayPort";
+                case 11: return "встроенный eDP";
+                case 0x80000000: return "встроенный";
+                default: return "разъём " + technology;
+            }
+        }
+
         /// <summary>One line per connected monitor. The API repeats a monitor once per possible source: any active path wins.</summary>
         public static IReadOnlyList<Target> Connected(byte[] paths)
         {
@@ -56,7 +72,7 @@ namespace CustomerDisplay.Services
                 if (BitConverter.ToInt32(paths, at + 60) == 0) continue; // targetAvailable
                 var target = new Target(
                     BitConverter.ToInt64(paths, at + 20), BitConverter.ToUInt32(paths, at + 28),
-                    (BitConverter.ToUInt32(paths, at + 68) & 1) != 0);
+                    (BitConverter.ToUInt32(paths, at + 68) & 1) != 0, BitConverter.ToUInt32(paths, at + 36));
                 var key = target.Adapter + ":" + target.Id;
                 Target known;
                 if (!found.TryGetValue(key, out known)) order.Add(key);
@@ -110,10 +126,11 @@ namespace CustomerDisplay.Services
 
         public sealed class Target
         {
-            public Target(long adapter, uint id, bool active) { Adapter = adapter; Id = id; Active = active; }
+            public Target(long adapter, uint id, bool active, uint technology) { Adapter = adapter; Id = id; Active = active; Technology = technology; }
             public long Adapter { get; }
             public uint Id { get; }
             public bool Active { get; }
+            public uint Technology { get; }
         }
 
         [DllImport("user32.dll")]
