@@ -11,6 +11,10 @@ All notable production changes to Epharm are recorded here. The format follows
   table «По дивизионерам и МАС», and a click opens a division into its managers and a manager into the pharmacies; the
   filters stand on top, columns and sheets open on request. «Продажи», «Замены по подсказкам» and «Отчёт по фармацевтам»
   add up by МАС too; the Excel of the latter has both sheets. INK-741 (owner).
+- Till 1.1.7: Standard-N's own window «Дисплей покупателя» («Чек продажи») is hidden on tills where ePharm shows the clips and
+  the receipt. A monitor mode change threw it onto the pharmacist's screen over the cash register, and a reboot kept it
+  there (Талант 31Б/1). After a mode change the clips fill the whole screen again. «Диагностика» shows the
+  refresh rate of every monitor (now, saved, supported). INK-738 (owner).
 - Till 1.1.6: the clips stay visible on the customer screen. A window of another program on top of them (Daribar's loyalty
   QR, «Чек продажи») is put behind within 3 seconds; a monitor that appears after the start gets the clips without a
   restart, and one that disappears no longer throws the clips onto the pharmacist's monitor; with different Windows scales the

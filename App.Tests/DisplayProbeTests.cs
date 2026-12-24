@@ -19,4 +19,16 @@ public sealed class DisplayProbeTests
         Assert.Equal("не отвечает", DisplayProbe.ValueText(-1));
         Assert.Equal("0", DisplayProbe.ValueText(0));
     }
+
+    [Fact]
+    public void Mode_lists_the_rates_of_the_current_size_only() =>
+        Assert.Equal("1366x768@40 Гц; сохранён 1366x768@60 Гц; умеет 40, 60 Гц",
+            DisplayModes.Text("1366x768@40", "1366x768@60", new[] { "800x600@75", "1366x768@40", "1366x768@60", "1366x768@60" }));
+
+    [Fact]
+    public void Unknown_mode_is_said_so()
+    {
+        Assert.Equal("неизвестен", DisplayModes.Text(null, null, new string[0]));
+        Assert.Equal("1366x768@60 Гц; сохранён неизвестно; умеет неизвестно", DisplayModes.Text("1366x768@60", null, new string[0]));
+    }
 }

@@ -75,6 +75,7 @@ namespace CustomerDisplay.Services
             }
             report.AppendLine(info.DeviceName + " " + (info.Right - info.Left) + "x" + (info.Bottom - info.Top) +
                 ((info.Flags & 1) != 0 ? " (основной)" : ""));
+            report.AppendLine("  режим: " + DisplayModes.Describe(info.DeviceName));
 
             var device = new DisplayDevice();
             device.Size = Marshal.SizeOf(typeof(DisplayDevice));
