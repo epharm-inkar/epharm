@@ -21,6 +21,8 @@ public partial class MainWindow
     private readonly DispatcherTimer _standardNWindowGuard = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private int _standardNWindowHides;
     private int _standardNWindowErrors;
+    private int _mainScreenRateAttempts;
+    private DateTime _mainScreenRateNext;
 
     private void StartCustomerScreenGuard()
     {
@@ -87,8 +89,26 @@ public partial class MainWindow
             return;
         }
 
+        LightCustomerScreen();
         FillCustomerScreen();
         KeepClipsOnTop();
+    }
+
+    /// <summary>
+    /// 59 Hz on the pharmacist's panel keeps the customer lamp dark (see <see cref="MainScreenRate"/>). The pharmacist's
+    /// screen blinks once, so never with a receipt open; three attempts per start, a minute apart, then it is left alone.
+    /// </summary>
+    private void LightCustomerScreen()
+    {
+        if (_mainScreenRateAttempts >= 3 || DateTime.UtcNow < _mainScreenRateNext) return;
+        if (CustomerScreen == null || !IsVisible || ReceiptItems.Count > 0 || _standardNDocumentId.HasValue) return;
+        var main = Screen.PrimaryScreen;
+        if (main == null || main.DeviceName == CustomerScreen.DeviceName || !MainScreenRate.IsNeeded(main.DeviceName)) return;
+        _mainScreenRateAttempts++;
+        _mainScreenRateNext = DateTime.UtcNow.AddMinutes(1);
+        var result = MainScreenRate.Apply(main.DeviceName, out _);
+        Log($"Экран покупателя не горит при {MainScreenRate.Dark} Гц на главном экране: {result}.");
+        HideStandardNCustomerWindow();
     }
 
     private void FillCustomerScreen()
