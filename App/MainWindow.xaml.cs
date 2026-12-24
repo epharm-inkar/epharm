@@ -164,7 +164,30 @@ this.Focus();
             LogStartupBanner();
             ApplyScreenMode();
             StartScreenRoleReconciliation();
+            StartCustomerScreenGuard();
+            StartCustomerVideo();
 
+StartLogReader();
+            // Production Standard-N builds may omit Add2Cheque payloads from zkassa.log. The
+            // authoritative active receipt monitor keeps recommendations and the customer display
+            // working from DOCS/DOC_DETAIL_ACTIVE; log tailing above remains a compatibility path.
+            StartStandardNReceiptPolling();
+
+            // Авто-обновление клиента из админки (fail-safe, no-op без POSM/при выкл.).
+            StartUpdateChecks();
+
+            // Heartbeat кассы (T4): отмечаемся «подключены» на backend сразу и каждые ~60с.
+            // Независим от видео (работает и при EPHARM_NO_VIDEO); no-op без POSM.
+            StartHeartbeatPolling();
+            StartFulfillment();
+            StartTaskKiosk();
+            StartStaffSourceDiagnostics();
+            UpdateStartup.MarkInitializationComplete();
+
+        }
+
+private void StartCustomerVideo()
+        {
             // Видео можно отключить (env EPHARM_NO_VIDEO=true). Нужно для VM без GPU, где VLC
             // не рендерит видео и подвешивает окно (Q перестаёт работать, т.к. видео-контрол
             // перехватывает клавиатуру). С отключённым видео левый экран чёрный, но чек +
@@ -205,24 +228,6 @@ this.Focus();
             {
                 Log("Видео отключено (EPHARM_NO_VIDEO) — левый экран без видео.");
             }
-
-StartLogReader();
-            // Production Standard-N builds may omit Add2Cheque payloads from zkassa.log. The
-            // authoritative active receipt monitor keeps recommendations and the customer display
-            // working from DOCS/DOC_DETAIL_ACTIVE; log tailing above remains a compatibility path.
-            StartStandardNReceiptPolling();
-
-            // Авто-обновление клиента из админки (fail-safe, no-op без POSM/при выкл.).
-            StartUpdateChecks();
-
-            // Heartbeat кассы (T4): отмечаемся «подключены» на backend сразу и каждые ~60с.
-            // Независим от видео (работает и при EPHARM_NO_VIDEO); no-op без POSM.
-            StartHeartbeatPolling();
-            StartFulfillment();
-            StartTaskKiosk();
-            StartStaffSourceDiagnostics();
-            UpdateStartup.MarkInitializationComplete();
-
         }
 
 private void PositionWindowToTopRightQuarter()

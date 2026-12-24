@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
@@ -33,7 +34,34 @@ namespace CustomerDisplay.Services
             if (!EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, visit, IntPtr.Zero))
                 report.AppendLine("Windows не отдала список мониторов.");
             GC.KeepAlive(visit);
+            report.AppendLine("Яркость встроенных экранов (Windows):").Append(BuiltInBrightness());
             return report.ToString();
+        }
+
+        /// <summary>
+        /// Built-in panels never answer over DDC/CI: their brightness is asked from Windows. 0 is a dark screen with a
+        /// picture on it. PowerShell, because System.Management is not part of the .NET 10 build.
+        /// </summary>
+        private static string BuiltInBrightness()
+        {
+            try
+            {
+                var start = new ProcessStartInfo("powershell.exe",
+                    "-NoProfile -NonInteractive -Command \"Get-WmiObject -Namespace root/wmi -Class WmiMonitorBrightness | ForEach-Object { '  ' + $_.InstanceName + ': ' + $_.CurrentBrightness + '%, active ' + $_.Active }\"")
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+                using (var process = Process.Start(start))
+                {
+                    if (process == null) return "  не удалось спросить" + Environment.NewLine;
+                    var answer = process.StandardOutput.ReadToEndAsync();
+                    if (!process.WaitForExit(12000))
+                    {
+                        process.Kill();
+                        return "  Windows не ответила" + Environment.NewLine;
+                    }
+                    return answer.Result.Trim().Length == 0 ? "  не управляется" + Environment.NewLine : "  " + answer.Result.Trim() + Environment.NewLine;
+                }
+            }
+            catch (Exception error) { return "  не удалось спросить: " + error.Message + Environment.NewLine; }
         }
 
         private static void DescribeMonitor(IntPtr monitor, StringBuilder report)

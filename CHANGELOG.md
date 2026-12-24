@@ -11,6 +11,11 @@ All notable production changes to Epharm are recorded here. The format follows
   table «По дивизионерам и МАС», and a click opens a division into its managers and a manager into the pharmacies; the
   filters stand on top, columns and sheets open on request. «Продажи», «Замены по подсказкам» and «Отчёт по фармацевтам»
   add up by МАС too; the Excel of the latter has both sheets. INK-741 (owner).
+- Till 1.1.6: the clips stay visible on the customer screen. A window of another program on top of them (Daribar's loyalty
+  QR, «Чек продажи») is put behind within 3 seconds; a monitor that appears after the start gets the clips without a
+  restart, and one that disappears no longer throws the clips onto the pharmacist's monitor; with different Windows scales the
+  window fills the whole screen. `screens.txt` names foreign windows with their program, connected monitors that Windows
+  does not use, and the layout («расширить», «повторяющийся»). INK-738.
 - Till 1.1.5: «Диагностика» adds `screens.txt`: what the board of each monitor answers about its power and brightness,
   the customer window and the clip; `customer-screen.jpg` shows what Windows sends to that screen. Windows counts a dark screen as connected, so «2 monitors» is not proof. INK-738.
 - «Обучение → Отчёты»: one course, a period, who passed / began and did not finish / did not begin, own columns and sheets
