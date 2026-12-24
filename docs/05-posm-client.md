@@ -31,6 +31,12 @@ pharmacy stock and hides such offers.
   answers over DDC/CI (power mode, brightness), then the customer window, the clip, uptime, display timeout and fast
   startup. Windows lists a monitor by its EDID, which is readable with the panel dark, so `monitorCount=2` never proves
   that customers see the clips. `customer-screen.jpg` is what Windows sends there (the customer's screen only). A silent board is a sign only next to a till of the same model that answers. Read-only.
+- **Customer screen guard (1.1.6, INK-738).** Every 3 seconds `MainWindow.CustomerScreen.cs` checks the customer screen
+  (`ScreenMode=prod`): one monitor left → the window hides; a second monitor back for two checks → the clips start; the window
+  smaller than the screen (125% and 100% scales) → set to the exact bounds, up to 5 times; a window of another process over the middle or a
+  quarter → ours is raised without focus. Foreign windows are never closed or moved. One journal line per program.
+- **Layout.** A second monitor counts only with «Расширить» (Win+P). With «Повторяющийся» or «Только экран компьютера»
+  Windows reports one monitor: `screens.txt` then shows the layout and the connected monitor that is not used.
 - **Diagnostics.** «Диагностика» in «Все кассы» adds `standardn-stock-schema.txt` (columns and indexes of `WAREBASE` and
   `PARTS` in this release) and `standardn-stock.csv` (every non-zero lot with price, supplier document and dates), for
   research only. `state.txt` has the line «Остатки Стандарт-Н».

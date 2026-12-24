@@ -88,12 +88,20 @@ public partial class MainWindow
         var state = new StringBuilder();
         try
         {
-            state.AppendLine($"Окно покупателя: {(_customerHidden ? "скрыто: при запуске был один монитор" : IsVisible ? "показано" : "не показано")}, " +
+            state.AppendLine($"Окно покупателя: {(_customerHidden ? "скрыто: Windows видит один монитор" : IsVisible ? "показано" : "не показано")}, " +
                 $"{WindowState}, экран {CustomerScreen?.DeviceName ?? "не выбран"}, режим {ResolveScreenMode()}");
             state.AppendLine($"Ролики: в списке {_videoSources.Count}, " +
                 (_mediaPlayer == null ? "плеер не запущен" : $"играет: {(_mediaPlayer.IsPlaying ? "да" : "нет")}, позиция {_mediaPlayer.Time} мс, окон вывода {_mediaPlayer.VoutCount}"));
         }
         catch (Exception error) { state.AppendLine("Окно покупателя: не удалось прочитать: " + error.Message); }
+        try
+        {
+            state.Append(DisplayPaths.Describe());
+            if (!_customerHidden && CustomerScreen is { } screen)
+                state.AppendLine("Чужие окна на экране покупателя:").Append(ForeignWindows.Describe(screen.Bounds.Left, screen.Bounds.Top, screen.Bounds.Width, screen.Bounds.Height));
+            state.AppendLine("Программы Daribar:").Append(ForeignWindows.Programs("daribar"));
+        }
+        catch (Exception error) { state.AppendLine("Окна и мониторы: не удалось прочитать: " + error.Message); }
         return state.ToString();
     }
 
