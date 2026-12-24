@@ -62,4 +62,15 @@ public sealed class CustomerScreenTests
         Assert.Equal(5, points.Count);
         Assert.All(points, p => Assert.True(p.Key > 1920 && p.Key < 1920 + 1366 && p.Value > 0 && p.Value < 768));
     }
+
+    [Theory]
+    [InlineData("Дисплей покупателя", "zkassa", true)]
+    [InlineData("Дисплей покупателя", "ZKASSA", true)]
+    [InlineData("Дисплей покупателя", "chrome", false)] // another program with the same title
+    [InlineData("Касса v2.2.7.19 Автоматизация Стандарт-Н", "zkassa", false)] // the cash register itself
+    [InlineData("Настройки", "zkassa", false)]
+    [InlineData("", "zkassa", false)]
+    [InlineData(null, null, false)]
+    public void Only_the_customer_window_of_StandardN_is_hidden(string? title, string? process, bool expected) =>
+        Assert.Equal(expected, StandardNCustomerWindow.IsIt(title, process));
 }

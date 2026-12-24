@@ -17,6 +17,10 @@ public partial class MainWindow
     private int _secondScreenTicks;
     private string? _lastCovering;
     private int _fillAttempts;
+    private System.Drawing.Rectangle _filledArea;
+    private readonly DispatcherTimer _standardNWindowGuard = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private int _standardNWindowHides;
+    private int _standardNWindowErrors;
 
     private void StartCustomerScreenGuard()
     {
@@ -28,6 +32,31 @@ public partial class MainWindow
         };
         _customerScreenGuard.Start();
         Closed += (_, _) => _customerScreenGuard.Stop();
+
+        _standardNWindowGuard.Tick += (_, _) =>
+        {
+            try { HideStandardNCustomerWindow(); }
+            catch (Exception error)
+            {
+                // The check goes on: this window must never stay over the cash register. One line, not two a second.
+                if (_standardNWindowErrors++ == 0) Log("Окно «Дисплей покупателя»: скрыть не удалось: " + error.Message);
+            }
+        };
+        _standardNWindowGuard.Start();
+        Closed += (_, _) => _standardNWindowGuard.Stop();
+    }
+
+    /// <summary>
+    /// Only while our own receipt is on the customer screen: a till with one monitor keeps Standard-N as it is.
+    /// Twice a second, because on the pharmacist's screen the window stops the sales.
+    /// </summary>
+    private void HideStandardNCustomerWindow()
+    {
+        if (_customerHidden || !IsVisible || CustomerScreen == null) return;
+        if (StandardNCustomerWindow.Hide() == 0) return;
+        _standardNWindowHides++;
+        if (_standardNWindowHides <= 5 || _standardNWindowHides % 100 == 0)
+            Log($"Окно Стандарт-Н «Дисплей покупателя» скрыто, раз с запуска: {_standardNWindowHides}.");
     }
 
     private void GuardCustomerScreen()
@@ -64,8 +93,14 @@ public partial class MainWindow
 
     private void FillCustomerScreen()
     {
-        if (CustomerScreen == null || !IsVisible || _fillAttempts >= 5) return;
+        if (CustomerScreen == null || !IsVisible) return;
+        // Screen.Bounds is what the monitor had when it was chosen: after a mode change it has to be read again, or the
+        // window stays as small as the mode the screen has already left (Алтынсарина 87, 24.12.2026).
+        var chosen = CustomerScreen;
+        CustomerScreen = Array.Find(Screen.AllScreens, screen => screen.DeviceName == chosen.DeviceName) ?? chosen;
         var area = CustomerScreen.Bounds;
+        if (area != _filledArea) { _filledArea = area; _fillAttempts = 0; }
+        if (_fillAttempts >= 5) return;
         var window = new WindowInteropHelper(this).Handle;
         if (ForeignWindows.Fills(window, area.Left, area.Top, area.Width, area.Height)) return;
         _fillAttempts++;

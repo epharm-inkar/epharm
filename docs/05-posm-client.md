@@ -35,6 +35,11 @@ pharmacy stock and hides such offers.
   (`ScreenMode=prod`): one monitor left → the window hides; a second monitor back for two checks → the clips start; the window
   smaller than the screen (125% and 100% scales) → set to the exact bounds, up to 5 times; a window of another process over the middle or a
   quarter → ours is raised without focus. Foreign windows are never closed or moved. One journal line per program.
+- **Standard-N's customer window (1.1.7, INK-738).** Standard-N has its own «Дисплей покупателя» (process `zkassa`); on
+  24.12.2026 it lay under the clips on 62 of 121 tills with two monitors. Any mode change of a monitor can move it onto the
+  pharmacist's screen, and Standard-N remembers the place. While our window is on the customer screen, the till looks for it
+  twice a second on both monitors and hides it (never closes it). A till with one monitor is left alone. Its own switch is
+  in Standard-N: «? → Настройки → Администратор», behind the administrator's password.
 - **Layout.** A second monitor counts only with «Расширить» (Win+P). With «Повторяющийся» or «Только экран компьютера»
   Windows reports one monitor: `screens.txt` then shows the layout and the connected monitor that is not used.
 - **Diagnostics.** «Диагностика» in «Все кассы» adds `standardn-stock-schema.txt` (columns and indexes of `WAREBASE` and
