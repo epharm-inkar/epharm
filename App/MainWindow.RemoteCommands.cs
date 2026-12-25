@@ -14,7 +14,8 @@ namespace CustomerDisplay;
 
 /// <summary>
 /// Till management without AnyDesk (1.0.96, Grigoriy 25.11): HQ presses «Диагностика» or «Перезапуск» in the admin
-/// («Все кассы»); the till asks for a command about once a minute, does one of these two fixed actions and answers.
+/// («Все кассы») or sets the brightness of the pharmacist's screen (1.1.10, INK-738); the till asks for a command about
+/// once a minute, does one of these three fixed actions and answers.
 /// Nothing else can be asked: there is no «run anything». The pharmacist sees nothing.
 /// </summary>
 public partial class MainWindow
@@ -47,6 +48,9 @@ public partial class MainWindow
                 case "restart":
                     await RestartForCommandAsync(command);
                     break;
+                case "brightness":
+                    await SetBrightnessForCommandAsync(command);
+                    break;
                 default:
                     await _epharm.SendCommandResultAsync(command.Id, "failed", "Касса не знает такого действия: " + command.Action, null);
                     break;
@@ -60,6 +64,39 @@ public partial class MainWindow
         {
             Interlocked.Exchange(ref _commandRunning, 0);
         }
+    }
+
+    /// <summary>
+    /// The brightness changes at once, also with a receipt open: the picture does not blink. The customer lamp takes it at
+    /// the rate switch, which waits for the receipt to be closed.
+    /// </summary>
+    private async Task SetBrightnessForCommandAsync(TillCommandDto command)
+    {
+        if (command.Percent is not (>= 0 and <= 100))
+        {
+            await _epharm!.SendCommandResultAsync(command.Id, "failed", "Нужна яркость от 0 до 100%.", null);
+            return;
+        }
+        var percent = command.Percent.Value;
+        string? error = null;
+        int? was = null;
+        try
+        {
+            was = await MainScreenBrightness.SetAsync(percent);
+            // Asked once more, so the answer is what Windows really has now.
+            var now = was.HasValue ? await MainScreenBrightness.SetAsync(percent) : null;
+            if (!was.HasValue) error = "Windows не отдаёт яркость главного экрана, ничего не изменено.";
+            else if (now != percent) error = $"Яркость не изменилась: было {was}%, сейчас {(now.HasValue ? now + "%" : "неизвестно")}.";
+            else
+            {
+                MainScreenBrightnessChoice.Save(MainScreenBrightnessChoice.DefaultPath, percent);
+                _lamp.Ask(DateTime.UtcNow);
+            }
+        }
+        catch (Exception failure) { error = "Яркость поставить или сохранить не удалось: " + failure.Message; }
+        var answer = error ?? $"Яркость главного экрана была {was}%, стала {percent}% и останется такой после перезапуска.";
+        Log("ePharm: " + answer);
+        await _epharm!.SendCommandResultAsync(command.Id, error == null ? "done" : "failed", answer, null);
     }
 
     private async Task RunDiagnosticsAsync(TillCommandDto command)

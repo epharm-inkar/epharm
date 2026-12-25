@@ -153,6 +153,24 @@ class TillCommandIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT status FROM till_commands WHERE id = ?::uuid", String::class.java, id)).isEqualTo("done")
     }
 
+    @Test fun `HQ sets the brightness and the till gets the percent, other actions carry none`() {
+        val id = create("KASSA-A", "brightness", percent = 43).andExpect(status().isCreated)
+            .andExpect(jsonPath("$.percent").value(43)).json()["id"].asText()
+        next(tillA).andExpect(status().isOk)
+            .andExpect(jsonPath("$.action").value("brightness"))
+            .andExpect(jsonPath("$.percent").value(43))
+        // An archive belongs to diagnostics only.
+        result(tillA, id, "done", "Яркость", zip).andExpect(status().isBadRequest)
+        result(tillA, id, "done", "Яркость была 90%, стала 43%", null).andExpect(status().isOk)
+        list(PHARMACY, "KASSA-A").andExpect(jsonPath("$[0].percent").value(43)).andExpect(jsonPath("$[0].status").value("done"))
+
+        create("KASSA-A", "brightness").andExpect(status().isBadRequest)
+        create("KASSA-A", "brightness", percent = 101).andExpect(status().isBadRequest)
+        create("KASSA-A", "restart", percent = 50).andExpect(status().isBadRequest)
+        create("KASSA-B", "restart").andExpect(status().isCreated)
+        next(tillB).andExpect(status().isOk).andExpect(jsonPath("$.percent").doesNotExist())
+    }
+
     @Test fun `one command in work per till, other tills are independent`() {
         val first = create("KASSA-A", "diagnostics").andExpect(status().isCreated).json()["id"].asText()
         create("KASSA-A", "restart").andExpect(status().isConflict)
@@ -308,12 +326,13 @@ class TillCommandIntegrationTest {
         return auth.login(email, PASSWORD).tokens.accessToken
     }
 
-    private fun create(deviceId: String, action: String, bearer: String = hq) = createFor(PHARMACY, deviceId, action, bearer)
+    private fun create(deviceId: String, action: String, bearer: String = hq, percent: Int? = null) =
+        createFor(PHARMACY, deviceId, action, bearer, percent)
 
-    private fun createFor(pharmacyId: String, deviceId: String, action: String, bearer: String = hq): ResultActions =
+    private fun createFor(pharmacyId: String, deviceId: String, action: String, bearer: String = hq, percent: Int? = null): ResultActions =
         mvc.perform(
             post("/api/admin/tills/commands").bearer(bearer).contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(mapOf("pharmacyId" to pharmacyId, "deviceId" to deviceId, "action" to action))),
+                .content(mapper.writeValueAsString(listOfNotNull("pharmacyId" to pharmacyId, "deviceId" to deviceId, "action" to action, percent?.let { "percent" to it }).toMap())),
         )
 
     private fun list(pharmacyId: String?, deviceId: String?): ResultActions {

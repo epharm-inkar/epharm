@@ -1,12 +1,15 @@
 package kz.epharm.posm.commands
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import java.time.Instant
 import java.util.UUID
 
-/** The fixed list of what a till can be asked to do. No parameters travel with an action. */
+/** The fixed list of what a till can be asked to do. Only [BRIGHTNESS] carries a value, a percent. */
 enum class TillCommandAction(val wire: String) {
     DIAGNOSTICS("diagnostics"),
     RESTART("restart"),
+    /** Brightness of the pharmacist's screen, which also decides whether the customer screen is lit (INK-738). */
+    BRIGHTNESS("brightness"),
     ;
 
     companion object {
@@ -34,6 +37,8 @@ data class CreateTillCommandRequest(
     val pharmacyId: String? = null,
     val deviceId: String? = null,
     val action: String? = null,
+    /** 0 to 100, required for brightness and refused for the others. */
+    val percent: Int? = null,
 )
 
 /** One command as HQ sees it; status already accounts for an elapsed deadline. */
@@ -42,6 +47,7 @@ data class TillCommandDto(
     val pharmacyId: String,
     val deviceId: String,
     val action: String,
+    val percent: Int?,
     val status: String,
     val requestedBy: String,
     val createdAt: Instant,
@@ -60,6 +66,9 @@ data class TillCommandDto(
 data class TillCommandDeliveryDto(
     val id: UUID,
     val action: String,
+    /** Only for brightness. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val percent: Int?,
     /** Deadline for the result; a later answer gets 409. */
     val expiresAt: Instant,
 )

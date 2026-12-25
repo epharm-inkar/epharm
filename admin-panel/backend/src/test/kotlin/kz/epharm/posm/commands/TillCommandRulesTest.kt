@@ -26,6 +26,14 @@ class TillCommandRulesTest {
         }
     }
 
+    @Test fun `only brightness carries a percent, from 0 to 100`() {
+        assertEquals(TillCommandAction.BRIGHTNESS, TillCommandRules.action("brightness"))
+        for (value in listOf(0, 43, 100)) assertEquals(value, TillCommandRules.percent(TillCommandAction.BRIGHTNESS, value))
+        for (value in listOf(null, -1, 101)) assertThrows<AppException> { TillCommandRules.percent(TillCommandAction.BRIGHTNESS, value) }
+        assertNull(TillCommandRules.percent(TillCommandAction.RESTART, null))
+        assertThrows<AppException> { TillCommandRules.percent(TillCommandAction.DIAGNOSTICS, 90) }
+    }
+
     @Test fun `a till may only answer done or failed`() {
         assertEquals(TillCommandStatus.DONE, TillCommandRules.resultStatus("done"))
         assertEquals(TillCommandStatus.FAILED, TillCommandRules.resultStatus("failed"))

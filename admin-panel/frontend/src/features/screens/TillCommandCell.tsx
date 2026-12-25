@@ -4,7 +4,7 @@
 // подсказке. В карточке на телефоне места больше: кнопки и статус словами.
 
 import { useState, type ReactNode } from 'react'
-import { RotateCw, Stethoscope } from 'lucide-react'
+import { RotateCw, Stethoscope, Sun } from 'lucide-react'
 import { Button, Modal, useToast } from '@/ui'
 import { IconDownload } from '@/ui/icons'
 import { useT } from '@/i18n'
@@ -24,6 +24,7 @@ const TONE_TEXT: Record<Tone, string> = {
 const ACTION_ICON: Record<TillCommandAction, ReactNode> = {
   diagnostics: <Stethoscope size={14} aria-hidden="true" />,
   restart: <RotateCw size={14} aria-hidden="true" />,
+  brightness: <Sun size={14} aria-hidden="true" />,
 }
 const ICON_BUTTON =
   'inline-flex h-6 w-6 items-center justify-center rounded-md text-ink-600 hover:bg-paper-hover hover:text-ink-900 disabled:cursor-not-allowed disabled:text-ink-300 disabled:hover:bg-transparent'

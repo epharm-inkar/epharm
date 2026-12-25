@@ -124,7 +124,9 @@ public partial class MainWindow
             var rate = MainScreenRate.SwitchableRate(main.DeviceName);
             if (rate == 0) { _lamp.End(true, DateTime.UtcNow); return; }
             // Brightness first: the lamp follows it only at the rate switch.
-            if (MainScreenBrightness.Proven(MainScreenRate.PanelOf(CustomerScreen.DeviceName))) await SetMainScreenBrightnessAsync();
+            var percent = MainScreenBrightnessChoice.Load(MainScreenBrightnessChoice.DefaultPath) ??
+                (MainScreenBrightness.Proven(MainScreenRate.PanelOf(CustomerScreen.DeviceName)) ? MainScreenBrightness.Both : (int?)null);
+            if (percent.HasValue) await SetMainScreenBrightnessAsync(percent.Value);
             // The answer takes seconds: a receipt opened meanwhile puts the switch off for the next tick.
             if (ReceiptItems.Count > 0 || _standardNDocumentId.HasValue) { _lamp.Postpone(); return; }
             string? error = null;
@@ -148,13 +150,13 @@ public partial class MainWindow
     }
 
     /// <summary>Only together with the switch of the lamp: in between the pharmacist is free to change the brightness.</summary>
-    private async Task SetMainScreenBrightnessAsync()
+    private async Task SetMainScreenBrightnessAsync(int percent)
     {
         try
         {
-            var was = await MainScreenBrightness.SetAsync();
-            if (was.HasValue && was != MainScreenBrightness.Both)
-                Log("Экран покупателя: яркость главного экрана была " + was + "%, поставлено " + MainScreenBrightness.Both + "%: видны оба экрана.");
+            var was = await MainScreenBrightness.SetAsync(percent);
+            if (was.HasValue && was != percent)
+                Log("Экран покупателя: яркость главного экрана была " + was + "%, поставлено " + percent + "%.");
         }
         catch (Exception error) { Log("Экран покупателя: яркость главного экрана не поставлена: " + error.Message); }
     }

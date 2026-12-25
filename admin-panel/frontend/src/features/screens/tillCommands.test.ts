@@ -106,6 +106,8 @@ describe('commandStatusView', () => {
     expect(commandStatusView(command({ status: 'delivered' })).key).toBe('tillCmd.status.delivered')
     expect(commandStatusView(command({ status: 'done' }))).toEqual({ key: 'tillCmd.status.doneDiagnostics', tone: 'green' })
     expect(commandStatusView(command({ status: 'done', action: 'restart' })).key).toBe('tillCmd.status.doneRestart')
+    expect(commandStatusView(command({ status: 'done', action: 'brightness', percent: 43 })).key).toBe('tillCmd.status.doneBrightness')
+    expect(t('tillCmd.action.brightness')).toBe('Яркость')
     expect(commandStatusView(command({ status: 'failed' })).tone).toBe('red')
     expect(commandStatusView(command({ status: 'expired' }))).toEqual({ key: 'tillCmd.status.expired', tone: 'ink' })
   })

@@ -11,6 +11,9 @@ All notable production changes to Epharm are recorded here. The format follows
   table «По дивизионерам и МАС», and a click opens a division into its managers and a manager into the pharmacies; the
   filters stand on top, columns and sheets open on request. «Продажи», «Замены по подсказкам» and «Отчёт по фармацевтам»
   add up by МАС too; the Excel of the latter has both sheets. INK-741 (owner).
+- Till 1.1.10: HQ sets the brightness of the pharmacist's screen without AnyDesk, per till (command `brightness`, V150), and the
+  till keeps it for every start. The common 90% lit the customer screen on Кошкарбаева 48, but her own became too grey to
+  work with. INK-738 (owner).
 - Till 1.1.9: the customer screen lights up after every start of the till. 60 Hz alone was not enough: Ауелбекова 155 started
   at a saved 60 Hz with a dark screen, and Таттимбета 10 at 59 Hz with a lit one. The switch itself lights the lamp, so the till
   goes 60, 59, 60 Hz thirty seconds after the start, after sleep and when the monitor comes back, never with a receipt open.

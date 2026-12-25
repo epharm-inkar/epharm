@@ -28,7 +28,16 @@ object TillCommandRules {
     enum class ResultDecision { ACCEPT, NOT_FOUND, NOT_TAKEN, ALREADY_FINISHED, EXPIRED }
 
     fun action(raw: String?): TillCommandAction =
-        TillCommandAction.fromWire(raw) ?: invalid("action: допустимы diagnostics и restart")
+        TillCommandAction.fromWire(raw) ?: invalid("action: допустимы diagnostics, restart и brightness")
+
+    /** The value of brightness, 0 to 100; the other actions carry none. */
+    fun percent(action: TillCommandAction, raw: Int?): Int? {
+        if (action != TillCommandAction.BRIGHTNESS) {
+            if (raw != null) invalid("percent: только для brightness")
+            return null
+        }
+        return raw?.takeIf { it in 0..100 } ?: invalid("percent: для brightness нужно число от 0 до 100")
+    }
 
     fun resultStatus(raw: String?): TillCommandStatus = when (val status = TillCommandStatus.fromWire(raw)) {
         TillCommandStatus.DONE, TillCommandStatus.FAILED -> status
