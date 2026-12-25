@@ -42,10 +42,15 @@ pharmacy stock and hides such offers.
   Standard-N itself was not found on the open settings tabs; «? → Настройки → Администратор» asks for a password and was not seen.
 - **Refresh rate (1.1.7).** `screens.txt` has a line «режим» per monitor: the mode now, the saved one and the rates of this
   size.
-- **Dark customer screen (1.1.8, INK-738).** On the all-in-one tills (pharmacist's panel `CHR7511`) the customer lamp is dark
-  while that panel works at 59 Hz and glows at 60; Windows and AnyDesk show no difference. Proven on Талант 31Б/1: 59 dark,
-  60 lit, 59 after a reboot dark again. The till sets 60 Hz and saves it: same size, only `CHR7511`, two monitors, no receipt
-  open. It checks all day (a reboot or a driver update may bring 59 back): at most once an hour, and after three failures it stops. The journal has one line per attempt.
+- **Dark customer screen (1.1.8, 1.1.9, INK-738).** On the all-in-one tills (pharmacist's panel `CHR7511`) the customer lamp
+  often stays dark after the till is switched on; Windows and AnyDesk show no difference. A change of that panel between 59 and
+  60 Hz lights it; the rate itself does not (25.12.2026: Ауелбекова 155 dark at a saved 60 Hz until 60, 59, 60; Таттимбета 10
+  lit at 59). 1.1.8 only turned 59 into 60. Since 1.1.9 the till switches 60, 59, 60 and saves 60: thirty seconds after the
+  start, after sleep and when the second monitor comes back; same size, only `CHR7511`, two monitors, no receipt open. Three
+  failures and it stops until the next start. The lamp is also off while that panel is below 100% brightness (Кошкарбаева 48:
+  lit at 100, dark at 90, 70 and 43%): the till sets 100% after the switch and once an hour, so a pharmacist cannot keep it
+  dimmer (night light in Windows does not touch the lamp). The journal has one line per switch. A dark screen is lit from the admin with
+  «Все кассы → Перезапуск». Whether the lamp glows cannot be read from Windows: only a photo or the pharmacist tells.
 - **Layout.** A second monitor counts only with «Расширить» (Win+P). With «Повторяющийся» or «Только экран компьютера»
   Windows reports one monitor: `screens.txt` then shows the layout and the connected monitor that is not used.
 - **Diagnostics.** «Диагностика» in «Все кассы» adds `standardn-stock-schema.txt` (columns and indexes of `WAREBASE` and
