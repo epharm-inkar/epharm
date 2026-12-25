@@ -17,7 +17,7 @@ services:
       timeout: 3s
       retries: 30
   backend:
-    image: eclipse-temurin:22-jre
+    image: eclipse-temurin:22-jre@sha256:a94532aaca0997d728c6f88927f2209d383a185fbbf7398c8dc41bf4ffd21118
     mem_limit: 2560m
     cpus: 2.5
     working_dir: /app

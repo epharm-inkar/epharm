@@ -2,7 +2,9 @@
 # Сборка исполняемого jar внутри образа (не нужен локальный JDK), затем лёгкий JRE-runtime.
 # Контекст сборки: admin-panel/backend (см. docker-compose.prod.yml).
 
-FROM eclipse-temurin:22-jdk AS build
+# The Java images are pinned by digest: Adoptium's CI was broken into on 24.12.2026 (INK-786). These are the images
+# production runs: Temurin 22.0.2+9, on Docker Hub since 17.09.2024, on the server since 16.11.2026.
+FROM eclipse-temurin:22-jdk@sha256:bafcdba57d6f0435f9834063101b64af8db6c16e5c415a9fa6ddaa9175537905 AS build
 WORKDIR /app
 # Gradle и зависимости живут в кэше сборщика (BuildKit cache mount epharm-gradle) и переживают и сборки, и правки
 # файлов сборки: после правки build.gradle.kts докачивается только новое. Отдельный слой `gradlew dependencies` (#221)
@@ -16,7 +18,7 @@ COPY src ./src
 RUN --mount=type=cache,id=epharm-gradle,target=/root/.gradle,sharing=locked \
     chmod +x gradlew && ./gradlew --no-daemon clean bootJar verifyMerchandisingArtifact -x test
 
-FROM eclipse-temurin:22-jre AS runtime
+FROM eclipse-temurin:22-jre@sha256:a94532aaca0997d728c6f88927f2209d383a185fbbf7398c8dc41bf4ffd21118 AS runtime
 ARG RELEASE_ID=dev
 ARG RELEASE_COMMIT=unknown
 LABEL org.opencontainers.image.title="Epharm backend" \
