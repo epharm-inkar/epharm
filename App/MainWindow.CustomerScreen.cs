@@ -123,6 +123,10 @@ public partial class MainWindow
             if (main == null || main.DeviceName == CustomerScreen.DeviceName || !_lamp.TryBegin(DateTime.UtcNow)) return;
             var rate = MainScreenRate.SwitchableRate(main.DeviceName);
             if (rate == 0) { _lamp.End(true, DateTime.UtcNow); return; }
+            // Brightness first: the lamp follows it only at the rate switch.
+            await SetMainScreenBrightnessAsync();
+            // The answer takes seconds: a receipt opened meanwhile puts the switch off for the next tick.
+            if (ReceiptItems.Count > 0 || _standardNDocumentId.HasValue) { _lamp.Postpone(); return; }
             string? error = null;
             if (rate == MainScreenRate.Usual)
             {
@@ -135,7 +139,6 @@ public partial class MainWindow
             Log("Экран покупателя: зажигаем лампу сменой частоты главного экрана, было " + rate + " Гц, " +
                 (error ?? "стало и сохранено " + MainScreenRate.Usual + " Гц") + ".");
             HideStandardNCustomerWindow();
-            await LogMainScreenBrightnessAsync();
         }
         catch (Exception failure)
         {
@@ -144,19 +147,16 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>
-    /// Only the journal: below full brightness of the pharmacist's panel the customer lamp stays off (see
-    /// <see cref="MainScreenBrightness"/>), but at 100% the pharmacist's own screen is dimmer, so a person decides.
-    /// </summary>
-    private async Task LogMainScreenBrightnessAsync()
+    /// <summary>Only together with the switch of the lamp: in between the pharmacist is free to change the brightness.</summary>
+    private async Task SetMainScreenBrightnessAsync()
     {
         try
         {
-            var now = await MainScreenBrightness.ReadAsync();
-            if (now.HasValue && now != MainScreenBrightness.Full)
-                Log("Экран покупателя: яркость главного экрана " + now + "%, меньше " + MainScreenBrightness.Full + "% лампа не горит.");
+            var was = await MainScreenBrightness.SetAsync();
+            if (was.HasValue && was != MainScreenBrightness.Both)
+                Log("Экран покупателя: яркость главного экрана была " + was + "%, поставлено " + MainScreenBrightness.Both + "%: видны оба экрана.");
         }
-        catch (Exception error) { Log("Экран покупателя: яркость главного экрана не прочитана: " + error.Message); }
+        catch (Exception error) { Log("Экран покупателя: яркость главного экрана не поставлена: " + error.Message); }
     }
 
     private void FillCustomerScreen()

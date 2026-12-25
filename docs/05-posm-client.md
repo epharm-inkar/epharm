@@ -47,9 +47,11 @@ pharmacy stock and hides such offers.
   60 Hz lights it; the rate itself does not (25.12.2026: Ауелбекова 155 dark at a saved 60 Hz until 60, 59, 60; Таттимбета 10
   lit at 59). 1.1.8 only turned 59 into 60. Since 1.1.9 the till switches 60, 59, 60 and saves 60: thirty seconds after the
   start, after sleep and when the second monitor comes back; same size, only `CHR7511`, two monitors, no receipt open. Three
-  failures and it stops until the next start. The lamp is also off while that panel is below 100% brightness (Кошкарбаева 48:
-  dark at 90, 70 and 43%), and 100% alone does not light it again, only a switch at 100% does. The till does not touch the
-  brightness: at 100% the pharmacist said the work screen got dimmer. It writes a line when the brightness is below 100%.
+  failures and it stops until the next start. Before the switch the till sets that panel to 90% brightness, also in the Windows
+  power plan. Its scale is upside down, a lower percent is brighter, so pharmacists turned it down and the customer lamp went
+  dark. Таттимбета 10, 25.12.2026, with a switch after each value: lit at 97 and 90%, dark at 75 and 60%; at 100% the
+  pharmacist's screen was too dim. A new brightness reaches the lamp only with the switch. The till does not touch the
+  brightness between the switches.
   The journal has one line per switch. A dark screen is lit from the admin with
   «Все кассы → Перезапуск». Whether the lamp glows cannot be read from Windows: only a photo or the pharmacist tells.
 - **Layout.** A second monitor counts only with «Расширить» (Win+P). With «Повторяющийся» or «Только экран компьютера»
