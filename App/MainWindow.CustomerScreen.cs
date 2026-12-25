@@ -126,6 +126,11 @@ public partial class MainWindow
             if (main == null || main.DeviceName == CustomerScreen.DeviceName || !_lamp.TryBegin(DateTime.UtcNow)) return;
             var rate = MainScreenRate.SwitchableRate(main.DeviceName);
             if (rate == 0) { _lamp.End(true, DateTime.UtcNow); return; }
+            // Brightness first: below 100% the lamp stays off whatever the rate, and 100% alone does not light it again.
+            _brightnessNext = DateTime.UtcNow + BrightnessCheck;
+            await RaiseMainScreenBrightnessAsync();
+            // The answer takes seconds: a receipt opened meanwhile puts the switch off for the next tick.
+            if (ReceiptItems.Count > 0 || _standardNDocumentId.HasValue) { _lamp.Postpone(); return; }
             string? error = null;
             if (rate == MainScreenRate.Usual)
             {
@@ -135,7 +140,6 @@ public partial class MainWindow
             // Always back to the usual rate, also when the first step answered with an error.
             error = MainScreenRate.Set(main.DeviceName, MainScreenRate.Usual, save: true) ?? error;
             _lamp.End(error == null, DateTime.UtcNow);
-            _brightnessNext = DateTime.UtcNow;
             Log("Экран покупателя: зажигаем лампу сменой частоты главного экрана, было " + rate + " Гц, " +
                 (error ?? "стало и сохранено " + MainScreenRate.Usual + " Гц") + ".");
             HideStandardNCustomerWindow();
@@ -148,20 +152,31 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Below full brightness of the pharmacist's panel the customer lamp is off (see <see cref="MainScreenBrightness"/>).
-    /// Only on tills where the lamp was switched, right after it and then once an hour.
+    /// Below full brightness of the pharmacist's panel the customer lamp goes off (see <see cref="MainScreenBrightness"/>).
+    /// Once an hour on the tills where the lamp was switched; brightness that had to be raised asks for a new switch.
     /// </summary>
     private async void KeepMainScreenBright()
     {
         if (DateTime.UtcNow < _brightnessNext) return;
         _brightnessNext = DateTime.UtcNow + BrightnessCheck;
+        if (await RaiseMainScreenBrightnessAsync()) _lamp.Ask(DateTime.UtcNow);
+    }
+
+    /// <summary>True when the brightness was below full and had to be raised.</summary>
+    private async Task<bool> RaiseMainScreenBrightnessAsync()
+    {
         try
         {
             var was = await MainScreenBrightness.RaiseAsync();
-            if (was.HasValue && was != MainScreenBrightness.Full)
-                Log("Экран покупателя: яркость главного экрана была " + was + "%, поставлено " + MainScreenBrightness.Full + "%, иначе лампа не горит.");
+            if (!was.HasValue || was == MainScreenBrightness.Full) return false;
+            Log("Экран покупателя: яркость главного экрана была " + was + "%, поставлено " + MainScreenBrightness.Full + "%, иначе лампа не горит.");
+            return true;
         }
-        catch (Exception error) { Log("Экран покупателя: яркость главного экрана не прочитана: " + error.Message); }
+        catch (Exception error)
+        {
+            Log("Экран покупателя: яркость главного экрана не прочитана: " + error.Message);
+            return false;
+        }
     }
 
     private void FillCustomerScreen()

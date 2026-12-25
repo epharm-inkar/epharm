@@ -44,6 +44,12 @@ namespace CustomerDisplay.Services
             return true;
         }
 
+        /// <summary>The switch was not made: a receipt was opened. The request stays.</summary>
+        public void Postpone()
+        {
+            _running = false;
+        }
+
         public void End(bool done, DateTime now)
         {
             _running = false;

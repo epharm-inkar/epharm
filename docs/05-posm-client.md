@@ -48,8 +48,8 @@ pharmacy stock and hides such offers.
   lit at 59). 1.1.8 only turned 59 into 60. Since 1.1.9 the till switches 60, 59, 60 and saves 60: thirty seconds after the
   start, after sleep and when the second monitor comes back; same size, only `CHR7511`, two monitors, no receipt open. Three
   failures and it stops until the next start. The lamp is also off while that panel is below 100% brightness (Кошкарбаева 48:
-  lit at 100, dark at 90, 70 and 43%): the till sets 100% after the switch and once an hour, so a pharmacist cannot keep it
-  dimmer (night light in Windows does not touch the lamp). The journal has one line per switch. A dark screen is lit from the admin with
+  dark at 90, 70 and 43%), and 100% alone does not light it again, only a switch at 100% does. Before the switch and once an
+  hour the till sets 100%, also in the Windows power plan that kept 43% there, so a pharmacist cannot keep it dimmer (night light in Windows does not touch the lamp). The journal has one line per switch. A dark screen is lit from the admin with
   «Все кассы → Перезапуск». Whether the lamp glows cannot be read from Windows: only a photo or the pharmacist tells.
 - **Layout.** A second monitor counts only with «Расширить» (Win+P). With «Повторяющийся» or «Только экран компьютера»
   Windows reports one monitor: `screens.txt` then shows the layout and the connected monitor that is not used.
