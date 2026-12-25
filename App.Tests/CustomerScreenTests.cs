@@ -170,7 +170,8 @@ public sealed class CustomerScreenTests
 
     [Theory]
     [InlineData(@"MONITOR\BOE0C82\{4d36e96e-e325-11ce-bfc1-08002be10318}\0002", true)]
-    [InlineData(@"MONITOR\AUO105C\{4d36e96e-e325-11ce-bfc1-08002be10318}\0002", false)]
+    [InlineData(@"MONITOR\AUO105C\{4d36e96e-e325-11ce-bfc1-08002be10318}\0002", true)]
+    [InlineData(@"MONITOR\BOE06A5\{4d36e96e-e325-11ce-bfc1-08002be10318}\0002", false)]
     [InlineData(null, false)]
     public void Brightness_is_set_only_next_to_the_proven_customer_panel(string? panel, bool expected) =>
         Assert.Equal(expected, MainScreenBrightness.Proven(panel));

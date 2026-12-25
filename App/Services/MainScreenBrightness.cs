@@ -17,8 +17,8 @@ namespace CustomerDisplay.Services
     public static class MainScreenBrightness
     {
         public const int Both = 90;
-        /// <summary>The customer panel <see cref="Both"/> was tried on. The other one, AUO105C, is not proven at 90%: its brightness stays.</summary>
-        public const string CustomerPanel = "BOE0C82";
+        /// <summary>The customer panels <see cref="Both"/> was tried on: Таттимбета 10 and Ауелбекова 155. Next to any other the brightness stays.</summary>
+        private static readonly string[] CustomerPanels = { "BOE0C82", "AUO105C" };
         private const int AnswerMs = 15000;
 
         /// <summary>«Display brightness» in the display group of a Windows power plan.</summary>
@@ -52,7 +52,7 @@ namespace CustomerDisplay.Services
 
         public static bool Proven(string? customerPanel)
         {
-            return (customerPanel ?? "").IndexOf("\\" + CustomerPanel + "\\", StringComparison.OrdinalIgnoreCase) >= 0;
+            return Array.Exists(CustomerPanels, panel => (customerPanel ?? "").IndexOf("\\" + panel + "\\", StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         public static int? Parse(string? answer)

@@ -16,7 +16,7 @@ All notable production changes to Epharm are recorded here. The format follows
   goes 60, 59, 60 Hz thirty seconds after the start, after sleep and when the monitor comes back, never with a receipt open.
   Before the switch it sets the pharmacist's panel to 90% brightness, also in the Windows power plan: that scale is upside
   down (a lower percent is brighter), below about 90% the customer lamp stays dark, and at 100% the pharmacist's screen is
-  too dim (Таттимбета 10, 25.12.2026). Only next to a customer panel BOE0C82: with AUO105C 90% is not proven yet. «Перезапуск» in «Все кассы» now lights a dark screen without AnyDesk. INK-738 (owner).
+  too dim (Таттимбета 10, 25.12.2026). Only next to the customer panels it was tried on, BOE0C82 and AUO105C (Ауелбекова 155). «Перезапуск» in «Все кассы» now lights a dark screen without AnyDesk. INK-738 (owner).
 - Till 1.1.8: the dark customer screens light up by themselves. On the all-in-one tills the lamp of the customer screen does
   not glow while the pharmacist's panel works at 59 Hz; the till sets and saves 60 Hz with no receipt open, and puts it back if a reboot returns 59. Five dark
   tills of five stood at 59 Hz on 24.12.2026. INK-738 (owner).

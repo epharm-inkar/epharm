@@ -50,8 +50,8 @@ pharmacy stock and hides such offers.
   failures and it stops until the next start. Before the switch the till sets that panel to 90% brightness, also in the Windows
   power plan. Its scale is upside down, a lower percent is brighter, so pharmacists turned it down and the customer lamp went
   dark. Таттимбета 10, 25.12.2026, with a switch after each value: lit at 97 and 90%, dark at 75 and 60%; at 100% the
-  pharmacist's screen was too dim. This is done only next to a customer panel `BOE0C82`; with `AUO105C` 90% is not proven and
-  the brightness stays. A new brightness reaches the lamp only with the switch. The till does not touch the
+  pharmacist's screen was too dim. This is done only next to the customer panels it was tried on: `BOE0C82` and
+  `AUO105C` (Ауелбекова 155, lit at 90%). A new brightness reaches the lamp only with the switch. The till does not touch the
   brightness between the switches.
   The journal has one line per switch. A dark screen is lit from the admin with
   «Все кассы → Перезапуск». Whether the lamp glows cannot be read from Windows: only a photo or the pharmacist tells.
