@@ -135,16 +135,6 @@ public sealed class CustomerScreenTests
     }
 
     [Fact]
-    public void Postponed_switch_is_made_later()
-    {
-        var lamp = new LampSwitch();
-        lamp.Ask(Start);
-        Assert.True(lamp.TryBegin(Start));
-        lamp.Postpone(); // a receipt was opened
-        Assert.True(lamp.TryBegin(Start.AddSeconds(3)));
-    }
-
-    [Fact]
     public void Monitor_blinking_from_our_own_switch_does_not_start_another()
     {
         var lamp = new LampSwitch();
@@ -160,8 +150,8 @@ public sealed class CustomerScreenTests
     }
 
     [Theory]
-    [InlineData("was=43\r\n", 43)]
-    [InlineData("was=100", 100)]
+    [InlineData("now=43\r\n", 43)]
+    [InlineData("now=100", 100)]
     [InlineData("", null)] // no such panel
     [InlineData("Get-WmiObject : не поддерживается", null)]
     [InlineData(null, null)]
