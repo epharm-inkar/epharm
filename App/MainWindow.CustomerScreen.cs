@@ -1,7 +1,9 @@
 using System;
+using System.Threading.Tasks;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using CustomerDisplay.Services;
+using Microsoft.Win32;
 using Screen = System.Windows.Forms.Screen;
 
 namespace CustomerDisplay;
@@ -21,8 +23,9 @@ public partial class MainWindow
     private readonly DispatcherTimer _standardNWindowGuard = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private int _standardNWindowHides;
     private int _standardNWindowErrors;
-    private int _mainScreenRateFailures;
-    private DateTime _mainScreenRateNext;
+    private static readonly TimeSpan LampSettle = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan LampPause = TimeSpan.FromSeconds(3);
+    private readonly LampSwitch _lamp = new();
 
     private void StartCustomerScreenGuard()
     {
@@ -32,8 +35,19 @@ public partial class MainWindow
             try { GuardCustomerScreen(); }
             catch (Exception error) { Log("Экран покупателя: проверка не удалась: " + error.Message); }
         };
+        _lamp.Ask(DateTime.UtcNow + LampSettle);
         _customerScreenGuard.Start();
-        Closed += (_, _) => _customerScreenGuard.Stop();
+        // The till sleeps when nobody touches it, and the lamp may stay dark after it wakes up.
+        PowerModeChangedEventHandler woke = (_, change) =>
+        {
+            if (change.Mode == PowerModes.Resume) Dispatcher.BeginInvoke(() => _lamp.Ask(DateTime.UtcNow + LampSettle));
+        };
+        SystemEvents.PowerModeChanged += woke;
+        Closed += (_, _) =>
+        {
+            _customerScreenGuard.Stop();
+            SystemEvents.PowerModeChanged -= woke;
+        };
 
         _standardNWindowGuard.Tick += (_, _) =>
         {
@@ -85,6 +99,7 @@ public partial class MainWindow
             StartScreenRoleReconciliation();
             if (_mediaPlayer == null) StartCustomerVideo();
             else _mediaPlayer.SetPause(false);
+            _lamp.AskAfterReturn(DateTime.UtcNow, DateTime.UtcNow + LampSettle);
             Log("Экран покупателя появился: показываем ролики.");
             return;
         }
@@ -95,22 +110,53 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// 59 Hz on the pharmacist's panel keeps the customer lamp dark (see <see cref="MainScreenRate"/>). The pharmacist's
-    /// screen blinks once, so never with a receipt open. Checked all day, not only at start: a reboot or a driver update may
-    /// bring 59 back. At most once an hour after a success; three failures and the till leaves the screen alone.
+    /// Lights the customer lamp by switching the pharmacist's panel 60, 59, 60 Hz (see <see cref="MainScreenRate"/>). No
+    /// signal tells whether the lamp glows, so it is done once after every start, wake-up and return of the monitor. The
+    /// pharmacist's screen blinks, so never with a receipt open. Three failures and the till leaves the screen alone.
     /// </summary>
-    private void LightCustomerScreen()
+    private async void LightCustomerScreen()
     {
-        if (_mainScreenRateFailures >= 3 || DateTime.UtcNow < _mainScreenRateNext) return;
-        if (CustomerScreen == null || !IsVisible || ReceiptItems.Count > 0 || _standardNDocumentId.HasValue) return;
-        var main = Screen.PrimaryScreen;
-        if (main == null || main.DeviceName == CustomerScreen.DeviceName || !MainScreenRate.IsNeeded(main.DeviceName)) return;
-        _mainScreenRateNext = DateTime.UtcNow.AddMinutes(1);
-        var result = MainScreenRate.Apply(main.DeviceName, out var done);
-        if (done) _mainScreenRateNext = DateTime.UtcNow.AddHours(1);
-        else _mainScreenRateFailures++;
-        Log($"Экран покупателя не горит при {MainScreenRate.Dark} Гц на главном экране: {result}.");
-        HideStandardNCustomerWindow();
+        try
+        {
+            if (CustomerScreen == null || !IsVisible || ReceiptItems.Count > 0 || _standardNDocumentId.HasValue) return;
+            var main = Screen.PrimaryScreen;
+            if (main == null || main.DeviceName == CustomerScreen.DeviceName || !_lamp.TryBegin(DateTime.UtcNow)) return;
+            var rate = MainScreenRate.SwitchableRate(main.DeviceName);
+            if (rate == 0) { _lamp.End(true, DateTime.UtcNow); return; }
+            // Brightness first: the lamp follows it only at the rate switch.
+            if (MainScreenBrightness.Proven(MainScreenRate.PanelOf(CustomerScreen.DeviceName))) await SetMainScreenBrightnessAsync();
+            // The answer takes seconds: a receipt opened meanwhile puts the switch off for the next tick.
+            if (ReceiptItems.Count > 0 || _standardNDocumentId.HasValue) { _lamp.Postpone(); return; }
+            string? error = null;
+            if (rate == MainScreenRate.Usual)
+            {
+                error = MainScreenRate.Set(main.DeviceName, MainScreenRate.Other, save: false);
+                if (error == null) await Task.Delay(LampPause);
+            }
+            // Always back to the usual rate, also when the first step answered with an error.
+            error = MainScreenRate.Set(main.DeviceName, MainScreenRate.Usual, save: true) ?? error;
+            _lamp.End(error == null, DateTime.UtcNow);
+            Log("Экран покупателя: зажигаем лампу сменой частоты главного экрана, было " + rate + " Гц, " +
+                (error ?? "стало и сохранено " + MainScreenRate.Usual + " Гц") + ".");
+            HideStandardNCustomerWindow();
+        }
+        catch (Exception failure)
+        {
+            _lamp.End(false, DateTime.UtcNow);
+            Log("Экран покупателя: включить лампу не удалось: " + failure.Message);
+        }
+    }
+
+    /// <summary>Only together with the switch of the lamp: in between the pharmacist is free to change the brightness.</summary>
+    private async Task SetMainScreenBrightnessAsync()
+    {
+        try
+        {
+            var was = await MainScreenBrightness.SetAsync();
+            if (was.HasValue && was != MainScreenBrightness.Both)
+                Log("Экран покупателя: яркость главного экрана была " + was + "%, поставлено " + MainScreenBrightness.Both + "%: видны оба экрана.");
+        }
+        catch (Exception error) { Log("Экран покупателя: яркость главного экрана не поставлена: " + error.Message); }
     }
 
     private void FillCustomerScreen()

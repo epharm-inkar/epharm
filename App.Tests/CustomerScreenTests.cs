@@ -74,13 +74,105 @@ public sealed class CustomerScreenTests
     public void Only_the_customer_window_of_StandardN_is_hidden(string? title, string? process, bool expected) =>
         Assert.Equal(expected, StandardNCustomerWindow.IsIt(title, process));
 
+    private const string Till = @"MONITOR\CHR7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0005";
+
     [Theory]
-    [InlineData(@"MONITOR\CHR7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0005", 59, true, true)]
-    [InlineData(@"monitor\chr7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0005", 59, true, true)]
-    [InlineData(@"MONITOR\CHR7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0005", 60, true, false)] // already lit
-    [InlineData(@"MONITOR\CHR7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0005", 59, false, false)] // no such mode
-    [InlineData(@"MONITOR\BOE06A5\{4d36e96e-e325-11ce-bfc1-08002be10318}\0001", 59, true, false)] // another computer
-    [InlineData(null, 59, true, false)]
-    public void Only_the_known_panel_at_59_hertz_is_switched(string? panel, int frequency, bool canSixty, bool expected) =>
-        Assert.Equal(expected, MainScreenRate.Needed(panel, frequency, canSixty));
+    [InlineData(Till, 59, true, true, true)]
+    [InlineData(Till, 60, true, true, true)] // a saved 60 Hz may start with a dark lamp too (Ауелбекова 155)
+    [InlineData(@"monitor\chr7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0005", 60, true, true, true)]
+    [InlineData(Till, 75, true, true, false)] // somebody chose another rate
+    [InlineData(Till, 60, false, true, false)] // nothing to switch to
+    [InlineData(Till, 59, true, false, false)]
+    [InlineData(@"MONITOR\BOE06A5\{4d36e96e-e325-11ce-bfc1-08002be10318}\0001", 60, true, true, false)] // another computer
+    [InlineData(null, 60, true, true, false)]
+    public void Only_the_known_panel_is_switched(string? panel, int frequency, bool canOther, bool canUsual, bool expected) =>
+        Assert.Equal(expected, MainScreenRate.Switchable(panel, frequency, canOther, canUsual));
+
+    private static readonly DateTime Start = new(2026, 12, 25, 3, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void Lamp_is_switched_once_per_request()
+    {
+        var lamp = new LampSwitch();
+        Assert.False(lamp.TryBegin(Start));
+        lamp.Ask(Start.AddSeconds(30));
+        Assert.False(lamp.TryBegin(Start.AddSeconds(29)));
+        Assert.True(lamp.TryBegin(Start.AddSeconds(30)));
+        Assert.False(lamp.TryBegin(Start.AddSeconds(31))); // the first switch is still running
+        lamp.End(true, Start.AddSeconds(33));
+        Assert.False(lamp.TryBegin(Start.AddDays(1)));
+        lamp.Ask(Start.AddDays(1)); // woke up
+        Assert.True(lamp.TryBegin(Start.AddDays(1)));
+    }
+
+    [Fact]
+    public void Lamp_gives_up_after_three_failures_until_asked_again()
+    {
+        var lamp = new LampSwitch();
+        var now = Start;
+        lamp.Ask(now);
+        for (var attempt = 0; attempt < LampSwitch.MaxFailures; attempt++)
+        {
+            Assert.True(lamp.TryBegin(now));
+            lamp.End(false, now);
+            Assert.False(lamp.TryBegin(now));
+            now += LampSwitch.Retry;
+        }
+        Assert.False(lamp.TryBegin(now.AddHours(5)));
+        lamp.Ask(now);
+        Assert.True(lamp.TryBegin(now));
+    }
+
+    [Fact]
+    public void Wake_up_during_a_switch_is_not_lost()
+    {
+        var lamp = new LampSwitch();
+        lamp.Ask(Start);
+        Assert.True(lamp.TryBegin(Start));
+        lamp.Ask(Start.AddSeconds(30));
+        lamp.End(true, Start.AddSeconds(3));
+        Assert.True(lamp.TryBegin(Start.AddSeconds(30)));
+    }
+
+    [Fact]
+    public void Postponed_switch_is_made_later()
+    {
+        var lamp = new LampSwitch();
+        lamp.Ask(Start);
+        Assert.True(lamp.TryBegin(Start));
+        lamp.Postpone(); // a receipt was opened
+        Assert.True(lamp.TryBegin(Start.AddSeconds(3)));
+    }
+
+    [Fact]
+    public void Monitor_blinking_from_our_own_switch_does_not_start_another()
+    {
+        var lamp = new LampSwitch();
+        lamp.Ask(Start);
+        Assert.True(lamp.TryBegin(Start));
+        lamp.AskAfterReturn(Start.AddSeconds(2), Start.AddSeconds(32)); // during the switch
+        lamp.End(true, Start.AddSeconds(3));
+        lamp.AskAfterReturn(Start.AddSeconds(9), Start.AddSeconds(39)); // just after it
+        Assert.False(lamp.TryBegin(Start.AddMinutes(2)));
+        var later = Start.AddHours(1); // somebody unplugged the monitor and put it back
+        lamp.AskAfterReturn(later, later.AddSeconds(30));
+        Assert.True(lamp.TryBegin(later.AddSeconds(30)));
+    }
+
+    [Theory]
+    [InlineData("was=43\r\n", 43)]
+    [InlineData("was=100", 100)]
+    [InlineData("", null)] // no such panel
+    [InlineData("Get-WmiObject : не поддерживается", null)]
+    [InlineData(null, null)]
+    public void Brightness_answer_is_read(string? answer, int? expected) =>
+        Assert.Equal(expected, MainScreenBrightness.Parse(answer));
+
+    [Theory]
+    [InlineData(@"MONITOR\BOE0C82\{4d36e96e-e325-11ce-bfc1-08002be10318}\0002", true)]
+    [InlineData(@"MONITOR\AUO105C\{4d36e96e-e325-11ce-bfc1-08002be10318}\0002", true)]
+    [InlineData(@"MONITOR\BOE06A5\{4d36e96e-e325-11ce-bfc1-08002be10318}\0002", false)]
+    [InlineData(null, false)]
+    public void Brightness_is_set_only_next_to_the_proven_customer_panel(string? panel, bool expected) =>
+        Assert.Equal(expected, MainScreenBrightness.Proven(panel));
 }

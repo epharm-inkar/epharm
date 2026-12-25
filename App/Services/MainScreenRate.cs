@@ -4,17 +4,18 @@ using System.Runtime.InteropServices;
 namespace CustomerDisplay.Services
 {
     /// <summary>
-    /// The lamp of the customer screen on the all-in-one tills (INK-738). With the pharmacist's panel at 59 Hz the lamp
-    /// stays dark although Windows, AnyDesk and the diagnostics all see a working second monitor; at 60 Hz it glows.
-    /// 24.12.2026: five dark tills of five stood at 59 Hz. On Талант 31Б/1 the screen lit up at 60, went dark after a
-    /// reboot that brought 59 back, and the reboot is why the mode is saved here. Only the rate changes, never the size.
+    /// The lamp of the customer screen on the all-in-one tills (INK-738). It often stays dark after the till is switched on,
+    /// although Windows, AnyDesk and the diagnostics all see a working second monitor. What lights it is a change of the
+    /// pharmacist's panel between 59 and 60 Hz, not the rate itself: on 25.12.2026 Ауелбекова 155 started at a saved 60 Hz
+    /// and stayed dark until 60, 59, 60, while Таттимбета 10 started at 59 Hz with a lit screen. Only the rate changes,
+    /// never the size.
     /// </summary>
     public static class MainScreenRate
     {
         /// <summary>The pharmacist's panel of these tills. Other monitors are left alone: 59 Hz proves nothing there.</summary>
         public const string Panel = "CHR7511";
-        public const int Dark = 59;
-        public const int Lit = 60;
+        public const int Other = 59;
+        public const int Usual = 60;
 
         private const int CurrentMode = -1;
         private const int ModeLimit = 1000;
@@ -23,46 +24,47 @@ namespace CustomerDisplay.Services
         private const int TestOnly = 2;
         private const int Successful = 0;
 
-        /// <summary>Everything has to match, otherwise nothing is touched.</summary>
-        public static bool Needed(string? panel, int frequency, bool canSixty)
+        /// <summary>Everything has to match, otherwise nothing is touched: the known panel, at one of the two rates, and able to do the other.</summary>
+        public static bool Switchable(string? panel, int frequency, bool canOther, bool canUsual)
         {
-            return frequency == Dark && canSixty
+            return canOther && canUsual && (frequency == Other || frequency == Usual)
                 && (panel ?? "").IndexOf("\\" + Panel + "\\", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        public static bool IsNeeded(string device)
+        /// <summary>The rate now, or 0 when this monitor must not be touched.</summary>
+        public static int SwitchableRate(string device)
         {
             DevMode now;
-            return Read(device, CurrentMode, out now) && now.Frequency == Dark
-                && Needed(PanelOf(device), now.Frequency, CanSixty(device, now));
+            if (!Read(device, CurrentMode, out now) || (now.Frequency != Other && now.Frequency != Usual)) return 0;
+            return Switchable(PanelOf(device), now.Frequency, Can(device, now, Other), Can(device, now, Usual)) ? now.Frequency : 0;
         }
 
-        /// <summary>Sets and saves 60 Hz with the same size. Returns what happened, for the journal.</summary>
-        public static string Apply(string device, out bool done)
+        /// <summary>Sets a rate with the same size; <paramref name="save"/> keeps it after a reboot. Null: done.</summary>
+        public static string? Set(string device, int frequency, bool save)
         {
-            done = false;
             DevMode mode;
             if (!Read(device, CurrentMode, out mode)) return "режим экрана не прочитан";
-            mode.Frequency = Lit;
+            mode.Frequency = frequency;
             mode.Fields = SizeAndFrequency;
             var test = ChangeDisplaySettingsEx(device, ref mode, IntPtr.Zero, TestOnly, IntPtr.Zero);
-            if (test != Successful) return "Windows не принимает " + Lit + " Гц, код " + test;
-            var code = ChangeDisplaySettingsEx(device, ref mode, IntPtr.Zero, UpdateRegistry, IntPtr.Zero);
+            if (test != Successful) return "Windows не принимает " + frequency + " Гц, код " + test;
+            var code = ChangeDisplaySettingsEx(device, ref mode, IntPtr.Zero, save ? UpdateRegistry : 0, IntPtr.Zero);
             DevMode after;
-            done = code == Successful && Read(device, CurrentMode, out after) && after.Frequency == Lit;
-            return done ? "поставлено и сохранено " + Lit + " Гц" : "поставить " + Lit + " Гц не удалось, код " + code;
+            return code == Successful && Read(device, CurrentMode, out after) && after.Frequency == frequency
+                ? null : "поставить " + frequency + " Гц не удалось, код " + code;
         }
 
-        private static bool CanSixty(string device, DevMode now)
+        private static bool Can(string device, DevMode now, int frequency)
         {
             DevMode mode;
             for (var index = 0; index < ModeLimit && Read(device, index, out mode); index++)
-                if (mode.Width == now.Width && mode.Height == now.Height && mode.BitsPerPixel == now.BitsPerPixel && mode.Frequency == Lit)
+                if (mode.Width == now.Width && mode.Height == now.Height && mode.BitsPerPixel == now.BitsPerPixel && mode.Frequency == frequency)
                     return true;
             return false;
         }
 
-        private static string? PanelOf(string device)
+        /// <summary>The hardware id of the monitor, for example MONITOR\\CHR7511\\..., or null.</summary>
+        public static string? PanelOf(string device)
         {
             var monitor = new DisplayDevice();
             monitor.Size = Marshal.SizeOf(typeof(DisplayDevice));
