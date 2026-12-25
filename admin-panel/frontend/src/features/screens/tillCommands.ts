@@ -1,7 +1,7 @@
 // Задания кассам в таблице «Все кассы»: последнее задание каждой кассы, можно ли дать новое
 // и короткие подписи статуса. Чистые функции без React, их проверяют обычные unit-тесты.
 
-import type { ScreenFleetRegisterDto, TillCommandDto } from '@/lib/api-types'
+import type { ScreenFleetRegisterDto, TillCommandAction, TillCommandDto } from '@/lib/api-types'
 import type { TFn, Tone } from './fleetFormat'
 
 /** Тот же ключ, что у строки таблицы: аптека + касса. */
@@ -31,6 +31,12 @@ export function commandBlocker(row: ScreenFleetRegisterDto): string | null {
   return null
 }
 
+const DONE_KEY: Record<TillCommandAction, string> = {
+  diagnostics: 'tillCmd.status.doneDiagnostics',
+  restart: 'tillCmd.status.doneRestart',
+  brightness: 'tillCmd.status.doneBrightness',
+}
+
 export function commandStatusView(command: TillCommandDto): { key: string; tone: Tone } {
   switch (command.status) {
     case 'pending':
@@ -38,10 +44,7 @@ export function commandStatusView(command: TillCommandDto): { key: string; tone:
     case 'delivered':
       return { key: 'tillCmd.status.delivered', tone: 'amber' }
     case 'done':
-      return {
-        key: command.action === 'restart' ? 'tillCmd.status.doneRestart' : 'tillCmd.status.doneDiagnostics',
-        tone: 'green',
-      }
+      return { key: DONE_KEY[command.action], tone: 'green' }
     case 'failed':
       return { key: 'tillCmd.status.failed', tone: 'red' }
     default:

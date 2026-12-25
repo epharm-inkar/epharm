@@ -175,4 +175,31 @@ public sealed class CustomerScreenTests
     [InlineData(null, false)]
     public void Brightness_is_set_only_next_to_the_proven_customer_panel(string? panel, bool expected) =>
         Assert.Equal(expected, MainScreenBrightness.Proven(panel));
+
+    [Fact]
+    public void Brightness_chosen_by_HQ_survives_a_restart_and_a_new_choice_replaces_it()
+    {
+        var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "epharm-brightness-" + Guid.NewGuid().ToString("N"));
+        var path = System.IO.Path.Combine(folder, "main-brightness.json");
+        try
+        {
+            Assert.Null(MainScreenBrightnessChoice.Load(path));
+            MainScreenBrightnessChoice.Save(path, 43);
+            Assert.Equal(43, MainScreenBrightnessChoice.Load(path));
+            MainScreenBrightnessChoice.Save(path, 0);
+            Assert.Equal(0, MainScreenBrightnessChoice.Load(path));
+            foreach (var broken in new[] { "", "{", "[]", "{}", "{\"percent\":\"43\"}", "{\"percent\":101}", "{\"percent\":-1}" })
+            {
+                File.WriteAllText(path, broken);
+                Assert.Null(MainScreenBrightnessChoice.Load(path));
+            }
+        }
+        finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
+    public async Task Brightness_out_of_range_never_reaches_Windows(int percent) =>
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => MainScreenBrightness.SetAsync(percent));
 }

@@ -1607,7 +1607,7 @@ export interface ScreenFleetDto {
 
 // ─── Задания кассам без AnyDesk (kz.epharm.posm.commands, V117) ───
 /** Фиксированный список: касса выполняет только то, что в неё зашито. */
-export type TillCommandAction = 'diagnostics' | 'restart'
+export type TillCommandAction = 'diagnostics' | 'restart' | 'brightness'
 /** pending: ждёт кассу; delivered: касса взяла; done/failed: ответ кассы; expired: срок вышел. */
 export type TillCommandStatus = 'pending' | 'delivered' | 'done' | 'failed' | 'expired'
 
@@ -1622,6 +1622,8 @@ export interface TillCommandDto {
   pharmacyId: string
   deviceId: string
   action: TillCommandAction
+  /** Яркость рабочего экрана, только у brightness. */
+  percent?: number | null
   status: TillCommandStatus
   requestedBy: string
   createdAt: string

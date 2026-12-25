@@ -34,6 +34,7 @@ class TillCommandService(
         val pharmacyId = TillCommandRules.requiredId(request.pharmacyId, "pharmacyId", 64)
         val deviceId = TillCommandRules.requiredId(request.deviceId, "deviceId", 128)
         val action = TillCommandRules.action(request.action)
+        val percent = TillCommandRules.percent(action, request.percent)
         val actor = requestedBy.trim().take(255).ifEmpty { unauthorized("Admin identity is required") }
         val tills = jdbc.queryForObject(
             """
@@ -50,14 +51,15 @@ class TillCommandService(
         val id = UUID.randomUUID()
         val inserted = jdbc.update(
             """
-            INSERT INTO till_commands (id, pharmacy_id, device_id, action, status, requested_by, created_at, expires_at)
-            VALUES (?, ?, ?, ?, 'pending', ?, now(), now() + (? * interval '1 minute'))
+            INSERT INTO till_commands (id, pharmacy_id, device_id, action, percent, status, requested_by, created_at, expires_at)
+            VALUES (?, ?, ?, ?, ?, 'pending', ?, now(), now() + (? * interval '1 minute'))
             ON CONFLICT (pharmacy_id, device_id) WHERE status IN ('pending', 'delivered') DO NOTHING
             """.trimIndent(),
             id,
             pharmacyId,
             deviceId,
             action.wire,
+            percent,
             actor,
             TillCommandRules.DELIVERY_MINUTES,
         )
@@ -121,12 +123,13 @@ class TillCommandService(
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED
             )
-            RETURNING id, action, expires_at
+            RETURNING id, action, percent, expires_at
             """.trimIndent(),
             { rs, _ ->
                 TillCommandDeliveryDto(
                     id = rs.getObject("id", UUID::class.java),
                     action = rs.getString("action"),
+                    percent = rs.getInt("percent").takeUnless { rs.wasNull() },
                     expiresAt = rs.getTimestamp("expires_at").toInstant(),
                 )
             },
@@ -278,6 +281,7 @@ class TillCommandService(
             pharmacyId = rs.getString("pharmacy_id"),
             deviceId = rs.getString("device_id"),
             action = rs.getString("action"),
+            percent = rs.getInt("percent").takeUnless { rs.wasNull() },
             status = TillCommandRules.visibleStatus(stored, overdue).wire,
             requestedBy = rs.getString("requested_by"),
             createdAt = rs.getTimestamp("created_at").toInstant(),
@@ -303,7 +307,7 @@ class TillCommandService(
 
     private companion object {
         const val SELECT_COMMAND = """
-            SELECT id, pharmacy_id, device_id, action, status, requested_by, created_at, expires_at, delivered_at,
+            SELECT id, pharmacy_id, device_id, action, percent, status, requested_by, created_at, expires_at, delivered_at,
                    finished_at, result_message, artifact_key, artifact_bytes, expires_at <= now() AS overdue
             FROM till_commands
         """

@@ -1452,16 +1452,17 @@ reminder through completion, «only at a till», the count, the search, who may 
 ## Remote till commands
 
 HQ manages tills without AnyDesk (25.11.2026, package `posm.commands`, table `till_commands`, V117). A command is
-one action from a fixed list compiled into the till, `diagnostics` or `restart`, with no parameters. The till is
+one action from a fixed list compiled into the till: `diagnostics`, `restart` or `brightness` (V150, till 1.1.10). Only
+`brightness` carries a value, `percent` 0 to 100: the pharmacist's screen of that till, kept for its next starts. The till is
 the authenticated device (per-device `X-Posm-Key`; the retired fleet key gets 401), never an id from the request.
 
-- `POST /api/admin/tills/commands` `{pharmacyId, deviceId, action}` -> 201 command. The till must have an active key
+- `POST /api/admin/tills/commands` `{pharmacyId, deviceId, action, percent?}` -> 201 command. The till must have an active key
   in an active pharmacy (404 otherwise); one command in work (`pending`/`delivered`) per till (409 otherwise).
   `requestedBy` is the admin e-mail.
 - `GET /api/admin/tills/commands?pharmacyId=&deviceId=&limit=` (default 50, at most 500): newest first. A command
   past its deadline is shown `expired` at once, the row is marked by the next write or the hourly cleanup.
 - `GET /api/admin/tills/commands/{id}/artifact`: the diagnostics zip, `Content-Disposition: attachment`, `no-store`.
-- `POST /api/posm/commands/next` -> 200 `{id, action, expiresAt}` for the oldest waiting command of this till, now
+- `POST /api/posm/commands/next` -> 200 `{id, action, percent?, expiresAt}` for the oldest waiting command of this till, now
   `delivered`; 204 when there is none. A waiting command lives 30 minutes; once taken, `expiresAt` becomes the
   answer deadline, 10 minutes later.
 - `POST /api/posm/commands/{id}/result`, multipart: `status` `done|failed`, `message` (cut to 2000 characters),

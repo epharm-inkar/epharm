@@ -47,6 +47,7 @@
     <Compile Include="..\App\Services\MainScreenRate.cs" Link="Services\MainScreenRate.cs" />
     <Compile Include="..\App\Services\LampSwitch.cs" Link="Services\LampSwitch.cs" />
     <Compile Include="..\App\Services\MainScreenBrightness.cs" Link="Services\MainScreenBrightness.cs" />
+    <Compile Include="..\App\Services\MainScreenBrightnessChoice.cs" Link="Services\MainScreenBrightnessChoice.cs" />
     <Compile Include="..\App\Services\StandardNCustomerWindow.cs" Link="Services\StandardNCustomerWindow.cs" />
     <Compile Include="..\App\Services\TillDiagnostics.cs" Link="Services\TillDiagnostics.cs" />
     <Compile Include="..\Models\Posm\Playlist.cs" Link="Models\Playlist.cs" />
