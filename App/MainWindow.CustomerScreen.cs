@@ -124,7 +124,7 @@ public partial class MainWindow
             var rate = MainScreenRate.SwitchableRate(main.DeviceName);
             if (rate == 0) { _lamp.End(true, DateTime.UtcNow); return; }
             // Brightness first: the lamp follows it only at the rate switch.
-            await SetMainScreenBrightnessAsync();
+            if (MainScreenBrightness.Proven(MainScreenRate.PanelOf(CustomerScreen.DeviceName))) await SetMainScreenBrightnessAsync();
             // The answer takes seconds: a receipt opened meanwhile puts the switch off for the next tick.
             if (ReceiptItems.Count > 0 || _standardNDocumentId.HasValue) { _lamp.Postpone(); return; }
             string? error = null;

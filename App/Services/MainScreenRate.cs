@@ -63,7 +63,8 @@ namespace CustomerDisplay.Services
             return false;
         }
 
-        private static string? PanelOf(string device)
+        /// <summary>The hardware id of the monitor, for example MONITOR\\CHR7511\\..., or null.</summary>
+        public static string? PanelOf(string device)
         {
             var monitor = new DisplayDevice();
             monitor.Size = Marshal.SizeOf(typeof(DisplayDevice));

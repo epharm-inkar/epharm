@@ -17,6 +17,8 @@ namespace CustomerDisplay.Services
     public static class MainScreenBrightness
     {
         public const int Both = 90;
+        /// <summary>The customer panel <see cref="Both"/> was tried on. The other one, AUO105C, is not proven at 90%: its brightness stays.</summary>
+        public const string CustomerPanel = "BOE0C82";
         private const int AnswerMs = 15000;
 
         /// <summary>«Display brightness» in the display group of a Windows power plan.</summary>
@@ -46,6 +48,11 @@ namespace CustomerDisplay.Services
                     return null;
                 }
             });
+        }
+
+        public static bool Proven(string? customerPanel)
+        {
+            return (customerPanel ?? "").IndexOf("\\" + CustomerPanel + "\\", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         public static int? Parse(string? answer)
