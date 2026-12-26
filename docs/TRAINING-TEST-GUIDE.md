@@ -5,7 +5,7 @@
 
 ## 1. Подготовка локального окружения
 
-Требуются Docker Desktop, JDK 22, Node.js 22+ и установленный Flutter SDK.
+Требуются Docker Desktop, JDK 25, Node.js 22+ и установленный Flutter SDK.
 
 Из корня проекта запустите инфраструктуру:
 
@@ -19,7 +19,7 @@ docker exec epharm-postgres pg_isready -U epharm -d epharm
 
 ```bash
 cd admin-panel/backend
-export JAVA_HOME=/Users/amir/Library/Java/JavaVirtualMachines/temurin-22.0.2/Contents/Home
+export JAVA_HOME=/Users/amir/Library/Java/JavaVirtualMachines/temurin-25/Contents/Home
 ./gradlew bootRun
 ```
 

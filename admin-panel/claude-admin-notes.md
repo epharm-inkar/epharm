@@ -18,8 +18,8 @@ this file; use git history for forensic detail.
 
 Backend:
 
-- Kotlin 2.0.21;
-- Spring Boot 3.3.5;
+- Kotlin 2.3.21;
+- Spring Boot 3.5.16;
 - JVM 22;
 - PostgreSQL 16;
 - Flyway V001-V034;
@@ -261,7 +261,7 @@ Backend:
 
 ```bash
 cd admin-panel/backend
-export JAVA_HOME=/Users/amir/Library/Java/JavaVirtualMachines/temurin-22.0.2/Contents/Home
+export JAVA_HOME=/Users/amir/Library/Java/JavaVirtualMachines/temurin-25/Contents/Home
 ./gradlew test
 ./gradlew build
 ```

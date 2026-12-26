@@ -17,14 +17,14 @@ version = "0.1.0-SNAPSHOT"
 
 java {
     toolchain {
-        languageVersion.set(JavaLanguageVersion.of(22))
+        languageVersion.set(JavaLanguageVersion.of(25))
     }
 }
 
 kotlin {
     compilerOptions {
         freeCompilerArgs.addAll("-Xjsr305=strict")
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_22)
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
     }
 }
 
@@ -69,6 +69,8 @@ dependencies {
     testImplementation(libs.testcontainers.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.springmockk)
+    // Gradle 9 no longer puts the JUnit launcher on the test classpath by itself.
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 // CI deals the suite out over machines: -PtestShards=8 -PtestShard=0..7, and -PtestForks=2 test JVMs on each.

@@ -13,7 +13,7 @@ All paths below are from:
 Prerequisites:
 
 - Docker Desktop;
-- JDK 22 / Temurin for backend;
+- JDK 25 / Temurin for backend;
 - Node 22+ for admin frontend;
 - Flutter 3.27 for mobile;
 - ports `5433`, `6379`, `9000`, `9001`, `8080`, `5173` free.
@@ -47,7 +47,7 @@ docker compose down -v   # destructive: removes local DB volume
 
 ```bash
 cd admin-panel/backend
-export JAVA_HOME=/Users/amir/Library/Java/JavaVirtualMachines/temurin-22.0.2/Contents/Home
+export JAVA_HOME=/Users/amir/Library/Java/JavaVirtualMachines/temurin-25/Contents/Home
 ./gradlew bootRun
 ```
 
@@ -161,7 +161,7 @@ Terminal 2:
 
 ```bash
 cd /Users/amir/Desktop/work/pharma/PharmaPayV2/admin-panel/backend
-export JAVA_HOME=/Users/amir/Library/Java/JavaVirtualMachines/temurin-22.0.2/Contents/Home
+export JAVA_HOME=/Users/amir/Library/Java/JavaVirtualMachines/temurin-25/Contents/Home
 ./gradlew bootRun
 ```
 
