@@ -664,10 +664,10 @@ Path: `admin-panel/backend/`.
 
 Stack:
 
-- Kotlin 2.0.21;
-- Spring Boot 3.3.5;
+- Kotlin 2.3.21;
+- Spring Boot 3.5.16;
 - JVM toolchain 22;
-- Gradle 8.10.2 wrapper;
+- Gradle 9.3.1 wrapper;
 - PostgreSQL 16 + Flyway;
 - Redis;
 - MinIO/S3;
@@ -1233,7 +1233,7 @@ The response includes `page`, `pageSize`, `totalElements`, and `totalPages`. Pag
 
 ```bash
 cd admin-panel/backend
-export JAVA_HOME=/Users/amir/Library/Java/JavaVirtualMachines/temurin-22.0.2/Contents/Home
+export JAVA_HOME=/Users/amir/Library/Java/JavaVirtualMachines/temurin-25/Contents/Home
 
 ./gradlew bootRun
 ./gradlew test

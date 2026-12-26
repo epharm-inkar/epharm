@@ -327,7 +327,7 @@ jobs:
       - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
         with:
           distribution: zulu
-          java-version: "22"
+          java-version: "25"
       - uses: gradle/actions/setup-gradle@67621b124fd2e251c5e8a0e6e3b91318f2287669 # v6.3.0
       - name: ACC classification import tests
         run: python3 -m unittest discover -s ../../tools/tests -p 'test_prepare_acc_recommendation_catalog.py'
@@ -358,17 +358,19 @@ jobs:
         working-directory: admin-panel/backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
-        with:
-          distribution: zulu
-          java-version: "22"
-      - uses: gradle/actions/setup-gradle@67621b124fd2e251c5e8a0e6e3b91318f2287669 # v6.3.0
       - name: Restore the pinned pre-wallet rollback fixture
         id: wallet-rollback-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/epharm-wallet-rollback/app.jar
           key: wallet-rollback-757039e1021170351c6215c85a8b888ac4df6c8e-temurin22
+      # That old commit builds with its own Gradle 8.10.2, which does not start on Java 25.
+      - name: Java 22 for the pinned fixture only
+        if: steps.wallet-rollback-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+        with:
+          distribution: zulu
+          java-version: "22"
       - name: Build the pinned pre-wallet rollback fixture
         if: steps.wallet-rollback-cache.outputs.cache-hit != 'true'
         run: |
@@ -382,6 +384,11 @@ jobs:
           )
           mkdir -p "$RUNNER_TEMP/epharm-wallet-rollback"
           cp "$task_ci_rollback_dir/admin-panel/backend/build/libs/app.jar" "$RUNNER_TEMP/epharm-wallet-rollback/app.jar"
+      - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+        with:
+          distribution: zulu
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@67621b124fd2e251c5e8a0e6e3b91318f2287669 # v6.3.0
       - name: Run this eighth of the test suite
         run: ./gradlew --no-daemon test -PtestShards=8 -PtestShard=${{ matrix.shard }} -PtestForks=2
         env:
@@ -424,7 +431,7 @@ jobs:
       - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
         with:
           distribution: zulu
-          java-version: "22"
+          java-version: "25"
       - uses: gradle/actions/setup-gradle@67621b124fd2e251c5e8a0e6e3b91318f2287669 # v6.3.0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -507,6 +514,25 @@ jobs:
           IMAGE_NAME: epharm-ci-${{ matrix.name }}
           BUILD_CONTEXT: ${{ matrix.context }}
         run: docker build --pull --tag "$IMAGE_NAME:${GITHUB_SHA::12}" "$BUILD_CONTEXT"
+      # Building does not prove the image runs: start it with a database and wait for its own HEALTHCHECK (INK-794).
+      - name: Start the built backend image and wait until it is healthy
+        if: matrix.name == 'backend'
+        run: |
+          docker compose up -d --wait postgres redis
+          docker run -d --name epharm-backend-smoke --network host --memory 2g -e SPRING_PROFILES_ACTIVE=dev \
+            "epharm-ci-backend:${GITHUB_SHA::12}"
+          for _attempt in {1..90}; do
+            state="$(docker inspect --format '{{.State.Status}} {{.State.Health.Status}}' epharm-backend-smoke)"
+            if [ "$state" = "running healthy" ]; then
+              docker exec epharm-backend-smoke java -version
+              curl --fail --silent --show-error http://127.0.0.1:8080/api/health
+              exit 0
+            fi
+            case "$state" in running*) sleep 2 ;; *) break ;; esac
+          done
+          echo "The backend image did not become healthy: $state" >&2
+          docker logs --tail 200 epharm-backend-smoke >&2
+          exit 1
       - name: Verify final admin image contract
         if: matrix.name == 'admin'
         run: |
@@ -783,7 +809,7 @@ jobs:
         uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
         with:
           distribution: zulu
-          java-version: '22'
+          java-version: '25'
       - if: matrix.language == 'java-kotlin'
         uses: gradle/actions/setup-gradle@67621b124fd2e251c5e8a0e6e3b91318f2287669 # v6.3.0
       - uses: github/codeql-action/init@cdf488f595d80d6e07e03d4674febd5ab45fa938 # v4

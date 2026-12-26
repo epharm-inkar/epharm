@@ -2,9 +2,10 @@
 # Сборка исполняемого jar внутри образа (не нужен локальный JDK), затем лёгкий JRE-runtime.
 # Контекст сборки: admin-panel/backend (см. docker-compose.prod.yml).
 
-# The Java images are pinned by digest: Adoptium's CI was broken into on 24.12.2026 (INK-786). These are the images
-# production runs: Temurin 22.0.2+9, on Docker Hub since 17.09.2024, on the server since 16.11.2026.
-FROM eclipse-temurin:22-jdk@sha256:bafcdba57d6f0435f9834063101b64af8db6c16e5c415a9fa6ddaa9175537905 AS build
+# Java 25 LTS (INK-794), pinned by digest: Adoptium's CI was broken into on 24.12.2026 (INK-786), and these images,
+# Temurin 25.0.5.1+2, were on Docker Hub by 11.12.2026. A newer image is entered here by hand, both lines together
+# with tools/loadtests/recommendation-rewards/compose.yml. 25.0.5.1 is the first 25 with the CVE-2026-114938 fix.
+FROM eclipse-temurin:25-jdk@sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677 AS build
 WORKDIR /app
 # Gradle и зависимости живут в кэше сборщика (BuildKit cache mount epharm-gradle) и переживают и сборки, и правки
 # файлов сборки: после правки build.gradle.kts докачивается только новое. Отдельный слой `gradlew dependencies` (#221)
@@ -18,7 +19,7 @@ COPY src ./src
 RUN --mount=type=cache,id=epharm-gradle,target=/root/.gradle,sharing=locked \
     chmod +x gradlew && ./gradlew --no-daemon clean bootJar verifyMerchandisingArtifact -x test
 
-FROM eclipse-temurin:22-jre@sha256:a94532aaca0997d728c6f88927f2209d383a185fbbf7398c8dc41bf4ffd21118 AS runtime
+FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a AS runtime
 ARG RELEASE_ID=dev
 ARG RELEASE_COMMIT=unknown
 LABEL org.opencontainers.image.title="Epharm backend" \

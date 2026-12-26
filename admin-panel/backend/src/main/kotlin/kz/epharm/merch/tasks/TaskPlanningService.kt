@@ -117,7 +117,7 @@ class TaskPlanningService(private val jdbc:JdbcTemplate,private val json:ObjectM
     }
     private fun targets(branch:UUID,month:LocalDate,mode:String):List<Pair<UUID,String>> = jdbc.query("""SELECT s.id,s.code FROM merch_shelves s WHERE s.branch_id=? AND s.active
         ${if(mode=="occupied") "AND EXISTS(SELECT 1 FROM merch_media_plan_items i JOIN merch_media_plans p ON p.id=i.media_plan_id WHERE i.shelf_id=s.id AND i.placement_month=? AND i.status='approved' AND p.status='approved')" else ""}
-        ORDER BY s.id LIMIT 501 FOR UPDATE OF s""",{rs,_->rs.getObject(1,UUID::class.java) to rs.getString(2)},*if(mode=="occupied") arrayOf(branch,month) else arrayOf(branch))
+        ORDER BY s.id LIMIT 501 FOR UPDATE OF s""",{rs,_->rs.getObject(1,UUID::class.java) to rs.getString(2)},*if(mode=="occupied") arrayOf<Any>(branch,month) else arrayOf<Any>(branch))
     private fun active(branch:UUID) {if(jdbc.queryForObject("SELECT count(*) FROM merch_branches b JOIN merch_organizations o ON o.id=b.organization_id WHERE b.id=? AND b.active AND o.active",Int::class.java,branch)!=1) forbidden()}
     private fun month(value:LocalDate) {if(value.dayOfMonth!=1) invalid("Месяц должен начинаться с первого числа")}
     private fun invalid(message:String):Nothing=throw AppException(ErrorCode.VALIDATION_FAILED,message)
