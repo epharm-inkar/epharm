@@ -32,6 +32,17 @@ public sealed class CustomerScreenTests
     }
 
     [Theory]
+    [InlineData(true, false, true)]   // Ауэзова 109: «Только экран компьютера»
+    [InlineData(true, true, false)]   // already on
+    [InlineData(false, false, false)] // nothing works: leave it alone
+    public void Second_screen_is_off_only_next_to_a_working_one(bool first, bool second, bool expected) =>
+        Assert.Equal(expected, DisplayPaths.SecondIsOff(DisplayPaths.Connected(Path(1, true, first).Concat(Path(2, true, second)).ToArray())));
+
+    [Fact]
+    public void A_till_with_one_monitor_has_nothing_to_switch_on() =>
+        Assert.False(DisplayPaths.SecondIsOff(DisplayPaths.Connected(Path(1, true, true).Concat(Path(2, false, false)).ToArray())));
+
+    [Theory]
     [InlineData(5u, "HDMI")]
     [InlineData(11u, "встроенный eDP")]
     [InlineData(0x80000000u, "встроенный")]

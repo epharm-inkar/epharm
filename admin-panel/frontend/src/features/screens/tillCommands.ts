@@ -35,6 +35,7 @@ const DONE_KEY: Record<TillCommandAction, string> = {
   diagnostics: 'tillCmd.status.doneDiagnostics',
   restart: 'tillCmd.status.doneRestart',
   brightness: 'tillCmd.status.doneBrightness',
+  second_screen: 'tillCmd.status.doneSecondScreen',
 }
 
 export function commandStatusView(command: TillCommandDto): { key: string; tone: Tone } {

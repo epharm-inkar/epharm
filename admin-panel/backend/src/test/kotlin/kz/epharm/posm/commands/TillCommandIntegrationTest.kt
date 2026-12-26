@@ -171,6 +171,16 @@ class TillCommandIntegrationTest {
         next(tillB).andExpect(status().isOk).andExpect(jsonPath("$.percent").doesNotExist())
     }
 
+    @Test fun `HQ switches the second screen on and the till answers`() {
+        val id = create("KASSA-A", "second_screen").andExpect(status().isCreated).json()["id"].asText()
+        next(tillA).andExpect(status().isOk)
+            .andExpect(jsonPath("$.action").value("second_screen"))
+            .andExpect(jsonPath("$.percent").doesNotExist())
+        result(tillA, id, "done", "Второй экран включён", null).andExpect(status().isOk)
+        list(PHARMACY, "KASSA-A").andExpect(jsonPath("$[0].action").value("second_screen")).andExpect(jsonPath("$[0].status").value("done"))
+        create("KASSA-A", "second_screen", percent = 50).andExpect(status().isBadRequest)
+    }
+
     @Test fun `one command in work per till, other tills are independent`() {
         val first = create("KASSA-A", "diagnostics").andExpect(status().isCreated).json()["id"].asText()
         create("KASSA-A", "restart").andExpect(status().isConflict)
