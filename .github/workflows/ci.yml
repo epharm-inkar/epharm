@@ -514,6 +514,25 @@ jobs:
           IMAGE_NAME: epharm-ci-${{ matrix.name }}
           BUILD_CONTEXT: ${{ matrix.context }}
         run: docker build --pull --tag "$IMAGE_NAME:${GITHUB_SHA::12}" "$BUILD_CONTEXT"
+      # Building does not prove the image runs: start it with a database and wait for its own HEALTHCHECK (INK-794).
+      - name: Start the built backend image and wait until it is healthy
+        if: matrix.name == 'backend'
+        run: |
+          docker compose up -d --wait postgres redis
+          docker run -d --name epharm-backend-smoke --network host --memory 2g -e SPRING_PROFILES_ACTIVE=dev \
+            "epharm-ci-backend:${GITHUB_SHA::12}"
+          for _attempt in {1..90}; do
+            state="$(docker inspect --format '{{.State.Status}} {{.State.Health.Status}}' epharm-backend-smoke)"
+            if [ "$state" = "running healthy" ]; then
+              docker exec epharm-backend-smoke java -version
+              curl --fail --silent --show-error http://127.0.0.1:8080/api/health
+              exit 0
+            fi
+            case "$state" in running*) sleep 2 ;; *) break ;; esac
+          done
+          echo "The backend image did not become healthy: $state" >&2
+          docker logs --tail 200 epharm-backend-smoke >&2
+          exit 1
       - name: Verify final admin image contract
         if: matrix.name == 'admin'
         run: |
