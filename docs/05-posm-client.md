@@ -1239,6 +1239,8 @@ The client is written against this contract (see `docs/02-backend.md`, «Remote 
 - `brightness` (1.1.10, with `"percent":0..100`): sets the pharmacist's panel now and in the power plan, reads it back, keeps
   the percent in `%LOCALAPPDATA%\Epharm\main-brightness.json` for every start instead of the common 90%, and asks for the
   lamp switch once no receipt is open. Older tills answer `failed`.
+- `second_screen` (1.1.11): «Расширить» of Win+P, only when one monitor works and another is connected but off. Waits up to
+  five minutes for the receipt to be closed; goes back when the main screen changes. Older tills answer `failed`.
 - Restart: answer `done` first, then restart through the `EpharmPOSM-Watchdog` scheduler task.
 - Diagnostics archive: no device key, passwords or full IIN (mask it), 3 days of logs; above 5 MB send `failed`
   with a message instead of the file.

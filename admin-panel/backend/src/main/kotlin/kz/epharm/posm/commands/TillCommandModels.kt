@@ -10,6 +10,8 @@ enum class TillCommandAction(val wire: String) {
     RESTART("restart"),
     /** Brightness of the pharmacist's screen, which also decides whether the customer screen is lit (INK-738). */
     BRIGHTNESS("brightness"),
+    /** Switches on the customer screen that is connected but off in Windows (INK-738). */
+    SECOND_SCREEN("second_screen"),
     ;
 
     companion object {

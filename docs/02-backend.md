@@ -1452,7 +1452,8 @@ reminder through completion, «only at a till», the count, the search, who may 
 ## Remote till commands
 
 HQ manages tills without AnyDesk (25.11.2026, package `posm.commands`, table `till_commands`, V117). A command is
-one action from a fixed list compiled into the till: `diagnostics`, `restart` or `brightness` (V150, till 1.1.10). Only
+one action from a fixed list compiled into the till: `diagnostics`, `restart`, `brightness` (V150, till 1.1.10) or
+`second_screen` (V151, till 1.1.11: the customer screen that is connected but off in Windows). Only
 `brightness` carries a value, `percent` 0 to 100: the pharmacist's screen of that till, kept for its next starts. The till is
 the authenticated device (per-device `X-Posm-Key`; the retired fleet key gets 401), never an id from the request.
 

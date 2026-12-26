@@ -11,6 +11,9 @@ All notable production changes to Epharm are recorded here. The format follows
   table «По дивизионерам и МАС», and a click opens a division into its managers and a manager into the pharmacies; the
   filters stand on top, columns and sheets open on request. «Продажи», «Замены по подсказкам» and «Отчёт по фармацевтам»
   add up by МАС too; the Excel of the latter has both sheets. INK-741 (owner).
+- Till 1.1.11: HQ switches on the customer screen that is connected but off in Windows («Только экран компьютера»), without
+  AnyDesk (command `second_screen`, V151). Sixteen all-in-one tills had it off and were missing from the list of two-screen
+  tills. Never with a receipt open; if another screen becomes the main one, the layout goes back. INK-738 (owner).
 - Till 1.1.10: HQ sets the brightness of the pharmacist's screen without AnyDesk, per till (command `brightness`, V150), and the
   till keeps it for every start. The common 90% lit the customer screen on Кошкарбаева 48, but her own became too grey to
   work with. INK-738 (owner).

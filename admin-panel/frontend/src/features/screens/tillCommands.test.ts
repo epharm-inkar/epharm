@@ -108,6 +108,8 @@ describe('commandStatusView', () => {
     expect(commandStatusView(command({ status: 'done', action: 'restart' })).key).toBe('tillCmd.status.doneRestart')
     expect(commandStatusView(command({ status: 'done', action: 'brightness', percent: 43 })).key).toBe('tillCmd.status.doneBrightness')
     expect(t('tillCmd.action.brightness')).toBe('Яркость')
+    expect(commandStatusView(command({ status: 'done', action: 'second_screen' })).key).toBe('tillCmd.status.doneSecondScreen')
+    expect(t('tillCmd.action.second_screen')).toBe('Второй экран')
     expect(commandStatusView(command({ status: 'failed' })).tone).toBe('red')
     expect(commandStatusView(command({ status: 'expired' }))).toEqual({ key: 'tillCmd.status.expired', tone: 'ink' })
   })

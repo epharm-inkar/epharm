@@ -34,6 +34,12 @@ class TillCommandRulesTest {
         assertThrows<AppException> { TillCommandRules.percent(TillCommandAction.DIAGNOSTICS, 90) }
     }
 
+    @Test fun `the second screen is switched on without a value`() {
+        assertEquals(TillCommandAction.SECOND_SCREEN, TillCommandRules.action("second_screen"))
+        assertNull(TillCommandRules.percent(TillCommandAction.SECOND_SCREEN, null))
+        assertThrows<AppException> { TillCommandRules.percent(TillCommandAction.SECOND_SCREEN, 90) }
+    }
+
     @Test fun `a till may only answer done or failed`() {
         assertEquals(TillCommandStatus.DONE, TillCommandRules.resultStatus("done"))
         assertEquals(TillCommandStatus.FAILED, TillCommandRules.resultStatus("failed"))

@@ -14,8 +14,8 @@ namespace CustomerDisplay;
 
 /// <summary>
 /// Till management without AnyDesk (1.0.96, Grigoriy 25.11): HQ presses «Диагностика» or «Перезапуск» in the admin
-/// («Все кассы») or sets the brightness of the pharmacist's screen (1.1.10, INK-738); the till asks for a command about
-/// once a minute, does one of these three fixed actions and answers.
+/// («Все кассы»), sets the brightness of the pharmacist's screen (1.1.10, INK-738) or switches on the customer screen that is
+/// off in Windows (1.1.11); the till asks for a command about once a minute, does one of these four fixed actions and answers.
 /// Nothing else can be asked: there is no «run anything». The pharmacist sees nothing.
 /// </summary>
 public partial class MainWindow
@@ -50,6 +50,9 @@ public partial class MainWindow
                     break;
                 case "brightness":
                     await SetBrightnessForCommandAsync(command);
+                    break;
+                case "second_screen":
+                    await SwitchSecondScreenOnAsync(command);
                     break;
                 default:
                     await _epharm.SendCommandResultAsync(command.Id, "failed", "Касса не знает такого действия: " + command.Action, null);
@@ -97,6 +100,54 @@ public partial class MainWindow
         var answer = error ?? $"Яркость главного экрана была {was}%, стала {percent}% и останется такой после перезапуска.";
         Log("ePharm: " + answer);
         await _epharm!.SendCommandResultAsync(command.Id, error == null ? "done" : "failed", answer, null);
+    }
+
+    private static readonly TimeSpan ReceiptWait = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan LayoutSettle = TimeSpan.FromSeconds(4);
+
+    /// <summary>
+    /// «Расширить» of Win+P for a till whose customer screen is connected but off (INK-738). Both screens blink, so it waits
+    /// for the receipt to be closed. The pharmacist's screen must stay the main one, otherwise the layout goes back at once.
+    /// The clips and the lamp are the work of <see cref="GuardCustomerScreen"/>: it sees the monitor appear.
+    /// </summary>
+    private async Task SwitchSecondScreenOnAsync(TillCommandDto command)
+    {
+        string? error;
+        try { error = await SwitchSecondScreenOnAsync(); }
+        catch (Exception failure) { error = "Включить второй экран не удалось: " + failure.Message; }
+        var answer = error ?? "Второй экран был выключен в Windows, теперь включён («Расширить»).";
+        Log("ePharm: " + answer);
+        await _epharm!.SendCommandResultAsync(command.Id, error == null ? "done" : "failed", answer, null);
+    }
+
+    /// <summary>Null when the screen is on, otherwise why not.</summary>
+    private async Task<string?> SwitchSecondScreenOnAsync()
+    {
+        var off = DisplayPaths.SecondIsOff();
+        if (off == null) return "Видеокарта не ответила, ничего не изменено.";
+        if (off == false) return "Выключенного второго экрана нет, ничего не изменено.";
+        var deadline = DateTime.UtcNow + ReceiptWait;
+        while (ReceiptItems.Count > 0 || _standardNDocumentId.HasValue)
+        {
+            if (DateTime.UtcNow >= deadline) return "Чек открыт дольше пяти минут, ничего не изменено. Повторите позже.";
+            await Task.Delay(TimeSpan.FromSeconds(2));
+        }
+        var main = MainPanel();
+        var code = await Task.Run(DisplayPaths.Extend);
+        if (code != 0) return "Windows не включил второй экран, ошибка " + code + ".";
+        await Task.Delay(LayoutSettle);
+        if (MainPanel() != main)
+        {
+            var back = await Task.Run(DisplayPaths.ComputerOnly);
+            return "Главным стал другой экран, " + (back == 0 ? "вернули как было." : "вернуть не удалось, ошибка " + back + ".");
+        }
+        return DisplayPaths.SecondIsOff() == false ? null : "Windows принял команду, но второй экран не включился.";
+    }
+
+    private static string? MainPanel()
+    {
+        var main = System.Windows.Forms.Screen.PrimaryScreen;
+        return main == null ? null : MainScreenRate.PanelOf(main.DeviceName);
     }
 
     private async Task RunDiagnosticsAsync(TillCommandDto command)

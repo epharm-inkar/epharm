@@ -8,11 +8,12 @@ namespace CustomerDisplay.Services
     /// <summary>
     /// Monitors the video card sees, also those Windows does not use (INK-738). With «Только экран компьютера» (Win+P)
     /// the customer screen is connected and dark, and Screen.AllScreens has one monitor: only this list tells that case
-    /// from a till that has no customer screen. Read-only.
+    /// from a till that has no customer screen. Only <see cref="Extend"/> changes anything.
     /// </summary>
     public static class DisplayPaths
     {
         private const uint AllPaths = 1, CurrentTopology = 4;
+        private const uint TopologyInternal = 1, TopologyExtend = 4, Apply = 0x80; // SDC_*
         private const int PathSize = 72, ModeSize = 64, NameSize = 420;
 
         public static string Describe()
@@ -32,6 +33,28 @@ namespace CustomerDisplay.Services
                 report.AppendLine("  " + NameOf(target) + ", " + CableText(target.Technology) + ": " + (target.Active ? "используется" : "ПОДКЛЮЧЁН, НО ВЫКЛЮЧЕН В WINDOWS"));
             return report.ToString();
         }
+
+        /// <summary>One monitor works and another is connected but off: the only layout HQ may change from afar.</summary>
+        public static bool SecondIsOff(IReadOnlyList<Target> targets)
+        {
+            var active = 0;
+            foreach (var target in targets) if (target.Active) active++;
+            return active == 1 && targets.Count > 1;
+        }
+
+        /// <summary>The same from the video card; null when it did not answer.</summary>
+        public static bool? SecondIsOff()
+        {
+            byte[] paths;
+            uint topology;
+            return Query(AllPaths, out paths, out topology) ? SecondIsOff(Connected(paths)) : (bool?)null;
+        }
+
+        /// <summary>«Расширить» of Win+P. 0 or the Windows error.</summary>
+        public static int Extend() { return SetDisplayConfig(0, IntPtr.Zero, 0, IntPtr.Zero, Apply | TopologyExtend); }
+
+        /// <summary>«Только экран компьютера» of Win+P: the way back.</summary>
+        public static int ComputerOnly() { return SetDisplayConfig(0, IntPtr.Zero, 0, IntPtr.Zero, Apply | TopologyInternal); }
 
         /// <summary>DISPLAYCONFIG_TOPOLOGY_ID: how the desktop is laid out over the monitors.</summary>
         public static string TopologyText(uint topology)
@@ -141,6 +164,9 @@ namespace CustomerDisplay.Services
 
         [DllImport("user32.dll", EntryPoint = "QueryDisplayConfig")]
         private static extern int QueryDisplayConfigTopology(uint flags, ref uint pathCount, [Out] byte[] paths, ref uint modeCount, [Out] byte[] modes, out uint topology);
+
+        [DllImport("user32.dll")]
+        private static extern int SetDisplayConfig(uint pathCount, IntPtr paths, uint modeCount, IntPtr modes, uint flags);
 
         [DllImport("user32.dll")]
         private static extern int DisplayConfigGetDeviceInfo([In, Out] byte[] request);
