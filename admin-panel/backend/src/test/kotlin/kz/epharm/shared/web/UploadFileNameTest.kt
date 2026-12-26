@@ -4,6 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration
 import org.springframework.boot.autoconfigure.http.HttpMessageConvertersAutoConfiguration
+import org.springframework.boot.autoconfigure.web.embedded.EmbeddedWebServerFactoryCustomizerAutoConfiguration
 import org.springframework.boot.autoconfigure.web.servlet.DispatcherServletAutoConfiguration
 import org.springframework.boot.autoconfigure.web.servlet.MultipartAutoConfiguration
 import org.springframework.boot.autoconfigure.web.servlet.ServletWebServerFactoryAutoConfiguration
@@ -23,6 +24,8 @@ import java.net.http.HttpResponse
 class UploadFileNameTest {
     @ImportAutoConfiguration(
         ServletWebServerFactoryAutoConfiguration::class,
+        // Hands server.tomcat.* of application.yml to Tomcat; without it this upload is refused with 413.
+        EmbeddedWebServerFactoryCustomizerAutoConfiguration::class,
         DispatcherServletAutoConfiguration::class,
         WebMvcAutoConfiguration::class,
         HttpMessageConvertersAutoConfiguration::class,
@@ -33,7 +36,7 @@ class UploadFileNameTest {
     @RestController
     class UploadEcho {
         @PostMapping("/upload-echo")
-        fun upload(@RequestParam("file") file: MultipartFile): Int = file.originalFilename!!.length
+        fun upload(@RequestParam("file") file: MultipartFile): String = file.originalFilename!!.length.toString()
     }
 
     @Test
