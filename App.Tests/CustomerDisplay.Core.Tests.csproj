@@ -45,6 +45,7 @@
     <Compile Include="..\App\Services\DisplayPaths.cs" Link="Services\DisplayPaths.cs" />
     <Compile Include="..\App\Services\ForeignWindows.cs" Link="Services\ForeignWindows.cs" />
     <Compile Include="..\App\Services\MainScreenRate.cs" Link="Services\MainScreenRate.cs" />
+    <Compile Include="..\App\Services\MainScreenChoice.cs" Link="Services\MainScreenChoice.cs" />
     <Compile Include="..\App\Services\LampSwitch.cs" Link="Services\LampSwitch.cs" />
     <Compile Include="..\App\Services\MainScreenBrightness.cs" Link="Services\MainScreenBrightness.cs" />
     <Compile Include="..\App\Services\MainScreenBrightnessChoice.cs" Link="Services\MainScreenBrightnessChoice.cs" />

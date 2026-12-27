@@ -8,12 +8,12 @@ namespace CustomerDisplay.Services
     /// <summary>
     /// Monitors the video card sees, also those Windows does not use (INK-738). With «Только экран компьютера» (Win+P)
     /// the customer screen is connected and dark, and Screen.AllScreens has one monitor: only this list tells that case
-    /// from a till that has no customer screen. Only <see cref="Extend"/> changes anything.
+    /// from a till that has no customer screen. Only the three «Win+P» methods change anything.
     /// </summary>
     public static class DisplayPaths
     {
         private const uint AllPaths = 1, CurrentTopology = 4;
-        private const uint TopologyInternal = 1, TopologyExtend = 4, Apply = 0x80; // SDC_*
+        private const uint TopologyInternal = 1, TopologyClone = 2, TopologyExtend = 4, Apply = 0x80; // SDC_*
         private const int PathSize = 72, ModeSize = 64, NameSize = 420;
 
         public static string Describe()
@@ -50,11 +50,25 @@ namespace CustomerDisplay.Services
             return Query(AllPaths, out paths, out topology) ? SecondIsOff(Connected(paths)) : (bool?)null;
         }
 
+        /// <summary>
+        /// «Повторяющийся» of Win+P: the customer sees the pharmacist's work screen instead of the clips, and Windows counts
+        /// one monitor (Гагарина 137).
+        /// </summary>
+        public static bool IsRepeated()
+        {
+            byte[] ignored;
+            uint topology;
+            return Query(CurrentTopology, out ignored, out topology) && topology == TopologyClone;
+        }
+
         /// <summary>«Расширить» of Win+P. 0 or the Windows error.</summary>
         public static int Extend() { return SetDisplayConfig(0, IntPtr.Zero, 0, IntPtr.Zero, Apply | TopologyExtend); }
 
         /// <summary>«Только экран компьютера» of Win+P: the way back.</summary>
         public static int ComputerOnly() { return SetDisplayConfig(0, IntPtr.Zero, 0, IntPtr.Zero, Apply | TopologyInternal); }
+
+        /// <summary>«Повторяющийся» of Win+P: the way back for a till that had it.</summary>
+        public static int Repeat() { return SetDisplayConfig(0, IntPtr.Zero, 0, IntPtr.Zero, Apply | TopologyClone); }
 
         /// <summary>DISPLAYCONFIG_TOPOLOGY_ID: how the desktop is laid out over the monitors.</summary>
         public static string TopologyText(uint topology)
