@@ -85,6 +85,31 @@ public sealed class CustomerScreenTests
     public void Only_the_customer_window_of_StandardN_is_hidden(string? title, string? process, bool expected) =>
         Assert.Equal(expected, StandardNCustomerWindow.IsIt(title, process));
 
+    [Theory]
+    [InlineData("Daribar", "msedge", true)]  // Достык 248а: the loyalty page as an app
+    [InlineData("Daribar", "chrome", true)]
+    [InlineData("Daribar и еще 15 страниц — Профиль 1: Microsoft Edge", "msedge", false)] // Шернияза 51: her own browser
+    [InlineData("Daribar", "zkassa", false)]
+    [InlineData("WhatsApp", "chrome", false)]
+    [InlineData(null, null, false)]
+    public void Only_the_loyalty_window_of_Daribar_is_put_away(string? title, string? process, bool expected) =>
+        Assert.Equal(expected, ForeignWindows.IsDaribar(title, process));
+
+    [Theory]
+    [InlineData(@"MONITOR\CHR7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0005", "CHR7511")]
+    [InlineData(@"MONITOR\chr7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0001", "CHR7511")] // the same panel, a new number
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Monitor_is_known_by_its_model(string? id, string? expected) => Assert.Equal(expected, MainScreenChoice.ModelOf(id));
+
+    [Theory]
+    [InlineData("BOE0C82,CHR7511", true, "CHR7511")] // repeated: the pharmacist's panel, whatever the order
+    [InlineData("BOE06A5,BOE0C0C", true, null)]      // repeated on unknown panels: nobody can tell, nothing is changed
+    [InlineData("BOE06A5", false, "BOE06A5")]
+    [InlineData("", false, null)]
+    public void Screen_that_must_stay_main(string models, bool repeated, string? expected) =>
+        Assert.Equal(expected, MainScreenChoice.Expected(models.Split(',', StringSplitOptions.RemoveEmptyEntries), repeated));
+
     private const string Till = @"MONITOR\CHR7511\{4d36e96e-e325-11ce-bfc1-08002be10318}\0005";
 
     [Theory]

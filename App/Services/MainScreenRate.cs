@@ -17,7 +17,7 @@ namespace CustomerDisplay.Services
         public const int Other = 59;
         public const int Usual = 60;
 
-        private const int CurrentMode = -1;
+        internal const int CurrentMode = -1;
         private const int ModeLimit = 1000;
         private const int SizeAndFrequency = 0x00080000 | 0x00100000 | 0x00400000;
         private const int UpdateRegistry = 1;
@@ -71,7 +71,7 @@ namespace CustomerDisplay.Services
             return EnumDisplayDevices(device, 0, ref monitor, 0) ? monitor.DeviceId : null;
         }
 
-        private static bool Read(string device, int index, out DevMode mode)
+        internal static bool Read(string device, int index, out DevMode mode)
         {
             mode = new DevMode();
             mode.Size = (short)Marshal.SizeOf(typeof(DevMode));
@@ -79,7 +79,7 @@ namespace CustomerDisplay.Services
         }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        private struct DevMode
+        internal struct DevMode
         {
             [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
             public short SpecVersion, DriverVersion, Size, DriverExtra;
@@ -92,7 +92,7 @@ namespace CustomerDisplay.Services
         }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        private struct DisplayDevice
+        internal struct DisplayDevice
         {
             public int Size;
             [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
@@ -106,9 +106,9 @@ namespace CustomerDisplay.Services
         private static extern bool EnumDisplaySettings(string device, int index, ref DevMode mode);
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern int ChangeDisplaySettingsEx(string device, ref DevMode mode, IntPtr window, int flags, IntPtr data);
+        internal static extern int ChangeDisplaySettingsEx(string device, ref DevMode mode, IntPtr window, int flags, IntPtr data);
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern bool EnumDisplayDevices(string device, uint index, ref DisplayDevice result, uint flags);
+        internal static extern bool EnumDisplayDevices(string? device, uint index, ref DisplayDevice result, uint flags);
     }
 }

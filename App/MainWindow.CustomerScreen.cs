@@ -18,6 +18,8 @@ public partial class MainWindow
     private readonly DispatcherTimer _customerScreenGuard = new() { Interval = TimeSpan.FromSeconds(3) };
     private int _secondScreenTicks;
     private string? _lastCovering;
+    private bool _daribarLowered;
+    private bool _layoutChanging;
     private int _fillAttempts;
     private System.Drawing.Rectangle _filledArea;
     private readonly DispatcherTimer _standardNWindowGuard = new() { Interval = TimeSpan.FromMilliseconds(500) };
@@ -77,6 +79,8 @@ public partial class MainWindow
 
     private void GuardCustomerScreen()
     {
+        // While HQ's command changes the layout the main screen may be the wrong one for a second: no clips over Стандарт-Н.
+        if (_layoutChanging) return;
         if (Screen.AllScreens.Length < 2)
         {
             _secondScreenTicks = 0;
@@ -180,15 +184,34 @@ public partial class MainWindow
             (ForeignWindows.Fills(window, area.Left, area.Top, area.Width, area.Height) ? "исправлено." : "исправить не удалось."));
     }
 
+    /// <summary>
+    /// Any window is overtaken by raising the clips. Only Daribar's loyalty window, when that did not help, goes under all
+    /// windows, and if it is still there three seconds later, to the taskbar. The log says what the second look has shown.
+    /// </summary>
     private void KeepClipsOnTop()
     {
         if (CustomerScreen == null || !IsVisible) return;
         var area = CustomerScreen.Bounds;
-        var covering = ForeignWindows.Covering(area.Left, area.Top, area.Width, area.Height);
-        if (covering == null) return;
-        var raised = ForeignWindows.Raise(new WindowInteropHelper(this).Handle);
-        if (covering == _lastCovering) return; // one line per program, not every three seconds
-        _lastCovering = covering;
-        Log($"Экран покупателя закрывало окно {covering}: {(raised ? "ролики снова сверху" : "поднять ролики не удалось")}.");
+        var cover = ForeignWindows.Covering(area.Left, area.Top, area.Width, area.Height);
+        if (cover == null) { _daribarLowered = false; return; }
+        var left = ForeignWindows.RaiseAndLook(new WindowInteropHelper(this).Handle, area.Left, area.Top, area.Width, area.Height);
+        var outcome = "ролики снова сверху";
+        if (left == null) _daribarLowered = false;
+        else if (!ForeignWindows.IsDaribar(left.Title, left.Process)) outcome = "поднять ролики не удалось";
+        else if (!_daribarLowered)
+        {
+            ForeignWindows.Lower(left.Window);
+            _daribarLowered = true;
+            outcome = "поднять ролики не удалось, убираем его вниз";
+        }
+        else
+        {
+            ForeignWindows.Minimize(left.Window);
+            outcome = "вниз не ушло, сворачиваем";
+        }
+        var line = $"Экран покупателя закрывало окно {left ?? cover}: {outcome}.";
+        if (line == _lastCovering) return; // one line per program and outcome, not every three seconds
+        _lastCovering = line;
+        Log(line);
     }
 }
