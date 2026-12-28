@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kz.epharm.helper.HelperAssortment
 import kz.epharm.helper.HelperCore
 import kz.epharm.helper.HelperReports
+import kz.epharm.helper.HelperSales
 import kz.epharm.helper.HelperScope
 import kz.epharm.helper.HelperStock
 import org.springframework.stereotype.Component
@@ -16,18 +17,34 @@ import org.springframework.transaction.annotation.Transactional
  * week of a pharmacy that sells it. An estimate from above: some customers took a substitute.
  */
 @Component
-class KabinetLosses(private val reports: HelperReports, private val stock: HelperStock) {
+class KabinetLosses(private val reports: HelperReports, private val stock: HelperStock, private val sales: HelperSales) {
     private class Known(val to: LocalDate, val stockAt: String?, val core: HelperCore, val held: Map<Long, Set<Int>>)
 
     private val known = AtomicReference<Known?>()
 
+    /** Whether the part shared by every view is counted for the last day of sales and the last read of the stock. */
+    @Transactional(readOnly = true)
+    fun ready(): Boolean {
+        val to = sales.lastDay() ?: return true
+        return known.get()?.let { it.to == to && it.stockAt == stock.readAt()?.toString() } ?: false
+    }
+
+    @Transactional(readOnly = true)
+    fun warm() {
+        read()
+    }
+
     @Transactional(readOnly = true)
     fun of(scope: HelperScope): KabinetLossesDto? {
+        val now = read() ?: return null
+        return build(now.core, now.held.takeIf { now.stockAt != null }, now.stockAt, scope)
+    }
+
+    private fun read(): Known? {
         val core = reports.core() ?: return null
         val stockAt = stock.readAt()?.toString()
-        val now = known.get()?.takeIf { it.to == core.to && it.stockAt == stockAt }
+        return known.get()?.takeIf { it.to == core.to && it.stockAt == stockAt }
             ?: Known(core.to, stockAt, core, if (stockAt == null) emptyMap() else stock.heldProducts(core.products.keys)).also(known::set)
-        return build(now.core, now.held.takeIf { stockAt != null }, stockAt, scope)
     }
 
     companion object {

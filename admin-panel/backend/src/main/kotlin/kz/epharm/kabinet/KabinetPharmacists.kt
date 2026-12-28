@@ -23,8 +23,17 @@ class KabinetStaff(private val jdbc: JdbcTemplate) {
          WHERE ph.status = 'active' AND NOT ph.course_reviewer
          ORDER BY ph.name, ph.id
         """.trimIndent(),
-    ) { rs, _ -> KabinetPerson(rs.getString("id"), rs.getString("name").trim(), rs.getLong("profile")) }
-        .filterNot { it.name.isEmpty() || PeopleReport.isTestName(it.name) }
+    ) { rs, _ -> KabinetPerson(rs.getString("id"), shownName(rs.getString("name")), rs.getLong("profile")) }
+        .filterNot { PeopleReport.isTestName(it.name) }
+
+    companion object {
+        const val NAMELESS = "Имя не указано"
+        private val LONG_NUMBER = Regex("\\d{6,}")
+
+        /** Some cards hold an identity number in place of the name: that is personal data, no list may show it. */
+        fun shownName(name: String?): String =
+            name.orEmpty().trim().takeIf { n -> n.any(Char::isLetter) && !LONG_NUMBER.containsMatchIn(n) } ?: NAMELESS
+    }
 }
 
 /** Every pharmacist of the view: receipts of the week, courses, tasks and saved sales, for whoever leads them. */
