@@ -1,5 +1,5 @@
 import { Columns3, List } from 'lucide-react'
-import { useTasks, type Task, type View } from '../api'
+import { useShow, useTasks, type Task, type View } from '../api'
 import { addDays, day, plural, today } from '../format'
 import { Go, useParam } from '../nav'
 import { Board, Looks, Title } from '../parts'
@@ -15,12 +15,13 @@ const LOOKS = ['list', 'terms'] as const
 
 export function Tasks({ view }: { view: View }) {
   const q = useTasks(view)
+  const show = useShow()
   const [tab, setTab] = useParam('show', SHOW, 'live')
   const [whose, setWhose] = useParam('whose', WHOSE, 'all')
   const [look, setLook] = useParam('look', LOOKS, 'list')
   // A division head and a manager stand in the middle: some tasks are for them, others they give.
   const middle = view.role === 'division' || view.role === 'manager'
-  const title = <Title help="tasks" action={<Go to="tasks/new" className="btn main">Новое задание</Go>}>Задания</Title>
+  const title = <Title help="tasks" example={show.on} action={<Go to="tasks/new" className="btn main">Новое задание</Go>}>Задания</Title>
   if (q.isPending) return <>{title}<Skeleton /></>
   if (q.isError) return <Failed error={q.error} again={() => void q.refetch()} />
   const own = q.data.filter((t) => !middle || whose === 'all' || (t.executor === view.role) === (whose === 'mine'))

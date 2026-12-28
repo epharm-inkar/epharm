@@ -946,5 +946,13 @@ Errors use a safe status allowlist and never echo Axios request bodies or server
 `dist/kabinet/`), so the admin's bundles stay as the release verifier knows them. ESLint lets it import from the admin only
 `@/lib/{api,api-types,tokenStore}`: it uses the admin's sign-in. Whose eyes it is seen with is in the address (`?as=division:4`).
 Every page has the «?» window (`help.tsx`), several looks (`parts.tsx`: table, bars, board; `team.tsx`: tree) and keeps the look,
-the sorting and the search in the address. «Спасённые продажи» can be shown on made-up orders (`example.ts`), always labelled so.
+the sorting and the search in the address.
+**The show** (`show.ts`, `example/`). An administrator sees, by default, the parts whose data does not come yet filled with
+made-up data: complaints, 2GIS review texts, tasks, saved sales, «Прослушка», «Прибыльность», «Мерч» and a WhatsApp chat. Every
+such place carries the chip «пример». The examples are computed in the browser from the pharmacies on the screen, the same for a
+pharmacy everywhere; actions on them stay in the browser and never reach the server. The switch «Показ с примерами» in the menu
+turns them off; managers and division heads never get them (`useShow` asks for `me.admin`). Who deals with a complaint is in
+`duty.ts` and follows `KabinetNotices`: the manager, the division head after 24 h, the director after 48 h; an urgent one goes to
+the first two at once and to the director when nobody took it for 3 h.
+
 The page of a task's receiver is `/kabinet/t/<token>`. Local: `npx vite --config vite.kabinet.config.ts`.

@@ -2,20 +2,23 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
-import { makeLink, useContacts, useNotices, useSetPhone, useWantWhatsapp, useWhatsapp, type Contact, type Me, type Notice, type Whatsapp } from '../api'
+import { makeLink, useContacts, useNotices, useSetPhone, useShow, useWantWhatsapp, useWhatsapp, type Contact, type Me, type Notice, type Whatsapp } from '../api'
 import { phone, plural, when } from '../format'
 import { Title } from '../parts'
 import { problem } from '../session'
 import { Empty, Failed, Sheet, Skeleton, Tabs, useTell } from '../ui'
+import { ChatExample } from './ChatExample'
 
 type Tab = 'messages' | 'phones'
 const STATUS: Record<Notice['status'], string> = { held: 'не отправлено, тестовый режим или нет телефона', queued: 'ждёт отправки', sending: 'отправляется', sent: 'отправлено', failed: 'не ушло' }
 
 export function Messages({ me }: { me: Me }) {
   const [tab, setTab] = useState<Tab>('messages')
+  const show = useShow()
   return (
     <>
       <Title help="messages">WhatsApp</Title>
+      {show.on && <ChatExample />}
       <Connection />
       <Tabs label="Что показать" value={tab} pick={setTab} options={[{ id: 'messages', title: 'Сообщения' }, { id: 'phones', title: 'Телефоны' }]} />
       {tab === 'messages' ? <NoticeList /> : <Phones me={me} />}

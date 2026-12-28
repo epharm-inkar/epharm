@@ -7,12 +7,16 @@ import { Go, useGo } from './nav'
 import { sortBy, type Sort } from './sort'
 import { Empty, Sheet, SortHead } from './ui'
 
-export function Title({ children, help, action }: { children: ReactNode; help: HelpId; action?: ReactNode }) {
+/** Beside anything made up for the show. */
+export const Example = () => <span className="chip" title="Данные придуманы для показа">пример</span>
+
+export function Title({ children, help, action, example }: { children: ReactNode; help: HelpId; action?: ReactNode; example?: boolean }) {
   const [open, setOpen] = useState(false)
   const h = HELP[help]
   return (
     <div className="title">
       <h1>{children}</h1>
+      {example && <Example />}
       <button className="ask" onClick={() => setOpen(true)} aria-label="Что на этой странице"><CircleHelp size={24} aria-hidden="true" /></button>
       {action && <span className="title-action">{action}</span>}
       {open && (
@@ -38,6 +42,11 @@ export function Looks<T extends string>({ value, pick, options }: { value: T; pi
   )
 }
 
+/** One subject: its figure, and under it only what has to be done. */
+export function Tile({ to, title, value, unit, bad, children }: { to: string; title: ReactNode; value: ReactNode; unit?: string; bad?: boolean; children: ReactNode }) {
+  return <li><Go to={to}><span className="tile-title">{title}</span><b className={bad ? 'bad' : ''}>{value}{unit && <i>{unit}</i>}</b><span className="tile-text">{children}</span></Go></li>
+}
+
 export function Meter({ part, whole, half = 0 }: { part: number; whole: number; half?: number }) {
   const pct = (n: number) => `${whole > 0 ? (n / whole) * 100 : 0}%`
   return <span className="progress" aria-hidden="true"><i style={{ width: pct(part) }} />{half > 0 && <i className="half" style={{ width: pct(half) }} />}</span>
@@ -58,6 +67,13 @@ export interface Column<T> {
 }
 
 const PAGE = 40
+/** A long list starts with its first rows; one button shows all of it. */
+export function useAll(total: number, first = PAGE) {
+  const [open, setOpen] = useState(false)
+  return { n: open ? total : first, show: () => setOpen(true) }
+}
+export const AllButton = ({ all, total }: { all: { n: number; show: () => void }; total: number }) =>
+  total > all.n ? <button className="btn more" onClick={all.show}>Показать все {total}</button> : null
 
 export function DataTable<T>({ rows, columns, name, keyOf, to, sort, setSort, total, empty = 'Ничего не нашлось' }: {
   rows: T[]
@@ -71,7 +87,7 @@ export function DataTable<T>({ rows, columns, name, keyOf, to, sort, setSort, to
   empty?: string
 }) {
   const go = useGo()
-  const [shown, setShown] = useState(PAGE)
+  const all = useAll(rows.length)
   if (!rows.length) return <Empty title={empty} />
   const value = (row: T, key: string) => (key === 'name' ? name.value(row) : (columns.find((c) => c.id === key)?.value(row) ?? null))
   const list = sortBy(rows, sort, value)
@@ -83,7 +99,7 @@ export function DataTable<T>({ rows, columns, name, keyOf, to, sort, setSort, to
           setSort(key ? { key, dir: dir === 'asc' ? 'asc' : 'desc' } : null)
         }}>
           <option value="">как в списке</option>
-          {columns.flatMap((c) => [
+          {columns.filter((c) => c.title).flatMap((c) => [
             <option key={`${c.id}d`} value={`${c.id}.desc`}>{c.title}: сначала больше</option>,
             <option key={`${c.id}a`} value={`${c.id}.asc`}>{c.title}: сначала меньше</option>,
           ])}
@@ -96,7 +112,7 @@ export function DataTable<T>({ rows, columns, name, keyOf, to, sort, setSort, to
             {columns.map((c) => <SortHead key={c.id} id={c.id} sort={sort} set={setSort} first={c.first} className={c.left ? undefined : 'r'}>{c.title}</SortHead>)}
           </tr></thead>
           <tbody>
-            {list.slice(0, shown).map((row) => {
+            {list.slice(0, all.n).map((row) => {
               const href = to?.(row)
               return (
                 <tr key={keyOf(row)} className={href ? 'open' : undefined} onClick={href ? (e) => { if (!(e.target as HTMLElement).closest('a,button')) go(href) } : undefined}>
@@ -111,7 +127,7 @@ export function DataTable<T>({ rows, columns, name, keyOf, to, sort, setSort, to
           )}
         </table>
       </div>
-      {list.length > shown && <button className="btn more" onClick={() => setShown((n) => n + PAGE)}>Показать ещё {Math.min(PAGE, list.length - shown)}</button>}
+      <AllButton all={all} total={list.length} />
     </>
   )
 }
@@ -129,7 +145,7 @@ export interface Bar {
 
 /** Horizontal bars from the largest down; a value below zero goes to the left of the line. */
 export function Compare({ bars, bad, average }: { bars: Bar[]; bad?: boolean; average?: { value: number; text: string } }) {
-  const [shown, setShown] = useState(20)
+  const all = useAll(bars.length, 20)
   if (!bars.length) return <Empty title="Сравнивать нечего" />
   const values = bars.map((b) => b.value ?? 0)
   const low = Math.min(0, ...values)
@@ -139,7 +155,7 @@ export function Compare({ bars, bad, average }: { bars: Bar[]; bad?: boolean; av
     <div className="compare">
       {average && <p className="average"><i aria-hidden="true" />{average.text}</p>}
       <ul>
-        {bars.slice(0, shown).map((b) => {
+        {bars.slice(0, all.n).map((b) => {
           const v = b.value ?? 0
           const inside = (
             <>
@@ -155,7 +171,7 @@ export function Compare({ bars, bad, average }: { bars: Bar[]; bad?: boolean; av
           return <li key={b.id}>{b.to ? <Go to={b.to}>{inside}</Go> : <span className="line">{inside}</span>}</li>
         })}
       </ul>
-      {bars.length > shown && <button className="btn more" onClick={() => setShown((n) => n + 40)}>Показать ещё {Math.min(40, bars.length - shown)}</button>}
+      <AllButton all={all} total={bars.length} />
     </div>
   )
 }

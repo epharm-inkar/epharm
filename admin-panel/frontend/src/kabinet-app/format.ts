@@ -31,6 +31,9 @@ export const share = (part: number, whole: number): number | null => (whole > 0 
 export const percent = (v: number | null) => (v === null ? '—' : `${v}%`)
 export const stars = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(1).replace('.', ','))
 
+/** «Магний B6, Кальций» inside a sentence: «магний B6, кальций». */
+export const inWords = (names: string[]) => names.map((m) => m.charAt(0).toLowerCase() + m.slice(1)).join(', ')
+
 export function plural(n: number, one: string, few: string, many: string): string {
   const d = Math.abs(n) % 100
   const u = d % 10

@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import type { Pharmacy } from './api'
+import type { Complaint, Overview, Pharmacy } from './api'
+import { dutyOf } from './duty'
 import { addDays, change, glue, money, period, phone, plural, signed, when } from './format'
-import { exampleOrders } from './example'
+import { isExample } from './example/base'
+import { exampleComplaints } from './example/complaints'
+import { heardIn, lostByDay, talksIn, wantedIn } from './example/listen'
+import { shelvesIn } from './example/merch'
+import { exampleOrders } from './example/orders'
+import { withExamples } from './example/overview'
+import { earnedIn, sumOf } from './example/profit'
+import { exampleReviewsPage } from './example/reviews'
+import { exampleTasks } from './example/tasks'
 import { headOf, rowsOf, total } from './groups'
 import { groupBy } from './levels'
 import { parseView, viewKey, withView } from './nav'
@@ -92,5 +101,61 @@ describe('whose eyes the page is seen with', () => {
     expect(withView('voice?tab=rating', 'division:4')).toBe('/voice?tab=rating&as=division%3A4')
     expect(withView('network?as=manager%3AX', 'division:4')).toBe('/network?as=manager%3AX')
     expect(withView('', null)).toBe('/')
+  })
+})
+
+describe('who deals with a complaint', () => {
+  const complaint = (hours: number, urgent: boolean, status: Complaint['signal']['status'] = 'new') =>
+    ({ signal: { id: 'x', status, profileId: 1 }, hours, urgent, division: 4, manager: 'Ким Н. А.' }) as unknown as Complaint
+  const now = (hours: number, urgent = false, status?: Complaint['signal']['status']) => dutyOf(complaint(hours, urgent, status)).now?.role
+
+  it('the manager first, the head after a day, the director after two', () => {
+    expect([1, 23, 24, 47, 48, 900].map((h) => now(h))).toEqual(['manager', 'manager', 'division', 'division', 'director', 'director'])
+    expect(dutyOf(complaint(20, false)).next).toMatchObject({ hours: 4, step: { role: 'division' } })
+  })
+  it('an urgent one that nobody took goes to the director after three hours', () => {
+    expect(now(1, true)).not.toBe('director')
+    expect(now(3, true)).toBe('director')
+  })
+  it('nobody has to do anything with a closed one', () => expect(now(90, false, 'resolved')).toBeUndefined())
+})
+
+describe('the examples of the show', () => {
+  const list = Array.from({ length: 90 }, (_, i) => pharmacy(i + 1, (i % 9) + 1, `МАС ${i % 30}`, 2_000_000 + i * 50_000, 2_000_000, 4))
+  const some = list.slice(10, 20)
+  const inside = (ids: (number | null | undefined)[]) => ids.every((id) => id != null && id >= 11 && id <= 20)
+
+  it('stay inside the pharmacies on the screen and are marked as examples', () => {
+    const complaints = exampleComplaints(some)
+    expect(inside(complaints.map((c) => c.signal.profileId))).toBe(true)
+    expect(complaints.every((c) => isExample(c.signal.id))).toBe(true)
+    expect(inside(talksIn(some).map((t) => t.profileId))).toBe(true)
+    expect(inside(shelvesIn(some).map((s) => s.profileId))).toBe(true)
+    expect(exampleTasks(list).every((t) => isExample(t.id))).toBe(true)
+  })
+  it('a pharmacy says the same in the network and on its own page', () => {
+    expect(heardIn(list).find((h) => h.profileId === 12)).toEqual(heardIn([list[11]])[0])
+    expect(earnedIn(list).find((h) => h.profileId === 12)).toEqual(earnedIn([list[11]])[0])
+    expect(shelvesIn(list).find((h) => h.profileId === 12)).toEqual(shelvesIn([list[11]])[0])
+  })
+  it('the parts add up to the figure above them', () => {
+    const heard = heardIn(list)
+    const lost = heard.reduce((a, h) => a + h.lost, 0)
+    const near = (sum: number) => expect(Math.abs(sum / lost - 1)).toBeLessThan(0.02)
+    near(lostByDay(heard).reduce((a, d) => a + d.lost, 0))
+    near(wantedIn(heard).reduce((a, w) => a + w.lost, 0))
+    const e = earnedIn(list)
+    expect(sumOf(e, 'margin') - sumOf(e, 'rent') - sumOf(e, 'wages') - sumOf(e, 'other')).toBeCloseTo(sumOf(e, 'profit'), -2)
+  })
+  it('the reviews keep to the real figures of 2GIS', () => {
+    const page = exampleReviewsPage(list, 'waiting')
+    expect(page.summary).toMatchObject({ month: 180, bad: 90 })
+    expect(page.waiting).toBeLessThanOrEqual(90)
+  })
+  it('only complaints and tasks of the first page change', () => {
+    const d = { pharmacies: list, openComplaints: 0, totals: { amount: 5 } } as unknown as Overview
+    const shown = withExamples(d)
+    expect(shown.openComplaints).toBe(shown.pharmacies.reduce((a, p) => a + p.openComplaints, 0))
+    expect(shown.pharmacies.map((p) => p.figures)).toEqual(list.map((p) => p.figures))
   })
 })

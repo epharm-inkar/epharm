@@ -1,16 +1,20 @@
 // Complaints of the site's bot and reviews of 2GIS. A complaint is closed only with what was done about it.
 
 import { useState } from 'react'
-import { Columns3, List, ChartNoAxesColumn, Table2 } from 'lucide-react'
+import { Columns3, List, ChartNoAxesColumn, Table2, Users } from 'lucide-react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import {
-  useComplaintChange, useComplaints, useOverview, useReviewDraft, useReviewReply, useReviews, useTasks,
-  type Complaint, type Me, type Pharmacy, type Review, type View,
+  useComplaintChange, useComplaints, useOverview, usePeople, useReviewDispute, useReviewDraft, useReviewReply, useReviews, useShow, useTasks,
+  type Complaint, type Me, type People, type Pharmacy, type Place, type Review, type Reviews, type View,
 } from '../api'
-import { ago, glue, percent, share, stars, when } from '../format'
+import { DUTY_TITLE, DUTY_TO, dutyOf, type DutyRole } from '../duty'
+import { Disputed, DisputeSheet } from './Dispute'
+import { isExample } from '../example/base'
+import { ago, count, glue, percent, plural, share, stars, when } from '../format'
 import { placeOf } from '../groups'
+import { groupBy, LEVEL_TITLE, levelsOf, type Group } from '../levels'
 import { Go, useParam, useSort } from '../nav'
-import { Board, Compare, DataTable, Looks, Title, type Column } from '../parts'
+import { AllButton, Board, Compare, DataTable, Looks, Title, useAll, type Column } from '../parts'
 import { problem } from '../session'
 import { Empty, Failed, Sheet, Skeleton, Stars, Tabs, useTell } from '../ui'
 import { TaskLine } from './Tasks'
@@ -22,12 +26,13 @@ type Section = 'complaints' | 'reviews' | 'rating'
 export function Voice({ view, me }: { view: View; me: Me }) {
   const [sp, setSp] = useSearchParams()
   const complaints = useComplaints(view)
+  const show = useShow()
   const tab: Section = sp.get('tab') === 'reviews' ? 'reviews' : sp.get('tab') === 'rating' ? 'rating' : 'complaints'
   const open = complaints.data?.filter((c) => c.signal.status !== 'resolved').length
   const pick = (id: Section) => setSp((p) => { p.set('tab', id); return p }, { replace: true })
   return (
     <>
-      <Title help="voice">Отзывы и жалобы</Title>
+      <Title help="voice" example={show.on && tab !== 'rating'}>Отзывы и жалобы</Title>
       <Tabs label="Что показать" value={tab} pick={pick} options={[{ id: 'complaints', title: 'Жалобы', count: open }, { id: 'reviews', title: 'Отзывы 2ГИС' }, { id: 'rating', title: 'Рейтинг аптек' }]} />
       {tab === 'complaints' && <Complaints view={view} me={me} />}
       {tab === 'reviews' && <ReviewList view={view} me={me} />}
@@ -36,35 +41,124 @@ export function Voice({ view, me }: { view: View; me: Me }) {
   )
 }
 
-const LOOKS = ['list', 'board'] as const
+const LOOKS = ['list', 'board', 'people'] as const
+const WHOSE = ['all', 'manager', 'division', 'director'] as const
 
 function Complaints({ view, me }: { view: View; me: Me }) {
   const q = useComplaints(view)
+  const people = usePeople()
+  const show = useShow()
   const [look, setLook] = useParam('look', LOOKS, 'list')
+  const [whose, setWhose] = useParam('whose', WHOSE, 'all')
+  const [sort, setSort] = useSort()
   const [sp, setSp] = useSearchParams()
   const state = sp.get('state') ?? 'open'
   if (q.isPending) return <Skeleton />
   if (q.isError) return <Failed error={q.error} again={() => void q.refetch()} />
+  const first = (a: Complaint, b: Complaint) => Number(b.urgent) - Number(a.urgent) || b.hours - a.hours
   const is = (c: Complaint) => (state === 'open' ? c.signal.status !== 'resolved' : c.signal.status === state)
-  const list = q.data.filter(is).sort((a, b) => Number(b.urgent) - Number(a.urgent))
+  const turn = (c: Complaint) => dutyOf(c, people.data).now?.role
+  const inState = q.data.filter(is)
+  const list = inState.filter((c) => whose === 'all' || turn(c) === whose).sort(first)
   const n = (s: string) => q.data.filter((c) => c.signal.status === s).length
-  const card = (c: Complaint) => ({ id: c.signal.id, to: `voice/${c.signal.id}`, urgent: c.urgent && c.signal.status !== 'resolved', title: c.signal.topic || 'Жалоба', text: `${placeName(c)}. ${c.signal.status === 'resolved' ? 'Закрыта' : `Ждёт ${ago(c.hours)}`}`, note: <span className="clip">{c.signal.text}</span> })
-  const column = (s: string) => q.data.filter((c) => c.signal.status === s).sort((a, b) => Number(b.urgent) - Number(a.urgent)).map(card)
+  const card = (c: Complaint) => ({ id: c.signal.id, to: `voice/${c.signal.id}`, urgent: c.urgent && c.signal.status !== 'resolved', title: c.signal.topic || 'Жалоба', text: `${placeName(c)}. ${c.signal.status === 'resolved' ? 'Закрыта' : `Ждёт ${ago(c.hours)}`}`, note: <small>{c.signal.status === 'resolved' ? <span className="clip">{c.signal.resolution}</span> : <Turn c={c} people={people.data} />}</small> })
+  const column = (s: string) => q.data.filter((c) => c.signal.status === s).sort(first).map(card)
   return (
     <>
-      {me.admin && !me.bridge && <p className="panel notice"><b>Новые жалобы из бота сюда пока не приходят.</b> Ниже те, что внесли раньше. Чтобы бот передавал их сам, нужен общий ключ бота и кабинета.</p>}
+      {me.admin && !me.bridge && !show.on && <p className="panel notice"><b>Новые жалобы из бота сюда пока не приходят.</b> Ниже те, что внесли раньше. Чтобы бот передавал их сам, нужен общий ключ бота и кабинета.</p>}
+      <p className="muted ladder">Сначала разбирает <b>МАС</b> аптеки. Не закрыл за сутки: подключается <b>дивизионер</b>, за двое суток: <b>директор</b>. Срочную сразу видят МАС и дивизионер, через 3 часа без ответа директор.</p>
       <div className="tools">
         {look === 'list' && <Tabs label="Состояние" value={state} pick={(id) => setSp((p) => { p.set('state', id); return p }, { replace: true })} options={[
-          { id: 'open', title: 'Открытые', count: n('new') + n('in_work') }, { id: 'new', title: 'Новые' }, { id: 'in_work', title: 'В работе' }, { id: 'resolved', title: 'Закрытые' },
+          { id: 'open', title: 'Открытые', count: n('new') + n('in_work') }, { id: 'new', title: 'Новые', count: n('new') }, { id: 'in_work', title: 'В работе', count: n('in_work') }, { id: 'resolved', title: 'Закрытые' },
         ]} />}
-        <Looks value={look} pick={setLook} options={[{ id: 'list', title: 'Список', icon: List }, { id: 'board', title: 'По этапам', icon: Columns3 }]} />
+        {look === 'list' && state !== 'resolved' && <label className="pick">Чья очередь
+          <select className="field" value={whose} onChange={(e) => setWhose(e.target.value as (typeof WHOSE)[number])}>
+            <option value="all">все</option>
+            {(['manager', 'division', 'director'] as DutyRole[]).map((d) => <option key={d} value={d}>{DUTY_TITLE[d]}: {inState.filter((c) => turn(c) === d).length}</option>)}
+          </select>
+        </label>}
+        <Looks value={look} pick={setLook} options={[{ id: 'list', title: 'Список', icon: List }, { id: 'board', title: 'По этапам', icon: Columns3 }, { id: 'people', title: 'По людям', icon: Users }]} />
       </div>
-      {look === 'board' ? <Board columns={[
+      {look === 'people' ? <ByPeople list={q.data} view={view} places={people.data?.pharmacies ?? []} /> : look === 'board' ? <Board columns={[
         { id: 'new', title: 'Новые', bad: true, none: 'Новых нет', cards: column('new') }, { id: 'in_work', title: 'В работе', none: 'Никто не взял', cards: column('in_work') }, { id: 'resolved', title: 'Закрыты', none: 'Пока ни одной', cards: column('resolved') },
-      ]} /> : list.length ? <ul className="panel list">{list.map((c) => <ComplaintLine key={c.signal.id} c={c} />)}</ul> : (
+      ]} /> : list.length ? (
+        <div className="panel"><DataTable
+          rows={list} columns={complaintColumns(people.data, state === 'resolved')} keyOf={(c) => c.signal.id} to={(c) => `voice/${c.signal.id}`} sort={sort} setSort={setSort}
+          name={{ title: 'Жалоба', value: (c) => c.signal.topic, show: (c) => <><b className={c.urgent && c.signal.status !== 'resolved' ? 'bad' : ''}>{c.signal.topic || 'Жалоба'}{c.urgent && c.signal.status !== 'resolved' ? ', срочная' : ''}</b><small className="clip">{c.signal.text}</small></> }}
+        /></div>
+      ) : (
         <Empty title={state === 'resolved' ? 'Закрытых жалоб пока нет' : 'Жалоб нет'}><p>Сюда попадает всё, на что покупатель пожаловался боту на сайте или в Instagram.</p></Empty>
       )}
     </>
+  )
+}
+
+const headName = (c: Complaint, people?: People) => (c.division === null ? '' : people?.divisions.find((d) => d.number === c.division)?.director || `дивизион ${c.division}`)
+
+function complaintColumns(people: People | undefined, closed: boolean): Column<Complaint>[] {
+  return [
+    { id: 'place', title: 'Аптека', left: true, value: (c) => c.signal.profileId, show: (c) => (c.signal.profileId ? <span className="two-lines">№ {c.signal.profileId}<small>{c.signal.place.split(',')[0]}</small></span> : 'не указана') },
+    { id: 'manager', title: 'МАС', left: true, first: 'asc', value: (c) => c.manager || null, show: (c) => glue(c.manager) || '—' },
+    { id: 'division', title: 'Дивизионер', left: true, first: 'asc', value: (c) => headName(c, people) || null, show: (c) => headName(c, people) || '—' },
+    { id: 'pharmacist', title: 'Кто был на кассе', label: 'На кассе', left: true, first: 'asc', value: (c) => c.pharmacist ?? null, show: (c) => c.pharmacist ?? '—' },
+    ...(closed ? [{ id: 'done', title: 'Что сделали', left: true, value: (c: Complaint) => c.signal.resolution, show: (c: Complaint) => <span className="clip">{c.signal.resolution || '—'}</span> }] : [
+      { id: 'turn', title: 'Сейчас разбирает', label: 'Разбирает', left: true, value: (c: Complaint) => dutyOf(c, people).now?.from ?? null, show: (c: Complaint) => <Turn c={c} people={people} /> },
+      { id: 'hours', title: 'Ждёт', value: (c: Complaint) => c.hours, show: (c: Complaint) => <span className={c.hours >= 24 ? 'bad' : ''}>{ago(c.hours)}</span> },
+    ]),
+  ]
+}
+
+/** Whose turn it is and when the next one joins. */
+function Turn({ c, people }: { c: Complaint; people?: People }) {
+  const d = dutyOf(c, people)
+  if (!d.now) return null
+  return <span className="two-lines"><span><i className={`turn ${d.now.role}`} />{DUTY_TITLE[d.now.role]}{c.signal.status === 'in_work' ? ', в работе' : ''}</span>{d.next && <small>{ago(d.next.hours)}, потом {DUTY_TO[d.next.step.role]}</small>}</span>
+}
+
+type Told = Place & { c: Complaint }
+function ByPeople({ list, view, places }: { list: Complaint[]; view: View; places: Place[] }) {
+  const levels = levelsOf(view)
+  const [by, setBy] = useParam('by', levels, levels[0])
+  const [sort, setSort] = useSort()
+  const at = new Map(places.map((p) => [p.profileId, p]))
+  const told = list.flatMap((c): Told[] => { const p = at.get(c.signal.profileId ?? 0); return p ? [{ ...p, c }] : [] })
+  const n = (g: Group<Told>, is: (c: Complaint) => boolean) => g.list.filter((x) => is(x.c)).length
+  const open = (c: Complaint) => c.signal.status !== 'resolved'
+  const figure = (id: string, title: string, is: (c: Complaint) => boolean, bad?: boolean): Column<Group<Told>> => ({ id, title, value: (g) => n(g, is), show: (g) => { const v = n(g, is); return <span className={bad && v ? 'bad' : ''}>{v}</span> }, none: (g) => !n(g, is) })
+  const rows = groupBy(told, by).sort((a, b) => n(b, open) - n(a, open))
+  return (
+    <>
+      {levels.length > 1 && <Tabs label="По кому" value={by} pick={setBy} options={levels.map((l) => ({ id: l, title: LEVEL_TITLE[l] }))} />}
+      <div className="panel"><DataTable
+        rows={rows} keyOf={(g) => g.id} to={(g) => (by === 'pharmacy' ? g.to : `voice${g.to}`)} sort={sort} setSort={setSort} empty="Жалоб нет"
+        columns={[
+          figure('open', 'Открытые', open), figure('urgent', 'Срочные', (c) => open(c) && c.urgent, true), figure('new', 'Никто не взял', (c) => c.signal.status === 'new'),
+          figure('long', 'Дольше суток', (c) => open(c) && c.hours >= 24, true), figure('done', 'Закрыли', (c) => !open(c)),
+        ]}
+        name={{ title: by === 'pharmacy' ? 'Аптека' : 'Кто', value: (g) => g.title, show: (g) => <><b>{g.title}</b><small>{g.sub}</small></> }}
+      /></div>
+    </>
+  )
+}
+
+/** Everyone who answers for the pharmacy, with the hour each of them joins. */
+function Chain({ c, people }: { c: Complaint; people?: People }) {
+  const d = dutyOf(c, people)
+  return (
+    <ol className="chain" aria-label="Кто отвечает">
+      <li><small>Был на кассе</small><b>{c.pharmacist ?? 'не указан'}</b><span>объясняет, что случилось</span></li>
+      {d.steps.map((s, i) => {
+        const now = d.now === s
+        const told = c.hours >= s.from
+        const before = d.now !== null && i < d.steps.indexOf(d.now)
+        return (
+          <li key={s.role} className={now ? 'now' : ''} aria-current={now ? 'step' : undefined}>
+            <small>{DUTY_TITLE[s.role]}</small><b>{glue(s.name)}</b>
+            <span>{c.signal.status === 'resolved' ? (s.role === 'manager' ? 'отвечает за аптеку' : 'помощь не понадобилась') : now ? (c.signal.status === 'in_work' ? 'разбирает сейчас' : 'должен взять сейчас') : before ? 'не закрыл вовремя' : told ? (s.role === 'director' ? 'пока не нужен: жалобу взяли' : 'уже знает') : `подключится через ${ago(Math.max(1, Math.ceil(s.from - c.hours)))}`}</span>
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
@@ -88,6 +182,7 @@ export function ComplaintPage({ view }: { view: View }) {
   const { id } = useParams()
   const q = useComplaints(view)
   const tasks = useTasks(view)
+  const people = usePeople()
   const change = useComplaintChange(view)
   const tell = useTell()
   const [closing, setClosing] = useState(false)
@@ -114,11 +209,12 @@ export function ComplaintPage({ view }: { view: View }) {
   return (
     <>
       <Go to="voice" className="link back">Все жалобы</Go>
-      <h1>{s.topic || 'Жалоба'}</h1>
+      <Title help="voice" example={isExample(s.id)}>{s.topic || 'Жалоба'}</Title>
       <p className="muted lead">
-        {s.profileId ? <Go to={`pharmacy/${s.profileId}`}>Аптека № {s.profileId}</Go> : 'Аптека не указана'}{s.place ? `, ${s.place}` : ''}. {c.manager ? `МАС ${c.manager} ` : ''}Пришла {when(s.receivedAt)}, {SOURCE[s.source] ?? s.source}.
+        {s.profileId ? <Go to={`pharmacy/${s.profileId}`}>Аптека № {s.profileId}</Go> : 'Аптека не указана'}{s.place ? `, ${s.place}` : ''}. Пришла {when(s.receivedAt)}, {SOURCE[s.source] ?? s.source}.
       </p>
       {c.urgent && s.status !== 'resolved' && <p className="bad strong">Срочная: здоровье, срок годности или обращение в органы.</p>}
+      <Chain c={c} people={people.data} />
       <blockquote>{s.text}</blockquote>
       <p><b>{STATE[s.status]}</b>{s.status === 'resolved' && s.resolution ? `. ${s.resolution}` : ''}</p>
       {error && !closing && <p className="bad" role="alert">{error}</p>}
@@ -155,6 +251,8 @@ function ReviewList({ view, me }: { view: View; me: Me }) {
   const [sp, setSp] = useSearchParams()
   const filter = sp.get('reviews') ?? 'waiting'
   const q = useReviews(view, filter)
+  const all = useAll(q.data?.items.length ?? 0, 20)
+  const topic = sp.get('topic') ?? ''
   if (q.isPending) return <Skeleton />
   if (q.isError) return <Failed error={q.error} again={() => void q.refetch()} />
   const d = q.data
@@ -166,17 +264,38 @@ function ReviewList({ view, me }: { view: View; me: Me }) {
       </Empty>
     )
   }
+  const items = topic ? d.items.filter((r) => r.topics.includes(topic)) : d.items
   return (
     <>
+      {d.summary && <Summary s={d.summary} topic={topic} pick={(t) => setSp((p) => { if (t) { p.set('topic', t); p.set('reviews', 'negative') } else p.delete('topic'); return p }, { replace: true })} />}
       <div className="tools">
-        <Tabs label="Какие отзывы" value={filter} pick={(id) => setSp((p) => { p.set('reviews', id); return p }, { replace: true })} options={[{ id: 'waiting', title: 'Ждут ответа', count: d.waiting }, { id: 'negative', title: 'Плохие' }, { id: 'all', title: 'Все' }]} />
+        <Tabs label="Какие отзывы" value={filter} pick={(id) => setSp((p) => { p.set('reviews', id); p.delete('topic'); return p }, { replace: true })} options={[{ id: 'waiting', title: 'Ждут ответа', count: d.waiting }, { id: 'negative', title: 'Плохие' }, { id: 'all', title: 'Все' }]} />
       </div>
       {d.status.error && <p className="bad">Новые отзывы сейчас не читаются: {d.status.error}.</p>}
-      {d.items.length === 0 ? <Empty title={filter === 'waiting' ? 'На все плохие отзывы ответили' : 'Отзывов нет'} /> : (
-        <ul className="reviews">{d.items.map((r) => <ReviewCard key={`${r.id}${r.draft}`} r={r} view={view} me={me} />)}</ul>
+      {items.length === 0 ? <Empty title={filter === 'waiting' ? 'На все плохие отзывы ответили' : 'Отзывов нет'} /> : (
+        <ul className="reviews">{items.slice(0, all.n).map((r) => <ReviewCard key={`${r.id}${r.draft}`} r={r} view={view} me={me} />)}</ul>
       )}
+      <AllButton all={all} total={items.length} />
       {d.total > d.items.length && <p className="muted">Показаны последние {d.items.length} из {d.total}.</p>}
     </>
+  )
+}
+
+function Summary({ s, topic, pick }: { s: NonNullable<Reviews['summary']>; topic: string; pick: (topic: string) => void }) {
+  const top = Math.max(1, ...s.topics.map((t) => t.count))
+  return (
+    <section className="panel review-sum" aria-label="Отзывы за месяц">
+      <ul className="facts">
+        <li><span><span>Отзывов за месяц</span><b>{count(s.month)}</b><small>плохих {count(s.bad)}</small></span></li>
+        <li><span><span>Ответили на плохие</span><b>{percent(share(s.answered, s.bad))}</b><small>{count(s.answered)} из {count(s.bad)}, обычно за {s.answerHours} часов</small></span></li>
+      </ul>
+      <div>
+        <h3>На что жалуются</h3>
+        <ul className="topics">{s.topics.map((t) => (
+          <li key={t.title}><button aria-pressed={topic === t.title} onClick={() => pick(topic === t.title ? '' : t.title)}><span>{t.title}</span><i style={{ width: `${(t.count / top) * 100}%` }} /><b className="num">{t.count}</b></button></li>
+        ))}</ul>
+      </div>
+    </section>
   )
 }
 
@@ -184,6 +303,8 @@ function ReviewCard({ r, view, me }: { r: Review; view: View; me: Me }) {
   const [text, setText] = useState(r.draft)
   const [writing, setWriting] = useState(Boolean(r.draft) && !r.answered)
   const [error, setError] = useState('')
+  const [disputing, setDisputing] = useState(false)
+  const dispute = useReviewDispute()
   const draft = useReviewDraft(view)
   const reply = useReviewReply(view)
   const tell = useTell()
@@ -200,7 +321,7 @@ function ReviewCard({ r, view, me }: { r: Review; view: View; me: Me }) {
     setError('')
     try {
       await reply.mutateAsync({ id: r.id, text })
-      tell('Ответ опубликован в 2ГИС')
+      tell(isExample(r.id) ? 'Ответ сохранён в примере, в 2ГИС ничего не ушло' : 'Ответ опубликован в 2ГИС')
     } catch (e) {
       setError(problem(e))
     }
@@ -208,23 +329,26 @@ function ReviewCard({ r, view, me }: { r: Review; view: View; me: Me }) {
   return (
     <li>
       <p className="review-head"><Stars value={r.rating} /> <b>{r.author || 'Без имени'}</b> <span className="muted">{when(r.createdAt)}</span></p>
-      <p className="muted">{r.profileId ? <Go to={`pharmacy/${r.profileId}`}>№ {r.profileId}</Go> : ''} {r.place}{r.manager ? `, МАС ${r.manager}` : ''}</p>
+      <p className="muted">{r.profileId ? <Go to={`pharmacy/${r.profileId}`}>№ {r.profileId}</Go> : ''} {r.place}{r.manager ? `. Отвечает МАС ${r.manager}` : ''}</p>
       <p className="review-text">{r.text || 'Только оценка, без текста.'}</p>
       {r.answered && r.answer && <p className="answer"><b>Наш ответ.</b> {r.answer}</p>}
+      {r.disputed && <Disputed reason={r.disputed} />}
       {!r.answered && writing && (
         <>
           <textarea className="field" rows={6} value={draft.isPending ? 'Пишу черновик…' : text} disabled={draft.isPending} onChange={(e) => setText(e.target.value)} aria-label="Ответ покупателю" maxLength={3000} />
-          {!me.delivery && <p className="muted">Тестовый режим: ответ в 2ГИС пока не уйдёт.</p>}
+          {!me.delivery && !isExample(r.id) && <p className="muted">Тестовый режим: ответ в 2ГИС пока не уйдёт.</p>}
         </>
       )}
       {error && <p className="bad" role="alert">{error}</p>}
       <div className="actions">
         {!r.answered && r.canReply && (writing
-          ? <><button className="btn main" disabled={!me.delivery || text.trim().length < 2 || reply.isPending || draft.isPending} onClick={() => void send()}>Опубликовать ответ</button><button className="btn" disabled={draft.isPending} onClick={() => void ask()}>Другой черновик</button></>
+          ? <><button className="btn main" disabled={(!me.delivery && !isExample(r.id)) || text.trim().length < 2 || reply.isPending || draft.isPending} onClick={() => void send()}>Опубликовать ответ</button><button className="btn" disabled={draft.isPending} onClick={() => void ask()}>Другой черновик</button></>
           : <button className="btn main" onClick={() => void ask()}>Подготовить ответ</button>)}
         {r.profileId && r.rating <= 2 && <Go to={`tasks/new?pharmacy=${r.profileId}&title=${encodeURIComponent('Разобрать отзыв в 2ГИС')}&body=${encodeURIComponent(r.text.slice(0, 600))}`} className="btn">Дать задание аптеке</Go>}
-        <a className="link" href={r.url} target="_blank" rel="noreferrer">Открыть в 2ГИС</a>
+        {isExample(r.id) && r.rating <= 2 && !r.disputed && <button className="btn" onClick={() => setDisputing(true)}>Оспорить</button>}
+        {r.url && <a className="link" href={r.url} target="_blank" rel="noreferrer">Открыть в 2ГИС</a>}
       </div>
+      {disputing && <DisputeSheet r={r} close={() => setDisputing(false)} send={(reason) => { dispute.mutate({ id: r.id, reason }); setDisputing(false); tell('Отмечено в примере, в 2ГИС ничего не ушло') }} />}
     </li>
   )
 }
@@ -235,6 +359,8 @@ function Ratings({ view }: { view: View }) {
   const q = useOverview(view)
   const [sort, setSort] = useSort()
   const [look, setLook] = useParam('look', RATING_LOOKS, 'table')
+  const levels = levelsOf(view)
+  const [by, setBy] = useParam('by', levels, levels[0])
   if (q.isPending) return <Skeleton />
   if (q.isError) return <Failed error={q.error} again={() => void q.refetch()} />
   const rows = q.data.pharmacies.filter((p) => p.rating).sort((a, b) => (a.rating?.rating ?? 9) - (b.rating?.rating ?? 9))
@@ -252,11 +378,12 @@ function Ratings({ view }: { view: View }) {
   return (
     <>
       <div className="tools">
-        <p className="muted">{q.data.ratingsAt ? `Прочитано из 2ГИС ${when(q.data.ratingsAt)}. ` : ''}Сначала самые низкие.{none ? ` Без карточки в 2ГИС: ${none} апт.` : ''}</p>
+        {levels.length > 1 && <Tabs label="По кому" value={by} pick={setBy} options={levels.map((l) => ({ id: l, title: LEVEL_TITLE[l] }))} />}
+        <p className="muted">{q.data.ratingsAt ? `Прочитано из 2ГИС ${when(q.data.ratingsAt)}. ` : ''}Сначала самые низкие.{none ? ` Без карточки: ${none} апт.` : ''}</p>
         <Looks value={look} pick={setLook} options={[{ id: 'table', title: 'Таблица', icon: Table2 }, { id: 'compare', title: 'Сравнение', icon: ChartNoAxesColumn }]} />
       </div>
       <div className="panel">
-        {look === 'compare' ? (
+        {by !== 'pharmacy' ? <RatingGroups groups={groupBy(rows, by)} look={look} mean={mean} /> : look === 'compare' ? (
           <Compare average={{ value: mean, text: `В среднем ${stars(mean)}` }} bars={rated.map((p) => ({ id: p.profileId, title: `№ ${p.profileId}`, sub: placeOf(p), value: p.rating?.rating ?? 0, text: stars(p.rating?.rating), to: `pharmacy/${p.profileId}` }))} />
         ) : (
           <DataTable rows={rows} columns={columns} keyOf={(p) => p.profileId} to={(p) => `pharmacy/${p.profileId}`} sort={sort} setSort={setSort} empty="Карточек в 2ГИС не нашли"
@@ -265,4 +392,22 @@ function Ratings({ view }: { view: View }) {
       </div>
     </>
   )
+}
+
+function RatingGroups({ groups, look, mean }: { groups: Group<Pharmacy>[]; look: (typeof RATING_LOOKS)[number]; mean: number }) {
+  const [sort, setSort] = useSort()
+  const add = (g: Group<Pharmacy>, pick: (r: NonNullable<Pharmacy['rating']>) => number) => g.list.reduce((a, p) => a + (p.rating ? pick(p.rating) : 0), 0)
+  const rating = (g: Group<Pharmacy>) => { const rated = g.list.filter((p) => p.rating?.rating != null); return rated.length ? add({ ...g, list: rated }, (r) => r.rating ?? 0) / rated.length : null }
+  const low = (g: Group<Pharmacy>) => g.list.filter((p) => p.rating?.rating != null && p.rating.rating < 3.5).length
+  const rows = [...groups].sort((a, b) => (rating(a) ?? 9) - (rating(b) ?? 9))
+  const to = (g: Group<Pharmacy>) => `voice?tab=rating${g.to.replace('?', '&')}`
+  if (look === 'compare') return <Compare average={{ value: mean, text: `В среднем ${stars(mean)}` }} bars={[...rows].reverse().map((g) => ({ id: g.id, title: g.title, sub: g.sub, value: rating(g), text: stars(rating(g)), to: to(g) }))} />
+  const columns: Column<Group<Pharmacy>>[] = [
+    { id: 'rating', title: 'Рейтинг', first: 'asc', value: rating, show: (g) => <b>{stars(rating(g))}</b> },
+    { id: 'low', title: 'Аптек ниже 3,5', label: 'Ниже 3,5', value: low, show: (g) => <span className={low(g) ? 'bad' : ''}>{low(g)} из {g.list.length}</span> },
+    { id: 'month', title: 'Плохих за месяц', label: 'За месяц', value: (g) => add(g, (r) => r.negativeMonth), show: (g) => `${add(g, (r) => r.negativeMonth)} из ${add(g, (r) => r.reviewsMonth)}` },
+    { id: 'year', title: 'Плохих за год', label: 'За год', value: (g) => share(add(g, (r) => r.negativeYear), add(g, (r) => r.reviewsYear)), show: (g) => percent(share(add(g, (r) => r.negativeYear), add(g, (r) => r.reviewsYear))) },
+    { id: 'count', title: 'Оценок всего', label: 'Оценок', value: (g) => add(g, (r) => r.ratingsCount), show: (g) => count(add(g, (r) => r.ratingsCount)) },
+  ]
+  return <DataTable rows={rows} columns={columns} keyOf={(g) => g.id} to={to} sort={sort} setSort={setSort} name={{ title: 'Кто', value: (g) => g.title, show: (g) => <><b>{g.title}</b><small>{g.sub}, {g.list.length} {plural(g.list.length, 'аптека', 'аптеки', 'аптек')}</small></> }} />
 }

@@ -1,7 +1,16 @@
 // Everything the cabinet asks the server for. Whose eyes the page is seen with goes with every request.
 
+import { useCallback } from 'react'
 import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { isExample, START } from './example/base'
+import { changeComplaint, exampleComplaints } from './example/complaints'
+import { exampleOrders } from './example/orders'
+import { withExamples } from './example/overview'
+import { answerReview, disputeReview, draftReview, exampleReviewsPage } from './example/reviews'
+import { cancelTask, checkTarget, exampleTasks, giveTask } from './example/tasks'
+import { inside } from './groups'
+import { touch, useShowState } from './show'
 
 export type Role = 'director' | 'division' | 'manager' | 'pharmacy'
 export interface View {
@@ -259,6 +268,8 @@ export interface Complaint {
   division: number | null
   hours: number
   tasks: string[]
+  /** Who stood at the till, where that is known. */
+  pharmacist?: string
 }
 export interface Review {
   id: string
@@ -269,6 +280,8 @@ export interface Review {
   rating: number
   text: string
   topics: string[]
+  /** An example only: a complaint about the review sent to 2GIS, with its reason. */
+  disputed?: string
   createdAt: string
   answered: boolean
   answer: string
@@ -281,6 +294,7 @@ export interface Reviews {
   total: number
   waiting: number
   items: Review[]
+  summary?: { month: number; bad: number; answered: number; answerHours: number; topics: { title: string; count: number }[] }
 }
 export type Executor = 'pharmacy' | 'pharmacist' | 'manager' | 'division'
 export type Repeat = 'none' | 'weekly' | 'monthly'
@@ -390,13 +404,30 @@ const key = (v: View) => `${v.role}:${v.id ?? ''}`
 
 export const useMe = () =>
   useQuery({ queryKey: ['me'], queryFn: () => api.get<Me>(`${BASE}/me`).then((r) => r.data), retry: false, staleTime: 5 * 60_000 })
-export const usePeople = () =>
-  useQuery({ queryKey: ['people'], queryFn: () => api.get<People>(`${BASE}/people`).then((r) => r.data), staleTime: 30 * 60_000 })
-export const useOverview = (v: View) =>
-  useQuery({
-    queryKey: ['overview', key(v)],
-    queryFn: () => api.get<Overview>(`${BASE}/overview`, { params: who(v), timeout: SLOW }).then((r) => r.data),
-  })
+const peopleQuery = { queryKey: ['people'], queryFn: () => api.get<People>(`${BASE}/people`).then((r) => r.data), staleTime: 30 * 60_000 }
+export const usePeople = () => useQuery(peopleQuery)
+
+/** Whether the parts without a source are shown on made-up data. Only an administrator may ever see them. */
+export function useShow(): { on: boolean; version: number } {
+  const me = useMe()
+  const { on, version } = useShowState()
+  return { on: on && me.data?.admin === true, version }
+}
+const placesOf = (client: QueryClient, v: View) => client.ensureQueryData(peopleQuery).then((p) => p.pharmacies.filter(inside(v)))
+/** The key of a list that may be an example: after a change of an example it is made anew. */
+const shown = (show: { on: boolean; version: number }) => (show.on ? ['example', show.version] : [])
+
+const overviewQuery = (v: View) => ({
+  queryKey: ['overview', key(v)],
+  queryFn: () => api.get<Overview>(`${BASE}/overview`, { params: who(v), timeout: SLOW }).then((r) => r.data),
+})
+export function useOverview(v: View) {
+  const { on, version } = useShow()
+  // `version` is what makes the examples be counted again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const select = useCallback((d: Overview) => (on ? withExamples(d) : d), [on, version])
+  return useQuery({ ...overviewQuery(v), select })
+}
 export const useReport = (v: View) =>
   useQuery({
     queryKey: ['report', key(v)],
@@ -422,20 +453,37 @@ export const usePharmacists = (v: View, enabled = true) =>
     queryFn: () => api.get<Pharmacists>(`${BASE}/pharmacists`, { params: who(v), timeout: SLOW }).then((r) => r.data),
     staleTime: 5 * 60_000,
   })
-export const useRescues = (v: View, days: number) =>
-  useQuery({
-    queryKey: ['rescues', key(v), days],
-    queryFn: () => api.get<Rescues>(`${BASE}/rescues`, { params: { ...who(v), days } }).then((r) => r.data),
+export function useRescues(v: View, days: number) {
+  const show = useShow()
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: ['rescues', key(v), days, ...shown(show)],
+    queryFn: (): Promise<Rescues> => show.on
+      ? placesOf(client, v).then((places) => ({ connected: true, from: '', to: '', items: exampleOrders(places.filter((p) => p.manager), days, START) }))
+      : api.get<Rescues>(`${BASE}/rescues`, { params: { ...who(v), days } }).then((r) => r.data),
     placeholderData: keepPreviousData,
   })
-export const useComplaints = (v: View) =>
-  useQuery({ queryKey: ['complaints', key(v)], queryFn: () => api.get<Complaint[]>(`${BASE}/complaints`, { params: who(v) }).then((r) => r.data) })
-export const useReviews = (v: View, filter: string) =>
-  useQuery({
-    queryKey: ['reviews', key(v), filter],
-    queryFn: () => api.get<Reviews>(`${BASE}/reviews`, { params: { ...who(v), filter } }).then((r) => r.data),
+}
+export function useComplaints(v: View) {
+  const show = useShow()
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: ['complaints', key(v), ...shown(show)],
+    queryFn: () => (show.on ? placesOf(client, v).then(exampleComplaints) : api.get<Complaint[]>(`${BASE}/complaints`, { params: who(v) }).then((r) => r.data)),
+    placeholderData: show.on ? keepPreviousData : undefined,
+  })
+}
+export function useReviews(v: View, filter: string) {
+  const show = useShow()
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: ['reviews', key(v), filter, ...shown(show)],
+    queryFn: () => show.on
+      ? client.ensureQueryData(overviewQuery(v)).then((d) => exampleReviewsPage(d.pharmacies, filter))
+      : api.get<Reviews>(`${BASE}/reviews`, { params: { ...who(v), filter } }).then((r) => r.data),
     placeholderData: keepPreviousData,
   })
+}
 export const useCourses = (v: View) =>
   useQuery({ queryKey: ['courses', key(v)], queryFn: () => api.get<Course[]>(`${BASE}/courses`, { params: who(v) }).then((r) => r.data) })
 export const useCourse = (v: View, id: string | undefined) =>
@@ -444,10 +492,31 @@ export const useCourse = (v: View, id: string | undefined) =>
     enabled: Boolean(id),
     queryFn: () => api.get<{ course: Course; people: Learner[] }>(`${BASE}/courses/${id}`, { params: who(v) }).then((r) => r.data),
   })
-export const useTasks = (v: View) =>
-  useQuery({ queryKey: ['tasks', key(v)], queryFn: () => api.get<Task[]>(`${BASE}/tasks`, { params: who(v) }).then((r) => r.data) })
-export const useTask = (v: View, id: string) =>
-  useQuery({ queryKey: ['task', key(v), id], queryFn: () => api.get<Task>(`${BASE}/tasks/${id}`, { params: who(v) }).then((r) => r.data), staleTime: 10_000 })
+export function useTasks(v: View) {
+  const show = useShow()
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: ['tasks', key(v), ...shown(show)],
+    queryFn: () => (show.on ? placesOf(client, v).then(exampleTasks) : api.get<Task[]>(`${BASE}/tasks`, { params: who(v) }).then((r) => r.data)),
+    placeholderData: show.on ? keepPreviousData : undefined,
+  })
+}
+export function useTask(v: View, id: string) {
+  const show = useShow()
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: ['task', key(v), id, ...shown(show)],
+    queryFn: () => isExample(id)
+      ? placesOf(client, v).then((places) => {
+        const task = exampleTasks(places).find((t) => t.id === id)
+        if (!task) throw new Error('Этого задания здесь нет. Откройте список заданий.')
+        return task
+      })
+      : api.get<Task>(`${BASE}/tasks/${id}`, { params: who(v) }).then((r) => r.data),
+    placeholderData: show.on ? keepPreviousData : undefined,
+    staleTime: 10_000,
+  })
+}
 export const usePreview = (v: View, executor: Executor, audience: Audience) =>
   useQuery({
     queryKey: ['preview', key(v), executor, audience],
@@ -469,6 +538,12 @@ export const useWhatsapp = () =>
     refetchInterval: (q) => (q.state.data?.wanted && q.state.data.status !== 'connected' ? 3_000 : 30_000),
   })
 
+/** A change of an example stays on this page: the server never hears of it. */
+function example(change: () => unknown) {
+  change()
+  touch()
+}
+
 /** After a change every number that may depend on it is read again; what the server returned is shown at once. */
 function useChange<A, R>(run: (a: A) => Promise<R>, touched: string[]) {
   const client = useQueryClient()
@@ -480,28 +555,55 @@ function useChange<A, R>(run: (a: A) => Promise<R>, touched: string[]) {
 
 export const useComplaintChange = (v: View) =>
   useChange(
-    (a: { id: string; status: 'new' | 'in_work' | 'resolved'; note?: string }) =>
-      api.patch<Complaint>(`${BASE}/complaints/${a.id}`, { status: a.status, note: a.note }, { params: who(v) }).then((r) => r.data),
+    async (a: { id: string; status: 'new' | 'in_work' | 'resolved'; note?: string }) => {
+      if (isExample(a.id)) return example(() => changeComplaint(a.id, a.status, a.note))
+      await api.patch<Complaint>(`${BASE}/complaints/${a.id}`, { status: a.status, note: a.note }, { params: who(v) })
+    },
     ['complaints', 'overview'],
   )
-export const useReviewDraft = (v: View) =>
-  useChange((id: string) => api.post<Review>(`${BASE}/reviews/${id}/draft`, null, { params: who(v), timeout: 90_000 }).then((r) => r.data), ['reviews'])
+export function useReviewDraft(v: View) {
+  const client = useQueryClient()
+  return useChange(async (id: string): Promise<Review> => {
+    if (!isExample(id)) return api.post<Review>(`${BASE}/reviews/${id}/draft`, null, { params: who(v), timeout: 90_000 }).then((r) => r.data)
+    const [d] = await Promise.all([client.ensureQueryData(overviewQuery(v)), new Promise((done) => setTimeout(done, 900))])
+    const review = draftReview(d.pharmacies, id)
+    if (!review) throw new Error('Этого отзыва здесь нет.')
+    return review
+  }, ['reviews'])
+}
 export const useReviewReply = (v: View) =>
   useChange(
-    (a: { id: string; text: string }) =>
-      api.post<Review>(`${BASE}/reviews/${a.id}/reply`, { text: a.text }, { params: who(v), timeout: 60_000 }).then((r) => r.data),
+    async (a: { id: string; text: string }) => {
+      if (isExample(a.id)) return example(() => answerReview(a.id, a.text))
+      await api.post<Review>(`${BASE}/reviews/${a.id}/reply`, { text: a.text }, { params: who(v), timeout: 60_000 })
+    },
     ['reviews', 'overview'],
   )
-export const useCreateTask = (v: View) =>
-  useChange((draft: TaskDraft) => api.post<Task>(`${BASE}/tasks`, draft, { params: who(v) }).then((r) => r.data), ['tasks', 'overview', 'complaints', 'notices', 'pharmacists'])
+export const useReviewDispute = () => useChange(async (a: { id: string; reason: string }) => example(() => disputeReview(a.id, a.reason)), ['reviews'])
+export function useCreateTask(v: View) {
+  const show = useShow()
+  const client = useQueryClient()
+  return useChange(async (draft: TaskDraft): Promise<Task> => {
+    if (!show.on) return api.post<Task>(`${BASE}/tasks`, draft, { params: who(v) }).then((r) => r.data)
+    const places = await placesOf(client, v)
+    const task = giveTask(draft, 'Вы', places)
+    touch()
+    return task
+  }, ['tasks', 'overview', 'complaints', 'notices', 'pharmacists'])
+}
 export const useCheckTarget = (v: View) =>
   useChange(
-    (a: { task: string; target: string; accept: boolean; note?: string }) =>
-      api.post<Task>(`${BASE}/tasks/${a.task}/targets/${a.target}`, { accept: a.accept, note: a.note }, { params: who(v) }).then((r) => r.data),
+    async (a: { task: string; target: string; accept: boolean; note?: string }) => {
+      if (isExample(a.task)) return example(() => checkTarget(a.target, a.accept, a.note))
+      await api.post<Task>(`${BASE}/tasks/${a.task}/targets/${a.target}`, { accept: a.accept, note: a.note }, { params: who(v) })
+    },
     ['task', 'tasks', 'overview'],
   )
 export const useCancelTask = (v: View) =>
-  useChange((id: string) => api.delete(`${BASE}/tasks/${id}`, { params: who(v) }).then(() => undefined), ['task', 'tasks', 'overview'])
+  useChange(async (id: string) => {
+    if (isExample(id)) return example(() => cancelTask(id))
+    await api.delete(`${BASE}/tasks/${id}`, { params: who(v) })
+  }, ['task', 'tasks', 'overview'])
 export const useSetPhone = () =>
   useChange((a: { role: Role; scopeId: string; phone: string }) => api.put<Contact[]>(`${BASE}/contacts`, a).then((r) => r.data), ['contacts'])
 export const useWantWhatsapp = () =>
