@@ -21,6 +21,8 @@ const GOOD: { topic: string; text: string }[] = [
 
 const drafts = new Map<string, string>()
 const sent = new Map<string, string>()
+const disputes = new Map<string, string>()
+export const disputeReview = (id: string, reason: string) => disputes.set(id, reason)
 export const answerReview = (id: string, text: string) => sent.set(id, text)
 
 export function exampleReviews(list: Pharmacy[]): Review[] {
@@ -36,6 +38,7 @@ export function exampleReviews(list: Pharmacy[]): Review[] {
       return {
         id, profileId: p.profileId, place: [p.city, p.address].filter(Boolean).join(', '), manager: p.manager, author: pick(CUSTOMERS, seed + 2),
         rating: bad ? 1 + upTo(2, seed + 3) : 4 + (chance(seed + 3) > 0.25 ? 1 : 0), text: kind.text, topics: [kind.topic],
+        disputed: disputes.get(id) ?? (bad && chance(seed + 6) < 0.06 ? 'Отзыв о другой аптеке' : undefined),
         createdAt: iso(START - upTo(29, seed + 4) * DAY - upTo(12, seed + 5) * HOUR), answered: Boolean(answer), answer, draft: answer ? '' : (drafts.get(id) ?? ''), canReply: true, url: '',
       }
     })

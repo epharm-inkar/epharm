@@ -472,6 +472,11 @@ body.locked .toasts { top: 16px; bottom: auto; }
 .topics i { height: 10px; border-radius: 0 3px 3px 0; background: var(--fall); }
 .topics b { text-align: right; }
 
+.dispute { padding: 7px 12px; border-radius: 8px; background: #fbedc6; color: #573d00; }
+.reasons { display: grid; gap: 6px; margin: 12px 0; }
+.reasons label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--edge); border-radius: 8px; cursor: pointer; }
+.reasons label:has(:checked) { border-color: var(--main); background: var(--tint); }
+
 /* ── What is said at the till ── */
 .play { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--tint); color: var(--main-dark); }
 .play:hover { background: var(--main); color: #fff; }

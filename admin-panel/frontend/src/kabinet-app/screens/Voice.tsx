@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { Columns3, List, ChartNoAxesColumn, Table2, Users } from 'lucide-react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import {
-  useComplaintChange, useComplaints, useOverview, usePeople, useReviewDraft, useReviewReply, useReviews, useShow, useTasks,
+  useComplaintChange, useComplaints, useOverview, usePeople, useReviewDispute, useReviewDraft, useReviewReply, useReviews, useShow, useTasks,
   type Complaint, type Me, type People, type Pharmacy, type Place, type Review, type Reviews, type View,
 } from '../api'
 import { DUTY_TITLE, DUTY_TO, dutyOf, type DutyRole } from '../duty'
+import { Disputed, DisputeSheet } from './Dispute'
 import { isExample } from '../example/base'
 import { ago, count, glue, percent, plural, share, stars, when } from '../format'
 import { placeOf } from '../groups'
@@ -302,6 +303,8 @@ function ReviewCard({ r, view, me }: { r: Review; view: View; me: Me }) {
   const [text, setText] = useState(r.draft)
   const [writing, setWriting] = useState(Boolean(r.draft) && !r.answered)
   const [error, setError] = useState('')
+  const [disputing, setDisputing] = useState(false)
+  const dispute = useReviewDispute()
   const draft = useReviewDraft(view)
   const reply = useReviewReply(view)
   const tell = useTell()
@@ -329,6 +332,7 @@ function ReviewCard({ r, view, me }: { r: Review; view: View; me: Me }) {
       <p className="muted">{r.profileId ? <Go to={`pharmacy/${r.profileId}`}>№ {r.profileId}</Go> : ''} {r.place}{r.manager ? `. Отвечает МАС ${r.manager}` : ''}</p>
       <p className="review-text">{r.text || 'Только оценка, без текста.'}</p>
       {r.answered && r.answer && <p className="answer"><b>Наш ответ.</b> {r.answer}</p>}
+      {r.disputed && <Disputed reason={r.disputed} />}
       {!r.answered && writing && (
         <>
           <textarea className="field" rows={6} value={draft.isPending ? 'Пишу черновик…' : text} disabled={draft.isPending} onChange={(e) => setText(e.target.value)} aria-label="Ответ покупателю" maxLength={3000} />
@@ -341,8 +345,10 @@ function ReviewCard({ r, view, me }: { r: Review; view: View; me: Me }) {
           ? <><button className="btn main" disabled={(!me.delivery && !isExample(r.id)) || text.trim().length < 2 || reply.isPending || draft.isPending} onClick={() => void send()}>Опубликовать ответ</button><button className="btn" disabled={draft.isPending} onClick={() => void ask()}>Другой черновик</button></>
           : <button className="btn main" onClick={() => void ask()}>Подготовить ответ</button>)}
         {r.profileId && r.rating <= 2 && <Go to={`tasks/new?pharmacy=${r.profileId}&title=${encodeURIComponent('Разобрать отзыв в 2ГИС')}&body=${encodeURIComponent(r.text.slice(0, 600))}`} className="btn">Дать задание аптеке</Go>}
+        {isExample(r.id) && r.rating <= 2 && !r.disputed && <button className="btn" onClick={() => setDisputing(true)}>Оспорить</button>}
         {r.url && <a className="link" href={r.url} target="_blank" rel="noreferrer">Открыть в 2ГИС</a>}
       </div>
+      {disputing && <DisputeSheet r={r} close={() => setDisputing(false)} send={(reason) => { dispute.mutate({ id: r.id, reason }); setDisputing(false); tell('Отмечено в примере, в 2ГИС ничего не ушло') }} />}
     </li>
   )
 }

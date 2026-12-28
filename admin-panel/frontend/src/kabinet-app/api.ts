@@ -7,7 +7,7 @@ import { isExample, START } from './example/base'
 import { changeComplaint, exampleComplaints } from './example/complaints'
 import { exampleOrders } from './example/orders'
 import { withExamples } from './example/overview'
-import { answerReview, draftReview, exampleReviewsPage } from './example/reviews'
+import { answerReview, disputeReview, draftReview, exampleReviewsPage } from './example/reviews'
 import { cancelTask, checkTarget, exampleTasks, giveTask } from './example/tasks'
 import { inside } from './groups'
 import { touch, useShowState } from './show'
@@ -280,6 +280,8 @@ export interface Review {
   rating: number
   text: string
   topics: string[]
+  /** An example only: a complaint about the review sent to 2GIS, with its reason. */
+  disputed?: string
   createdAt: string
   answered: boolean
   answer: string
@@ -577,6 +579,7 @@ export const useReviewReply = (v: View) =>
     },
     ['reviews', 'overview'],
   )
+export const useReviewDispute = () => useChange(async (a: { id: string; reason: string }) => example(() => disputeReview(a.id, a.reason)), ['reviews'])
 export function useCreateTask(v: View) {
   const show = useShow()
   const client = useQueryClient()
