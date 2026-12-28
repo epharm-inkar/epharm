@@ -112,6 +112,9 @@ class KabinetReviewSource(
     private companion object {
         const val PAGE = 100
         const val MAX_REVIEWS = 20_000
-        fun path(id: String): String = java.net.URLEncoder.encode(id, Charsets.UTF_8)
+        val ID = Regex("[A-Za-z0-9_-]{1,64}")
+
+        /** An id is only letters and digits: nothing of it can lead the request to another address. */
+        fun path(id: String): String = if (ID.matches(id)) id else throw KabinetSourceException("Неверный номер отзыва")
     }
 }

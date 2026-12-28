@@ -201,7 +201,7 @@ function ReviewCard({ r, view, me }: { r: Review; view: View; me: Me }) {
       {r.answered && r.answer && <p className="answer"><b>Наш ответ.</b> {r.answer}</p>}
       {!r.answered && writing && (
         <>
-          <textarea className="field" rows={4} value={draft.isPending ? 'Пишу черновик…' : text} disabled={draft.isPending} onChange={(e) => setText(e.target.value)} aria-label="Ответ покупателю" maxLength={3000} />
+          <textarea className="field" rows={6} value={draft.isPending ? 'Пишу черновик…' : text} disabled={draft.isPending} onChange={(e) => setText(e.target.value)} aria-label="Ответ покупателю" maxLength={3000} />
           {!me.delivery && <p className="muted">Тестовый режим: ответ в 2ГИС пока не уйдёт.</p>}
         </>
       )}

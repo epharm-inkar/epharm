@@ -39,7 +39,7 @@ export function PharmacyPage({ view }: { view: View }) {
         <dl>
           <div>
             <dt>Рейтинг 2ГИС</dt><dd className="num">{stars(p.rating?.rating)}</dd>
-            <dd className="sub">{p.rating ? <a href={`https://2gis.kz/firm/${p.rating.firmId}/tab/reviews`} target="_blank" rel="noreferrer">плохих {p.rating.negativeMonth} из {p.rating.reviewsMonth} за месяц</a> : 'карточки в 2ГИС не нашли'}</dd>
+            <dd className="sub">{p.rating ? <a href={`https://2gis.kz/firm/${p.rating.firmId}/tab/reviews`} target="_blank" rel="noreferrer">{p.rating.reviewsMonth ? `плохих ${p.rating.negativeMonth} из ${p.rating.reviewsMonth} за месяц` : 'за месяц отзывов нет'}</a> : 'карточки в 2ГИС не нашли'}</dd>
           </div>
           <div><dt>Средний чек</dt><dd className="num">{p.figures.receipts ? money(p.figures.amount / p.figures.receipts) : '—'}</dd><dd className="sub">чеков <Change value={change(p.figures.receipts, p.figures.receiptsBefore)} quiet /></dd></div>
           <div><dt>Прошли курс</dt><dd className="num">{percent(share(p.coursePassed, p.coursePeople))}</dd><dd className="sub">{p.coursePassed} из {p.coursePeople}</dd></div>

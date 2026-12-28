@@ -223,6 +223,8 @@ blockquote { margin: 20px 0; padding: 18px 22px; background: var(--paper); borde
 .skeleton i { height: 20px; border-radius: 6px; background: #dfe7e4; animation: breathe 1.4s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: 0.45; } }
 .toasts { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60; width: max-content; max-width: calc(100vw - 32px); }
+/* Over an open window the message goes to the top: at the bottom it would lie on the field being filled in. */
+body.locked .toasts { top: 16px; bottom: auto; }
 .toast { display: flex; align-items: center; gap: 18px; background: var(--ink); color: #fff; border-radius: 12px; padding: 13px 18px; box-shadow: 0 12px 30px rgba(16, 40, 46, 0.3); }
 .toast button { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; min-height: 32px; }
 

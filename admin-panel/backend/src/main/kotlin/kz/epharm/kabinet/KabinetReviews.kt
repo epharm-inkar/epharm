@@ -63,8 +63,8 @@ class KabinetReviews(
     }
 
     fun draft(scope: HelperScope, id: String): KabinetReviewDto {
-        find(scope, id)
-        val text = asked { source.draft(id) }
+        val review = find(scope, id)
+        val text = asked { source.draft(review.id) }
         jdbc.update("UPDATE kabinet_reviews SET draft = ? WHERE id = ?", text, id)
         return find(scope, id)
     }
@@ -77,7 +77,7 @@ class KabinetReviews(
             throw AppException(ErrorCode.CONFLICT, "Тестовый режим: ответ покупателю в 2ГИС не отправлен", HttpStatus.CONFLICT)
         }
         if (!review.canReply) throw AppException(ErrorCode.CONFLICT, "На этот отзыв ответить нельзя", HttpStatus.CONFLICT)
-        val sent = asked { source.reply(id, text) }
+        val sent = asked { source.reply(review.id, text) }
         jdbc.update(
             "UPDATE kabinet_reviews SET answered = true, answer = ?, draft = '', answered_by = ? WHERE id = ?",
             sent.answer.ifEmpty { text }, actor.take(255), id,
