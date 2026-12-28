@@ -28,7 +28,7 @@ export function Today({ view }: { view: View }) {
         <dl>
           <div><dt>Рейтинг 2ГИС</dt><dd className="num">{stars(all.rating)}</dd><dd className="sub">{all.negative} из {all.reviews} отзывов за месяц плохие</dd></div>
           <div><dt>Прошли курс</dt><dd className="num">{percent(all.course)}</dd><dd className="sub">{d.course ? `«${d.course.name}»` : 'курсов не назначено'}</dd></div>
-          <div><dt>Открытые жалобы</dt><dd className={`num ${all.complaints ? 'bad' : ''}`}>{all.complaints}</dd><dd className="sub">{all.late ? `и ${all.late} ${plural(all.late, 'просроченное задание', 'просроченных задания', 'просроченных заданий')}` : 'просроченных заданий нет'}</dd></div>
+          <div><dt>Открытые жалобы</dt><dd className={`num ${d.openComplaints ? 'bad' : ''}`}>{d.openComplaints}</dd><dd className="sub">{all.late ? `и ${all.late} ${plural(all.late, 'просроченное задание', 'просроченных задания', 'просроченных заданий')}` : 'просроченных заданий нет'}</dd></div>
         </dl>
       </section>
 

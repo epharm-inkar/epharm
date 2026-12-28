@@ -112,6 +112,8 @@ data class KabinetOverviewDto(
     val daily: List<HelperDayDto>,
     val pharmacies: List<KabinetPharmacyDto>,
     val course: KabinetCourseDto?,
+    /** All open ones, with those whose pharmacy is not known: they belong to no row of [pharmacies]. */
+    val openComplaints: Int,
     val todo: List<KabinetTodoDto>,
     val ratingsAt: String?,
 )
