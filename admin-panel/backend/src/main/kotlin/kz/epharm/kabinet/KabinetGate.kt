@@ -3,6 +3,7 @@ package kz.epharm.kabinet
 import java.util.concurrent.Semaphore
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Component
 
 /**
@@ -11,14 +12,17 @@ import org.springframework.stereotype.Component
  * connection: call it outside of a transaction, and never one [run] inside another.
  */
 @Component
-class KabinetGate(private val losses: KabinetLosses) {
+class KabinetGate(private val ready: () -> Boolean, private val warm: () -> Unit) {
+    @Autowired
+    constructor(losses: KabinetLosses) : this(losses::ready, losses::warm)
+
     private val shared = ReentrantLock()
     private val views = Array(VIEWS) { ReentrantLock() }
     private val slots = Semaphore(SLOTS, true)
 
     /** [view] names what is counted: the second to ask for the same waits and gets the counted answer. */
     fun <T> run(view: String, work: () -> T): T {
-        if (!losses.ready()) shared.withLock { if (!losses.ready()) losses.warm() }
+        if (!ready()) shared.withLock { if (!ready()) warm() }
         return views[Math.floorMod(view.hashCode(), VIEWS)].withLock {
             slots.acquire()
             try {

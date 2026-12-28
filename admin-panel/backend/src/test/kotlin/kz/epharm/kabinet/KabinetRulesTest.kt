@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito
 
 class KabinetRulesTest {
     private fun place(id: Long, division: Int?, manager: String, city: String) =
@@ -159,10 +158,11 @@ class KabinetRulesTest {
     fun `the shared part is counted once and only a few views are counted at a time`() {
         val ready = AtomicBoolean(false)
         val warmed = AtomicInteger()
-        val losses = Mockito.mock(KabinetLosses::class.java)
-        Mockito.`when`(losses.ready()).thenAnswer { ready.get() }
-        Mockito.doAnswer { warmed.incrementAndGet(); Thread.sleep(50); ready.set(true); null }.`when`(losses).warm()
-        val gate = KabinetGate(losses)
+        val gate = KabinetGate({ ready.get() }) {
+            warmed.incrementAndGet()
+            Thread.sleep(50)
+            ready.set(true)
+        }
         val now = AtomicInteger()
         val most = AtomicInteger()
         val pool = Executors.newFixedThreadPool(20)
