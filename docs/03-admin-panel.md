@@ -945,4 +945,6 @@ Errors use a safe status allowlist and never echo Axios request bodies or server
 `src/kabinet-app/` is an application of its own with its own build (`vite.kabinet.config.ts`, `kabinet/index.html`, into
 `dist/kabinet/`), so the admin's bundles stay as the release verifier knows them. ESLint lets it import from the admin only
 `@/lib/{api,api-types,tokenStore}`: it uses the admin's sign-in. Whose eyes it is seen with is in the address (`?as=division:4`).
+Every page has the «?» window (`help.tsx`), several looks (`parts.tsx`: table, bars, board; `team.tsx`: tree) and keeps the look,
+the sorting and the search in the address. «Спасённые продажи» can be shown on made-up orders (`example.ts`), always labelled so.
 The page of a task's receiver is `/kabinet/t/<token>`. Local: `npx vite --config vite.kabinet.config.ts`.

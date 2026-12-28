@@ -1,105 +1,76 @@
-// The first page: how the week went, and what to do about it. The list of things to do is the point of the page.
+// The first page: how the week went, and what to do about it.
 
+import { ClipboardList, GraduationCap, MessageSquareWarning, PackageX, Star, TrendingDown } from 'lucide-react'
 import { useOverview, type Overview, type View } from '../api'
-import { change, count, day, money, percent, period, plural, share, stars, weekday } from '../format'
-import { rowsOf, total } from '../groups'
-import { Go, viewKey } from '../nav'
+import { change, day, money, percent, period, plural, share, stars, weekday } from '../format'
+import { total } from '../groups'
+import { Go } from '../nav'
+import { Columns, Title } from '../parts'
+import { Team } from '../team'
 import { Change, Failed, Skeleton } from '../ui'
+
+const ICON: Record<string, typeof Star> = { complaint: MessageSquareWarning, review: Star, task: ClipboardList, course: GraduationCap, product: PackageX, sales: TrendingDown }
 
 export function Today({ view }: { view: View }) {
   const q = useOverview(view)
-  if (q.isPending) return <><h1>Сегодня</h1><Skeleton rows={8} /></>
+  if (q.isPending) return <><Title help="today">Сегодня</Title><p className="muted lead">Считаем неделю. После ночной загрузки продаж первый раз это занимает до минуты.</p><Skeleton rows={8} /></>
   if (q.isError) return <Failed error={q.error} again={() => void q.refetch()} />
   const d = q.data
   const all = total(d.pharmacies)
+  const more = d.totals.amount - d.totals.amountBefore
   return (
     <>
-      <h1>{d.scope.title}</h1>
+      <Title help="today">{d.scope.title}</Title>
       <p className="muted lead">
-        {d.scope.pharmacies} {plural(d.scope.pharmacies, 'аптека', 'аптеки', 'аптек')}. Продажи за {period(d.from, d.to)}, сравнение с {period(d.previousFrom, d.previousTo)}
+        {d.scope.pharmacies} {plural(d.scope.pharmacies, 'аптека', 'аптеки', 'аптек')}. Неделя {period(d.from, d.to)}, сравнение с {period(d.previousFrom, d.previousTo)}
       </p>
 
-      <section className="week" aria-label="Неделя в цифрах">
+      <section className="panel week" aria-label="Неделя в цифрах">
         <div className="big">
+          <span className="muted">Продажи за неделю</span>
           <b className="num">{money(d.totals.amount)}</b>
-          <span><Change value={change(d.totals.amount, d.totals.amountBefore)} /> к прошлой неделе</span>
+          <span><Change value={change(d.totals.amount, d.totals.amountBefore)} />, это на {money(Math.abs(more))} {more >= 0 ? 'больше' : 'меньше'} прошлой</span>
         </div>
         <Bars d={d} />
-        <dl>
-          <div><dt>Рейтинг 2ГИС</dt><dd className="num">{stars(all.rating)}</dd><dd className="sub">{all.negative} из {all.reviews} отзывов за месяц плохие</dd></div>
-          <div><dt>Прошли курс</dt><dd className="num">{percent(all.course)}</dd><dd className="sub">{d.course ? `«${d.course.name}»` : 'курсов не назначено'}</dd></div>
-          <div><dt>Открытые жалобы</dt><dd className={`num ${d.openComplaints ? 'bad' : ''}`}>{d.openComplaints}</dd><dd className="sub">{all.late ? `и ${all.late} ${plural(all.late, 'просроченное задание', 'просроченных задания', 'просроченных заданий')}` : 'просроченных заданий нет'}</dd></div>
-        </dl>
+        <ul className="facts">
+          <Fact to="products" title="Теряем на товарах" value={money(d.lost)} bad={d.lost > 0} sub={d.stoppedProducts ? `в неделю, перестали продаваться ${d.stoppedProducts}` : 'всё основное продаётся'} />
+          <Fact to="voice" title="Открытые жалобы" value={String(d.openComplaints)} bad={d.openComplaints > 0} sub={d.openComplaints ? 'ждут решения' : 'все закрыты'} />
+          <Fact to="voice?tab=rating" title="Рейтинг 2ГИС" value={stars(all.rating)} sub={`${all.negative} из ${all.reviews} отзывов за месяц плохие`} />
+          <Fact to="learning" title="Обучение" value={percent(share(all.coursePassed, all.coursePeople))} sub={d.courses.length ? `курсов назначено: ${d.courses.length}` : 'курсов не назначено'} />
+        </ul>
       </section>
 
       <section aria-label="Что сделать">
         <h2>Что сделать</h2>
-        {d.todo.length === 0 ? (
-          <p className="done">Срочного нет: жалобы закрыты, задания в срок.</p>
-        ) : (
-          <ul className="list todo">
-            {d.todo.map((t) => (
-              <li key={`${t.to}|${t.title}`} className={t.urgent ? 'urgent' : ''}>
-                <span><b>{t.title}</b><small>{t.text}</small></span>
-                <Go to={t.to} className="btn" label={`${t.action}: ${t.title}`}>{t.action}</Go>
-              </li>
-            ))}
+        {d.todo.length === 0 ? <p className="panel">Срочного нет: жалобы закрыты, задания в срок.</p> : (
+          <ul className="panel todo">
+            {d.todo.map((t) => {
+              const Icon = ICON[t.kind] ?? ClipboardList
+              return (
+                <li key={`${t.to}|${t.title}`} className={t.urgent ? 'urgent' : ''}>
+                  <Icon size={22} aria-hidden="true" />
+                  <span><b>{t.title}</b><small>{t.text}</small></span>
+                  <Go to={t.to} className="btn" label={`${t.action}: ${t.title}`}>{t.action}</Go>
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>
 
-      {d.scope.role !== 'pharmacy' && <Below d={d} />}
+      {d.scope.role !== 'pharmacy' && <Team d={d} view={view} />}
     </>
   )
 }
 
-function Bars({ d }: { d: Overview }) {
-  const top = Math.max(1, ...d.daily.flatMap((x) => [x.amount, x.amountBefore]))
-  return (
-    <figure className="bars">
-      <div className="plot">
-        {d.daily.map((x) => (
-          <div key={x.day} className="bar" title={`${day(x.day)}: ${money(x.amount)}, неделей раньше ${money(x.amountBefore)}`}>
-            <span className="col">
-              <i style={{ height: `${(x.amount / top) * 100}%` }} />
-              <em style={{ bottom: `${(x.amountBefore / top) * 100}%` }} />
-            </span>
-            <small>{weekday(x.day)}</small>
-          </div>
-        ))}
-      </div>
-      <figcaption>Столбик: эта неделя, чёрточка: прошлая</figcaption>
-    </figure>
-  )
-}
+const Fact = ({ to, title, value, sub, bad }: { to: string; title: string; value: string; sub: string; bad?: boolean }) => (
+  <li><Go to={to}><span>{title}</span><b className={bad ? 'bad' : ''}>{value}</b><small>{sub}</small></Go></li>
+)
 
-/** The people or the pharmacies right below: the director sees division heads, they see managers, a manager sees pharmacies. */
-function Below({ d }: { d: Overview }) {
-  const level = d.scope.role === 'director' ? 'division' : d.scope.role === 'division' ? 'manager' : 'pharmacy'
-  const rows = rowsOf(d.pharmacies, level)
-  const sorted = [...rows].sort((a, b) => (a.change ?? 0) - (b.change ?? 0))
-  const shown = level === 'pharmacy' ? sorted.slice(0, 8) : sorted
-  const title = level === 'division' ? 'Дивизионеры' : level === 'manager' ? 'МАС' : 'Аптеки'
+function Bars({ d }: { d: Overview }) {
   return (
-    <section>
-      <div className="head">
-        <h2>{title}</h2>
-        <Go to={`network?by=${level}`} className="link">Вся таблица</Go>
-      </div>
-      <p className="muted">Сначала те, у кого продажи просели сильнее.</p>
-      <ul className="list people">
-        {shown.map((r) => (
-          <li key={r.id}>
-            <Go to={r.view.role === 'pharmacy' ? `pharmacy/${r.id}` : `?as=${encodeURIComponent(viewKey(r.view))}`}>
-              <span className="grow"><b>{r.title}</b><small>{r.sub}</small></span>
-              <span className="fact"><b className="num">{money(r.amount)}</b><small><Change value={r.change} /></small></span>
-              <span className="fact wide"><b className="num">{stars(r.rating)}</b><small>рейтинг</small></span>
-              <span className="fact wide"><b className="num">{percent(share(r.coursePassed, r.coursePeople))}</b><small>курс</small></span>
-              <span className="fact wide"><b className={`num ${r.complaints ? 'bad' : ''}`}>{count(r.complaints)}</b><small>{plural(r.complaints, 'жалоба', 'жалобы', 'жалоб')}</small></span>
-            </Go>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <Columns tall note="Столбик: эта неделя, чёрточка: прошлая. Наведите на день" cols={d.daily.map((x) => ({
+      key: x.day, label: weekday(x.day), value: x.amount, before: x.amountBefore, tip: `${day(x.day)}: ${money(x.amount)}, неделей раньше ${money(x.amountBefore)}`,
+    }))} />
   )
 }

@@ -23,6 +23,8 @@ export interface Me {
   delivery: boolean
   peopleSignIn: boolean
   reviews: ReviewsStatus
+  /** The bot of the site may pass complaints on by itself. */
+  bridge: boolean
 }
 export interface Place {
   profileId: number
@@ -63,7 +65,9 @@ export interface Pharmacy extends Place {
   openComplaints: number
   openTasks: number
   lateTasks: number
+  /** Products that stopped selling here, and what that costs in a week. */
   stopped: number
+  lost: number
 }
 export interface Course {
   id: string
@@ -81,6 +85,7 @@ export interface Learner {
   manager: string
   state: 'passed' | 'started' | 'none'
   progress: number
+  passedOn: string | null
 }
 export interface Todo {
   kind: 'complaint' | 'review' | 'task' | 'course' | 'product' | 'sales'
@@ -107,7 +112,9 @@ export interface Overview {
   totals: Figures
   daily: { day: string; amount: number; receipts: number; amountBefore: number }[]
   pharmacies: Pharmacy[]
-  course: Course | null
+  courses: Course[]
+  stoppedProducts: number
+  lost: number
   /** With those whose pharmacy is not known. */
   openComplaints: number
   todo: Todo[]
@@ -141,16 +148,96 @@ export interface Report {
   gaps: { missing: Gap[]; stopped: Gap[] }
   stockReadAt: string | null
 }
-export interface ProductReport {
+/** One product the pharmacies of the view stopped selling or never sold; `lost` is a week, `empty` have none on the shelf. */
+export interface Loss {
+  productId: number
   name: string
   manufacturer: string
+  pharmacies: number
+  of: number
+  lost: number
+  empty: number
+}
+export interface PharmacyLoss {
+  profileId: number
+  stopped: number
+  stoppedLost: number
+  missing: number
+  missingLost: number
+}
+export interface Losses {
   from: string
   to: string
+  weekFrom: string
+  coreProducts: number
+  assessed: number
+  stockReadAt: string | null
+  stoppedLost: number
+  stoppedLostEmpty: number
+  missingLost: number
+  stopped: Loss[]
+  missing: Loss[]
+  pharmacies: PharmacyLoss[]
+}
+export type SaleState = 'stopped' | 'missing' | 'sells' | 'rare'
+export interface ProductRow extends Omit<Place, 'director'> {
+  state: SaleState
+  stock: number
+  lastSale: string | null
+  week: number
+  usual: number
+  lost: number
+}
+export interface ProductReport {
+  productId: number
+  name: string
+  manufacturer: string
+  core: boolean
+  weekFrom: string
+  to: string
+  stockReadAt: string | null
+  weeks: { from: string; to: string; amount: number }[]
+  lost: number
+  pharmacies: ProductRow[]
+}
+export interface Pharmacist extends Place {
+  id: string
+  name: string
+  receipts: number
+  receiptsBefore: number
   amount: number
   amountBefore: number
-  quantity: number
-  stockReadAt: string | null
-  pharmacies: (Place & { number: string; stock: number; lastSale: string | null; amount: number; amountBefore: number; quantity: number })[]
+  promoPacks: number
+  courses: number
+  coursesPassed: number
+  openTasks: number
+  lateTasks: number
+  rescued: number
+  rescuedAmount: number
+}
+export interface Pharmacists {
+  from: string | null
+  to: string | null
+  people: Pharmacist[]
+}
+export interface Rescue {
+  id: string
+  profileId: number
+  pharmacistId: string
+  pharmacist: string
+  product: string
+  amount: number
+  way: 'pickup' | 'courier'
+  fromProfileId: number | null
+  fromPlace: string
+  status: 'waiting' | 'paid' | 'done' | 'cancelled'
+  createdAt: string
+}
+export interface Rescues {
+  connected: boolean
+  from: string
+  to: string
+  items: Rescue[]
 }
 export interface Complaint {
   signal: {
@@ -195,7 +282,7 @@ export interface Reviews {
   waiting: number
   items: Review[]
 }
-export type Executor = 'pharmacy' | 'manager' | 'division'
+export type Executor = 'pharmacy' | 'pharmacist' | 'manager' | 'division'
 export type Repeat = 'none' | 'weekly' | 'monthly'
 export interface Target {
   id: string
@@ -235,6 +322,7 @@ export interface Audience {
   managers: string[]
   cities: string[]
   pharmacies: number[]
+  pharmacists: string[]
 }
 export interface TaskDraft {
   title: string
@@ -250,6 +338,7 @@ export interface ReportPage {
   title: string
   body: string
   receiver: string
+  person: string
   dueOn: string
   photo: boolean
   status: Target['status']
@@ -317,8 +406,27 @@ export const useReport = (v: View) =>
 export const useProduct = (v: View, product: string) =>
   useQuery({
     queryKey: ['product', key(v), product],
-    queryFn: () => api.get<ProductReport>(`${BASE}/products/${product}`, { params: { ...who(v), days: 28 }, timeout: SLOW }).then((r) => r.data),
+    queryFn: () => api.get<ProductReport>(`${BASE}/products/${product}`, { params: who(v), timeout: SLOW }).then((r) => r.data),
     staleTime: 10 * 60_000,
+  })
+export const useLosses = (v: View) =>
+  useQuery({
+    queryKey: ['losses', key(v)],
+    queryFn: () => api.get<Losses>(`${BASE}/losses`, { params: who(v), timeout: SLOW }).then((r) => r.data),
+    staleTime: 10 * 60_000,
+  })
+export const usePharmacists = (v: View, enabled = true) =>
+  useQuery({
+    queryKey: ['pharmacists', key(v)],
+    enabled,
+    queryFn: () => api.get<Pharmacists>(`${BASE}/pharmacists`, { params: who(v), timeout: SLOW }).then((r) => r.data),
+    staleTime: 5 * 60_000,
+  })
+export const useRescues = (v: View, days: number) =>
+  useQuery({
+    queryKey: ['rescues', key(v), days],
+    queryFn: () => api.get<Rescues>(`${BASE}/rescues`, { params: { ...who(v), days } }).then((r) => r.data),
+    placeholderData: keepPreviousData,
   })
 export const useComplaints = (v: View) =>
   useQuery({ queryKey: ['complaints', key(v)], queryFn: () => api.get<Complaint[]>(`${BASE}/complaints`, { params: who(v) }).then((r) => r.data) })
@@ -385,7 +493,7 @@ export const useReviewReply = (v: View) =>
     ['reviews', 'overview'],
   )
 export const useCreateTask = (v: View) =>
-  useChange((draft: TaskDraft) => api.post<Task>(`${BASE}/tasks`, draft, { params: who(v) }).then((r) => r.data), ['tasks', 'overview', 'complaints', 'notices'])
+  useChange((draft: TaskDraft) => api.post<Task>(`${BASE}/tasks`, draft, { params: who(v) }).then((r) => r.data), ['tasks', 'overview', 'complaints', 'notices', 'pharmacists'])
 export const useCheckTarget = (v: View) =>
   useChange(
     (a: { task: string; target: string; accept: boolean; note?: string }) =>

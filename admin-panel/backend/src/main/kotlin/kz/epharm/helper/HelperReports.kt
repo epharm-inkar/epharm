@@ -213,6 +213,10 @@ class HelperReports(
         return report
     }
 
+    /** What most pharmacies sell, by the last closed day; null before the first read of the sales. */
+    @Transactional(readOnly = true)
+    fun core(): HelperCore? = sales.lastDay()?.let(::core)
+
     private fun core(to: LocalDate): HelperCore {
         cores[to]?.let { return it }
         val built = assortment.core(to)

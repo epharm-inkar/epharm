@@ -3,7 +3,6 @@ package kz.epharm.kabinet
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kz.epharm.helper.HelperFacts
-import kz.epharm.helper.HelperGapDto
 
 /** What the to-do list is made of; pure data, so the rules are tested without a database. */
 data class KabinetTodoFacts(
@@ -13,8 +12,8 @@ data class KabinetTodoFacts(
     val complaints: List<KabinetComplaintDto>,
     val waitingReviews: Int,
     val tasks: List<KabinetTaskDto>,
-    val course: KabinetCourseDto?,
-    val stopped: List<HelperGapDto>,
+    val courses: List<KabinetCourseDto>,
+    val losses: KabinetLossesDto?,
     val pharmacies: List<KabinetPharmacyDto>,
 )
 
@@ -24,7 +23,7 @@ object KabinetTodo {
     private const val FALL_PCT = 20.0
     private const val FALL_TENGE = 100_000
     private const val DUE_SOON_DAYS = 7
-    private const val STOPPED_SHOWN = 2
+    private const val COURSES_SHOWN = 2
     private const val STALE_HOURS = 48L
 
     private val URGENT = Regex(
@@ -89,22 +88,22 @@ object KabinetTodo {
         ),
     )
 
-    private fun course(f: KabinetTodoFacts): List<KabinetTodoDto> {
-        val c = f.course ?: return emptyList()
+    /** The courses most people still have ahead. */
+    private fun course(f: KabinetTodoFacts): List<KabinetTodoDto> =
+        f.courses.filter { it.people > it.passed }.sortedByDescending { it.people - it.passed }.take(COURSES_SHOWN).map { course(it, f.today) }
+
+    private fun course(c: KabinetCourseDto, today: LocalDate): KabinetTodoDto {
         val left = c.people - c.passed
-        if (left <= 0) return emptyList()
-        val days = c.dueOn?.let { ChronoUnit.DAYS.between(f.today, LocalDate.parse(it)) }
+        val days = c.dueOn?.let { ChronoUnit.DAYS.between(today, LocalDate.parse(it)) }
         val term = when {
             days == null -> "без срока"
             days < 0 -> "срок был ${day(c.dueOn)}"
             days == 0L -> "срок сегодня"
             else -> "до срока $days ${HelperFacts.plural(days.toInt(), "день", "дня", "дней")}"
         }
-        return listOf(
-            KabinetTodoDto(
-                "course", days != null && days in 0..DUE_SOON_DAYS && left * 2 > c.people,
-                "Курс «${c.name}»: не прошли $left из ${c.people}", term, "Список", "learning/${c.id}",
-            ),
+        return KabinetTodoDto(
+            "course", days != null && days in 0..DUE_SOON_DAYS && left * 2 > c.people,
+            "Курс «${c.name}»: не прошли $left из ${c.people}", term, "Кто не прошёл", "learning/${c.id}",
         )
     }
 
@@ -121,11 +120,16 @@ object KabinetTodo {
         return listOf(KabinetTodoDto("sales", false, title, text, "Посмотреть", if (fallen.size == 1) "pharmacy/${worst.profileId}" else "network?by=pharmacy&sort=change"))
     }
 
-    private fun products(f: KabinetTodoFacts): List<KabinetTodoDto> = f.stopped.take(STOPPED_SHOWN).map {
-        KabinetTodoDto(
-            "product", false, "Перестал продаваться: ${it.name}",
-            "${it.pharmacies} ${HelperFacts.plural(it.pharmacies, "аптека", "аптеки", "аптек")} без продаж за неделю, обычно ${HelperFacts.money(it.weeklyPerPharmacy)} в неделю с аптеки",
-            "Где", "products/${it.productId}",
+    private fun products(f: KabinetTodoFacts): List<KabinetTodoDto> {
+        val lost = f.losses?.takeIf { it.stopped.isNotEmpty() } ?: return emptyList()
+        val n = lost.stopped.size
+        val worst = lost.stopped.first()
+        return listOf(
+            KabinetTodoDto(
+                "product", false,
+                "${if (n == 1) "Перестал продаваться" else "Перестали продаваться"} $n ${HelperFacts.plural(n, "товар", "товара", "товаров")}",
+                "теряем около ${HelperFacts.money(lost.stoppedLost)} в неделю, больше всего на «${worst.name}»", "Посмотреть", "products",
+            ),
         )
     }
 

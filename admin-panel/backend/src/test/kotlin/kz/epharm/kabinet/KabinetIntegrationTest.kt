@@ -243,7 +243,7 @@ class KabinetIntegrationTest {
 
     @Test
     fun `the bridge answers only with the key, and in the test mode it hands out nothing`() {
-        val paths = listOf("state", "next", "done", "complaints")
+        val paths = listOf("state", "next", "done", "complaints", "rescues")
         paths.forEach { p ->
             assertEquals(401, code(post("/api/kabinet/bridge/$p").body("{}"), null), p)
             assertEquals(401, code(post("/api/kabinet/bridge/$p").header("X-Api-Key", "wrong").body("{}"), head), p)
@@ -270,6 +270,50 @@ class KabinetIntegrationTest {
         assertTrue(written.all { it["status"].asText() == "held" })
         mvc.perform(post("/api/kabinet/bridge/next").header("X-Api-Key", KEY)).andExpect(status().isNoContent)
     }
+
+    @Test
+    fun `a pharmacist gets a personal task, a course and a saved sale in one line of the manager's list`() {
+        fun people(role: String, id: String) = call(get("/api/kabinet/pharmacists").param("role", role).param("id", id), head)["people"].toList()
+        val yesterday = LocalDate.now(AnalyticsPeriod.ALMATY).minusDays(1)
+        jdbc.update("INSERT INTO pharmacies (id, name, city, addr, standardn_profile_id, standardn_profile_source) VALUES ('ph-k', 'Аптека К', 'Астана', 'Абая, 1', 990402, 'manual')")
+        jdbc.update("INSERT INTO pharmacists (id, name, phone, city, pharmacy_id, status) VALUES ('p-k-1', 'Асель Фармацевт', '+77010000001', 'Астана', 'ph-k', 'active')")
+        jdbc.update("INSERT INTO pharmacist_sales_daily (day, pharmacist_id, pharmacy_id, receipts, amount, packs, promo_packs, promo_amount) VALUES (?, 'p-k-1', 'ph-k', 12, 48000, 20, 3, 5000)", Date.valueOf(yesterday))
+        fun rescue(status: String) = """{"id":"order-1","profileId":990402,"pharmacistId":"p-k-1","pharmacist":"Асель","product":"Арбидол","amount":4200,"way":"courier","fromProfileId":990401,"status":"$status"}"""
+        bridgeSilent("rescues", rescue("waiting"))
+        assertEquals(0, people("manager", "Ли Б.").single()["rescued"].asInt(), "not paid is not saved")
+        bridgeSilent("rescues", rescue("paid"))
+        assertEquals(400, code(post("/api/kabinet/bridge/rescues").header("X-Api-Key", KEY).body(rescue("lost")), null))
+
+        val body = """{"title":"Пройти курс","executor":"pharmacist","audience":{"pharmacists":["p-k-1"]},"dueOn":"${yesterday.plusDays(3)}"}"""
+        assertEquals(400, code(post("/api/kabinet/tasks").param("role", "manager").param("id", "Ким А.").body(body), head), "someone else's pharmacist")
+        val task = call(post("/api/kabinet/tasks").param("role", "manager").param("id", "Ли Б.").body(body), head)["id"].asText()
+        val line = people("manager", "Ли Б.").single()
+        assertEquals(listOf(12L, 48_000L, 3L, 1L, 1L, 4_200L), listOf("receipts", "amount", "promoPacks", "openTasks", "rescued", "rescuedAmount").map { line[it].asLong() })
+        assertEquals(1, people("division", "4").size)
+        assertEquals(0, people("division", "9").size)
+        val link = call(get("/api/kabinet/tasks/$task"), head)["targets"].single()["link"].asText().substringAfterLast("/")
+        assertEquals("Асель Фармацевт", call(get("/api/kabinet/t/$link"), null)["person"].asText())
+
+        val saved = call(get("/api/kabinet/rescues").param("role", "division").param("id", "4"), head)
+        assertEquals(listOf("paid", "courier"), saved["items"].single().let { listOf(it["status"].asText(), it["way"].asText()) })
+        assertEquals(0, call(get("/api/kabinet/rescues").param("role", "division").param("id", "9"), head)["items"].size())
+    }
+
+    @Test
+    fun `the week a pharmacy stopped selling a product is counted in money and the same on both pages`() {
+        val stop = Date.valueOf(LocalDate.now(AnalyticsPeriod.ALMATY).minusDays(7))
+        jdbc.update("UPDATE sn_sales_day SET product_ids = '{}', supplier_ids = '{}', lines = '{}', qty_milli = '{}', sum_tiyn = '{}' WHERE profile_id = 990402 AND day >= ?", stop)
+        val lost = call(get("/api/kabinet/losses").param("role", "division").param("id", "4"), head)
+        assertEquals(listOf(1, 7_000), lost["stopped"].single().let { listOf(it["pharmacies"].asInt(), it["lost"].asInt()) })
+        assertEquals(7_000, call(get("/api/kabinet/overview").param("role", "manager").param("id", "Ли Б."), head)["lost"].asInt())
+        val page = call(get("/api/kabinet/products/$PRODUCT"), head)
+        assertEquals(listOf("stopped", "sells", "sells", "sells"), page["pharmacies"].map { it["state"].asText() })
+        assertEquals(listOf(7_000L, 8), listOf(page["lost"].asLong(), page["weeks"].size()))
+        assertEquals(0, call(get("/api/kabinet/losses").param("role", "division").param("id", "9"), head)["stopped"].size())
+    }
+
+    private fun bridgeSilent(path: String, body: String) =
+        mvc.perform(post("/api/kabinet/bridge/$path").header("X-Api-Key", KEY).body(body)).andExpect(status().isNoContent)
 
     private fun complaint(id: String, pharmacy: Long, topic: String, text: String) = jdbc.update(
         "INSERT INTO helper_signals (id, source, standardn_profile_id, place, received_at, topic, text) VALUES (?, 'site', ?, 'Астана', now(), ?, ?)", id, pharmacy, topic, text,

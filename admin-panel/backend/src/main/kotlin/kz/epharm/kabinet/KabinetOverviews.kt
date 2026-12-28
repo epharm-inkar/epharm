@@ -41,6 +41,7 @@ class KabinetOverviews(
     private val tasks: KabinetTasks,
     private val complaints: KabinetComplaints,
     private val reviews: KabinetReviews,
+    private val losses: KabinetLosses,
 ) {
     var clock: Clock = Clock.systemUTC()
 
@@ -57,10 +58,10 @@ class KabinetOverviews(
     fun overview(scope: HelperScope): KabinetOverviewDto {
         val report = reports.report(scope.dto.role, scope.dto.id, WEEK)
         val rating = ratings.all()
-        val course = courses.list(scope).firstOrNull()
-        val learners = if (course == null) emptyMap() else {
-            courses.learners().filter { it.programId == course.id && scope.contains(it.profileId) }.groupBy { it.profileId }
-        }
+        val given = courses.list(scope)
+        val learners = courses.learners().filter { scope.contains(it.profileId) }.groupBy { it.profileId }
+        val lost = losses.of(scope)
+        val lostBy = lost?.pharmacies.orEmpty().associateBy { it.profileId }
         val scopeTasks = tasks.list(scope)
         val load = tasks.load(scope)
         val open = complaints.list(scope)
@@ -82,6 +83,7 @@ class KabinetOverviews(
                 openTasks = load[p.profileId]?.first ?: 0,
                 lateTasks = load[p.profileId]?.second ?: 0,
                 stopped = p.stopped,
+                lost = lostBy[p.profileId]?.stoppedLost ?: 0,
             )
         }
         val todo = KabinetTodo.build(
@@ -91,14 +93,15 @@ class KabinetOverviews(
                 complaints = open,
                 waitingReviews = reviews.waiting(scope),
                 tasks = scopeTasks,
-                course = course,
-                stopped = report.gaps.stopped,
+                courses = given,
+                losses = lost,
                 pharmacies = pharmacies,
             ),
         )
         return KabinetOverviewDto(
             scope = report.scope, from = report.from, to = report.to, previousFrom = report.previousFrom, previousTo = report.previousTo,
-            complete = report.complete, totals = report.totals, daily = report.daily, pharmacies = pharmacies, course = course,
+            complete = report.complete, totals = report.totals, daily = report.daily, pharmacies = pharmacies, courses = given,
+            stoppedProducts = lost?.stopped?.size ?: 0, lost = lost?.stoppedLost ?: 0,
             openComplaints = open.count { it.signal.status != "resolved" }, todo = todo, ratingsAt = ratings.readAt(),
         )
     }
@@ -109,6 +112,23 @@ class KabinetOverviews(
     private companion object {
         const val WEEK = 7
         const val MANY = 30
+    }
+}
+
+/** Counts the first page of the network ahead of the first visitor: after a restart it took up to a minute. */
+@Component
+class KabinetWarmup(
+    private val overviews: KabinetOverviews,
+    private val reports: HelperReports,
+    @org.springframework.beans.factory.annotation.Value("\${app.kabinet.jobs-enabled:true}") private val enabled: Boolean,
+) {
+    private val log = org.slf4j.LoggerFactory.getLogger(javaClass)
+
+    @org.springframework.scheduling.annotation.Scheduled(initialDelayString = "PT90S", fixedDelayString = "PT30M")
+    fun warm() {
+        if (!enabled) return
+        runCatching { overviews.overview(reports.scope(kz.epharm.helper.HelperRole.director, null)) }
+            .onFailure { log.warn("kabinet: warm-up failed: {}", it.message) }
     }
 }
 

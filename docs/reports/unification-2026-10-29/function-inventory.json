@@ -17915,6 +17915,9 @@
         "GET /api/kabinet/overview",
         "GET /api/kabinet/report",
         "GET /api/kabinet/products/{product}",
+        "GET /api/kabinet/losses",
+        "GET /api/kabinet/pharmacists",
+        "GET /api/kabinet/rescues",
         "GET /api/kabinet/complaints",
         "PATCH /api/kabinet/complaints/{signal}",
         "GET /api/kabinet/reviews",
@@ -17941,7 +17944,8 @@
         "POST /api/kabinet/bridge/state",
         "POST /api/kabinet/bridge/next",
         "POST /api/kabinet/bridge/done",
-        "POST /api/kabinet/bridge/complaints"
+        "POST /api/kabinet/bridge/complaints",
+        "POST /api/kabinet/bridge/rescues"
       ],
       "jobs": [
         "KabinetReviews: отзывы из сервиса 2ГИС, раз в 30 минут",
@@ -17957,11 +17961,13 @@
         "kabinet_notices",
         "kabinet_whatsapp",
         "kabinet_sessions",
+        "kabinet_rescues",
         "helper_signals",
         "pharmacy_divisions",
         "pharmacy_managers",
         "sn_sales_day",
-        "sn_stock"
+        "sn_stock",
+        "pharmacist_sales_daily"
       ],
       "files": [
         "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetAccess.kt",
@@ -17969,9 +17975,13 @@
         "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetController.kt",
         "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetCourses.kt",
         "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetDtos.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetLosses.kt",
         "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetNotices.kt",
         "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetOverviews.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetPharmacists.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetProducts.kt",
         "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetReportController.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetRescues.kt",
         "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetReviewSource.kt",
         "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetReviews.kt",
         "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetTasks.kt",

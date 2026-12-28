@@ -4,7 +4,6 @@ import jakarta.servlet.http.HttpServletRequest
 import java.time.Duration
 import java.util.UUID
 import kz.epharm.auth.security.AdminPrincipal
-import kz.epharm.helper.HelperProductReportDto
 import kz.epharm.helper.HelperReportDto
 import kz.epharm.helper.HelperReports
 import kz.epharm.helper.HelperRole
@@ -44,11 +43,15 @@ class KabinetController(
     private val courses: KabinetCourses,
     private val tasks: KabinetTasks,
     private val notices: KabinetNotices,
+    private val losses: KabinetLosses,
+    private val products: KabinetProducts,
+    private val pharmacists: KabinetPharmacists,
+    private val rescues: KabinetRescues,
 ) {
     @GetMapping("/me")
     fun me(@AuthenticationPrincipal who: AdminPrincipal?, @CookieValue(COOKIE, required = false) session: String?): KabinetMeDto {
         val viewer = access.viewer(who, session)
-        return KabinetMeDto(viewer.admin, viewer.name, viewer.role, viewer.scopeId, settings.delivery, settings.people, reviews.status())
+        return KabinetMeDto(viewer.admin, viewer.name, viewer.role, viewer.scopeId, settings.delivery, settings.people, reviews.status(), settings.bridge)
     }
 
     @PostMapping("/enter")
@@ -83,8 +86,27 @@ class KabinetController(
     @GetMapping("/products/{product}")
     fun product(
         @AuthenticationPrincipal who: AdminPrincipal?, @CookieValue(COOKIE, required = false) session: String?, @PathVariable product: Int,
+        @RequestParam(required = false) role: HelperRole?, @RequestParam(required = false) id: String?,
+    ): KabinetProductDto = products.product(scope(who, session, role, id), product)
+
+    @GetMapping("/losses")
+    fun losses(
+        @AuthenticationPrincipal who: AdminPrincipal?, @CookieValue(COOKIE, required = false) session: String?,
+        @RequestParam(required = false) role: HelperRole?, @RequestParam(required = false) id: String?,
+    ): KabinetLossesDto = losses.of(scope(who, session, role, id))
+        ?: throw AppException(ErrorCode.NOT_FOUND, "Продажи Стандарт-Н ещё не загружены", HttpStatus.NOT_FOUND)
+
+    @GetMapping("/pharmacists")
+    fun pharmacists(
+        @AuthenticationPrincipal who: AdminPrincipal?, @CookieValue(COOKIE, required = false) session: String?,
+        @RequestParam(required = false) role: HelperRole?, @RequestParam(required = false) id: String?,
+    ): KabinetPharmacistsDto = pharmacists.list(scope(who, session, role, id), overviews.places())
+
+    @GetMapping("/rescues")
+    fun rescues(
+        @AuthenticationPrincipal who: AdminPrincipal?, @CookieValue(COOKIE, required = false) session: String?,
         @RequestParam(required = false) role: HelperRole?, @RequestParam(required = false) id: String?, @RequestParam(defaultValue = "28") days: Int,
-    ): HelperProductReportDto = scope(who, session, role, id).let { reports.product(it.dto.role, it.dto.id, days, product) }
+    ): KabinetRescuesDto = rescues.list(scope(who, session, role, id), overviews.places(), days)
 
     @GetMapping("/complaints")
     fun complaints(

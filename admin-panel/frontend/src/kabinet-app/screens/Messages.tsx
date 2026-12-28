@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
 import { makeLink, useContacts, useNotices, useSetPhone, useWantWhatsapp, useWhatsapp, type Contact, type Me, type Notice, type Whatsapp } from '../api'
 import { phone, plural, when } from '../format'
+import { Title } from '../parts'
 import { problem } from '../session'
 import { Empty, Failed, Sheet, Skeleton, Tabs, useTell } from '../ui'
 
@@ -14,7 +15,7 @@ export function Messages({ me }: { me: Me }) {
   const [tab, setTab] = useState<Tab>('messages')
   return (
     <>
-      <h1>WhatsApp</h1>
+      <Title help="messages">WhatsApp</Title>
       <Connection />
       <Tabs label="Что показать" value={tab} pick={setTab} options={[{ id: 'messages', title: 'Сообщения' }, { id: 'phones', title: 'Телефоны' }]} />
       {tab === 'messages' ? <NoticeList /> : <Phones me={me} />}
@@ -82,9 +83,9 @@ function NoticeList() {
   const q = useNotices()
   if (q.isPending) return <Skeleton />
   if (q.isError) return <Failed error={q.error} again={() => void q.refetch()} />
-  if (!q.data.length) return <Empty title="Сообщений ещё не было"><p>Правила уже работают: новая жалоба, просроченное задание или утренняя сводка появятся здесь с текстом и получателем, даже пока ничего не отправляется.</p></Empty>
+  if (!q.data.length) return <div className="panel"><Empty title="Сообщений ещё не было"><p>Правила уже работают: новая жалоба, просроченное задание или утренняя сводка появятся здесь с текстом и получателем, даже пока ничего не отправляется.</p></Empty></div>
   return (
-    <ul className="list notices">
+    <ul className="panel list notices">
       {q.data.map((n) => (
         <li key={n.id}>
           <span className="grow"><b>{n.to}</b><small>{STATUS[n.status]}, {when(n.sentAt ?? n.createdAt)}{n.error ? `. ${n.error}` : ''}</small><span className="body">{n.text}</span></span>
@@ -108,7 +109,7 @@ function Phones({ me }: { me: Me }) {
     <>
       <p className="muted">{none ? `Без телефона ${none} ${plural(none, 'человек', 'человека', 'человек')}: им сообщения не уйдут.` : 'Телефоны есть у всех.'}</p>
       <input className="field" type="search" value={need} onChange={(e) => setNeed(e.target.value)} placeholder="Фамилия" aria-label="Найти человека" />
-      <ul className="list phones">{list.map((c) => <PhoneLine key={`${c.role}${c.scopeId}${c.phone}`} c={c} me={me} />)}</ul>
+      <ul className="panel list phones">{list.map((c) => <PhoneLine key={`${c.role}${c.scopeId}${c.phone}`} c={c} me={me} />)}</ul>
     </>
   )
 }
