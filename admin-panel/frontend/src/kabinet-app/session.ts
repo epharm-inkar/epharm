@@ -4,11 +4,13 @@
 import axios from 'axios'
 import { api, authApi, onForcedLogout, onTokensRefreshed, setTokens } from '@/lib/api'
 import { tokenStore } from '@/lib/tokenStore'
+import { DEMO } from './demo/on'
 
 const listeners = new Set<() => void>()
 const changed = () => listeners.forEach((tell) => tell())
 
-const kept = tokenStore.load()
+// The demonstration knows nobody, even where an administrator is signed in.
+const kept = DEMO ? null : tokenStore.load()
 if (kept) setTokens(kept.tokens)
 
 onTokensRefreshed((tokens) => {

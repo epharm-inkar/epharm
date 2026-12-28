@@ -1,6 +1,7 @@
 // The first page on one screen: how the week went, a tile for each subject with what is wrong there, the people below.
 
 import { useComplaints, useLosses, useOverview, useShow, useTasks, type Overview, type View } from '../api'
+import { DEMO } from '../demo/on'
 import { change, count, day, money, percent, period, plural, share, signed, stars, weekday } from '../format'
 import { total } from '../groups'
 import { Columns, Example, Tile, Title } from '../parts'
@@ -34,7 +35,7 @@ export function Today({ view }: { view: View }) {
         </div>
         <Bars d={d} />
       </section>
-      <ul className={show.on ? 'tiles nine' : 'tiles'} aria-label="Что требует внимания">
+      <ul className={DEMO ? 'tiles ten' : show.on ? 'tiles nine' : 'tiles'} aria-label="Что требует внимания">
         <Complaints view={view} example={show.on} />
         <Reviews d={d} view={view} example={show.on} />
         <Goods d={d} view={view} />
@@ -70,7 +71,7 @@ function Reviews({ d, view, example }: { d: Overview; view: View; example: boole
   return (
     <Tile to={waiting ? 'voice?tab=reviews' : 'voice?tab=rating'} title="Отзывы 2ГИС" value={stars(all.rating)} unit="рейтинг">
       <em>плохих {all.negative} из {all.reviews} за месяц</em>
-      {waiting > 0 && <em className="bad">без ответа {waiting}{example ? ' (пример)' : ''}</em>}
+      {waiting > 0 && <em className="bad">без ответа {waiting}{example && !DEMO ? ' (пример)' : ''}</em>}
     </Tile>
   )
 }
@@ -115,7 +116,7 @@ function TasksTile({ view, example }: { view: View; example: boolean }) {
   return (
     <Tile to={late ? 'tasks?show=late' : 'tasks'} title={example ? <>Задания <Example /></> : 'Задания'} value={list ? live.length : '…'} unit={plural(live.length, 'идёт', 'идут', 'идут')} bad={late > 0}>
       {late > 0 && <em className="bad">просрочено {late}</em>}
-      {check > 0 && <em>{plural(check, 'отчёт ждёт', 'отчёта ждут', 'отчётов ждут')} проверки: {check}</em>}
+      {check > 0 && <em>отчётов на проверке: {check}</em>}
       {list && !live.length && <em>открытых нет</em>}
     </Tile>
   )

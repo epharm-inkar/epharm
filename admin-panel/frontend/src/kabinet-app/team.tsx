@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { ChartNoAxesColumn, ChevronRight, ListTree, Table2 } from 'lucide-react'
+import { DEMO } from './demo/on'
 import { usePharmacists, type Overview, type Pharmacist, type Pharmacy, type View } from './api'
 import { change, count, glue, money, percent, plural, share, stars } from './format'
 import { placeOf, rowsOf, total, type Row } from './groups'
@@ -175,7 +176,7 @@ export function People({ view, word, one }: { view: View; word: string; one?: bo
         rows={rows} columns={columns} keyOf={(p) => p.id} to={one ? undefined : (p) => `pharmacy/${p.profileId}`} sort={sort} setSort={setSort}
         name={{ title: 'Фармацевт', value: (p) => p.name, show: (p) => <><b>{p.name}</b>{!one && <small>№ {p.profileId}, {placeOf(p)}</small>}</> }}
       />
-      <p className="muted note">Чеки и продажи видны у тех, чья касса работает с ePharm.</p>
+      {!DEMO && <p className="muted note">Чеки и продажи видны у тех, чья касса работает с ePharm.</p>}
     </div>
   )
 }

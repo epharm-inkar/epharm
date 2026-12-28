@@ -6,10 +6,12 @@ import { useEffect, useState } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { createClient, useMe, useShow, type Me } from './api'
+import { DEMO } from './demo/on'
 import { Frame } from './Frame'
 import { useView } from './nav'
 import { enterByLink, onSessionChange, problem, statusOf } from './session'
 import { Empty, Failed, Skeleton, Toasts } from './ui'
+import { Cameras } from './screens/Cameras'
 import { Learning } from './screens/Learning'
 import { Listen } from './screens/Listen'
 import { Login } from './screens/Login'
@@ -61,6 +63,7 @@ function Pages({ me }: { me: Me }) {
         <Route path="/saved" element={<Saved view={view} />} />
         <Route path="/listen" element={show.on ? <Listen view={view} /> : soon} />
         <Route path="/merch" element={show.on ? <Merch view={view} /> : soon} />
+        {DEMO && <Route path="/cameras" element={<Cameras view={view} />} />}
         <Route path="/more" element={<More me={me} />} />
         {me.admin && <Route path="/messages" element={<Messages me={me} />} />}
         <Route path="*" element={<Empty title="Такой страницы нет"><p>Выберите раздел в меню.</p></Empty>} />
@@ -84,9 +87,9 @@ export function App() {
   return (
     <QueryClientProvider client={client}>
       <Toasts>
-        <BrowserRouter basename="/kabinet">
+        <BrowserRouter basename={DEMO ? '/kabinet/demo' : '/kabinet'}>
           <Routes>
-            <Route path="/t/:token" element={<ReceiverPage />} />
+            {!DEMO && <Route path="/t/:token" element={<ReceiverPage />} />}
             <Route path="*" element={<Cabinet />} />
           </Routes>
         </BrowserRouter>

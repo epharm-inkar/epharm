@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
 import { makeLink, useContacts, useNotices, useSetPhone, useShow, useWantWhatsapp, useWhatsapp, type Contact, type Me, type Notice, type Whatsapp } from '../api'
+import { DEMO } from '../demo/on'
 import { phone, plural, when } from '../format'
 import { Title } from '../parts'
 import { problem } from '../session'
@@ -15,6 +16,7 @@ const STATUS: Record<Notice['status'], string> = { held: 'не отправле�
 export function Messages({ me }: { me: Me }) {
   const [tab, setTab] = useState<Tab>('messages')
   const show = useShow()
+  if (DEMO) return <><Title help="messages">WhatsApp</Title><ChatExample /></>
   return (
     <>
       <Title help="messages">WhatsApp</Title>

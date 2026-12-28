@@ -3,12 +3,13 @@
 import { useState, type ReactNode } from 'react'
 import { CircleHelp } from 'lucide-react'
 import { HELP, type HelpId } from './help'
+import { DEMO } from './demo/on'
 import { Go, useGo } from './nav'
 import { sortBy, type Sort } from './sort'
 import { Empty, Sheet, SortHead } from './ui'
 
 /** Beside anything made up for the show. */
-export const Example = () => <span className="chip" title="Данные придуманы для показа">пример</span>
+export const Example = () => DEMO ? null : <span className="chip" title="Данные придуманы для показа">пример</span>
 
 export function Title({ children, help, action, example }: { children: ReactNode; help: HelpId; action?: ReactNode; example?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -23,7 +24,7 @@ export function Title({ children, help, action, example }: { children: ReactNode
         <Sheet title={h.title} close={() => setOpen(false)}>
           <h.Scene />
           <dl className="help">{h.points.map(([what, text]) => <div key={what}><dt>{what}</dt><dd>{text}</dd></div>)}</dl>
-          <p className="muted help-from">Откуда цифры: {h.source}</p>
+          <p className="muted help-from">Откуда цифры: {DEMO ? 'в демонстрации всё придумано.' : h.source}</p>
           <button className="btn main" onClick={() => setOpen(false)}>Понятно</button>
         </Sheet>
       )}

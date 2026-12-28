@@ -190,6 +190,9 @@ legend { padding: 0; margin-bottom: 8px; }
 
 /* ── A tile for each subject: its figure and what is wrong there ── */
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+/* The demonstration has cameras too: ten on the first page, four on the page of a pharmacy. */
+.tiles.ten { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 /* Nine subjects: five above, four a little wider below. */
 .tiles.nine { grid-template-columns: repeat(20, minmax(0, 1fr)); }
 .tiles.nine > li { grid-column: span 4; }
@@ -519,6 +522,25 @@ body.locked .toasts { top: 16px; bottom: auto; }
 .shelves > li > div { flex: 1; display: grid; gap: 1px; align-content: start; padding: 10px 14px; }
 .shelves .btn { margin: 0 14px 12px; }
 
+/* ── Cameras of the demonstration ── */
+.cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 10px; margin-top: 10px; }
+.cams.small { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
+.cams button { width: 100%; height: 100%; display: flex; flex-direction: column; text-align: left; background: var(--paper); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; transition: border-color 0.12s ease-out; }
+.cams button:not(:disabled):hover { border-color: var(--main); }
+.cams button > span:last-child { display: grid; gap: 1px; padding: 9px 13px 11px; }
+.cam { display: block; width: 100%; height: auto; aspect-ratio: 640 / 360; background: #aab6b1; }
+.cams .no-photo { aspect-ratio: 640 / 360; background: #2b343a; color: #fff; }
+.cam-big { margin: 12px 0; border-radius: 10px; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .cam-breathe { animation: cam-breathe 3.4s ease-in-out infinite alternate; }
+  .cam-breathe.slow { animation-duration: 5.2s; animation-direction: alternate-reverse; }
+  .cam-walk { animation: cam-walk 11s ease-in-out infinite alternate; }
+  .cam-rec { animation: cam-rec 1.6s steps(2, jump-none) infinite; }
+}
+@keyframes cam-breathe { from { transform: translateX(-2px); } to { transform: translateX(3px); } }
+@keyframes cam-walk { from { transform: translateX(-46px); } to { transform: translateX(58px); } }
+@keyframes cam-rec { to { opacity: 0.25; } }
+
 /* ── Messages as they come ── */
 .chat-example { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 24px; margin-top: 10px; padding: 16px var(--pad); background: var(--paper); border: 1px solid var(--edge); border-radius: 12px; }
 .chat-example h2 { margin-top: 0; }
@@ -554,6 +576,7 @@ body.locked .toasts { top: 16px; bottom: auto; }
   .week, .loss, .verdict { grid-template-columns: minmax(0, 1fr); }
   .week .bars, .verdict .bars { max-width: 560px; }
   .tiles.nine { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tiles.ten, .tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tiles.nine > li:nth-child(n) { grid-column: auto; }
   .halves, .review-sum, .chat-example, .finds { grid-template-columns: minmax(0, 1fr); }
   .facts { grid-template-columns: 1fr 1fr; }
@@ -568,7 +591,7 @@ body.locked .toasts { top: 16px; bottom: auto; }
   .btn, .tabs button { min-height: 44px; }
   .field { min-height: 46px; }
   .ask { width: 44px; height: 44px; }
-  .tiles, .tiles.nine { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tiles, .tiles.nine, .tiles.ten, .tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .tiles > li:last-child:nth-child(odd), .tiles.nine > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .tiles > li > a { padding: 10px 12px; }
   .tiles b { font-size: 20px; white-space: normal; }
