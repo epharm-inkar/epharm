@@ -2,6 +2,8 @@ package kz.epharm.kabinet
 
 import java.time.Instant
 import java.time.LocalDate
+import kz.epharm.helper.HelperCore
+import kz.epharm.helper.HelperCoreProduct
 import kz.epharm.helper.HelperPlace
 import kz.epharm.helper.HelperRole
 import kz.epharm.helper.HelperScope
@@ -97,5 +99,47 @@ class KabinetRulesTest {
         assertEquals("png", KabinetReportController.kind(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10, 0)))
         assertNull(KabinetReportController.kind("<svg onload=alert(1)>".toByteArray()))
         assertNull(KabinetReportController.kind(ByteArray(0)))
+    }
+
+    /** Two products most pharmacies sell; the median pharmacy takes 400 ₸ of the first and 80 ₸ of the second in four weeks. */
+    private val core = HelperCore(
+        LocalDate.parse("2026-11-30"), LocalDate.parse("2026-12-27"), setOf(1, 2, 3),
+        mapOf(10 to HelperCoreProduct(10, "Арбидол", "Отисифарм", 3, 40_000), 20 to HelperCoreProduct(20, "Уголь", "Химфарм", 2, 8_000)),
+        mapOf(1L to mapOf(10 to (90_000L to 0L), 20 to (8_000L to 2_000L)), 2L to mapOf(10 to (40_000L to 10_000L)), 3L to mapOf(10 to (3_000L to 0L), 20 to (8_000L to 2_000L))),
+    )
+
+    @Test
+    fun `a stopped product costs what the pharmacy itself took for it, one never sold costs the median`() {
+        val all = KabinetLosses.build(core, mapOf(1L to setOf(20), 2L to setOf(10)), "2026-12-28T05:00:00Z", network)
+        // № 1 took 900 ₸ in three weeks and nothing in the last one: 300 ₸ a week. № 3 sold too little to call it stopped.
+        assertEquals(listOf(Triple(10, 1, 300L)), all.stopped.map { Triple(it.productId, it.pharmacies, it.lost) })
+        assertEquals(listOf(Triple(20, 1, 20L)), all.missing.map { Triple(it.productId, it.pharmacies, it.lost) })
+        assertEquals(listOf(300L, 300L, 20L, 1L), listOf(all.stoppedLost, all.stoppedLostEmpty, all.missingLost, all.stopped.single().empty.toLong()))
+        assertEquals(all.stoppedLost, all.pharmacies.sumOf { it.stoppedLost })
+        val four = KabinetLosses.build(core, null, null, division)
+        assertEquals(listOf(2, 0), listOf(four.assessed, four.stopped.single().empty), "without the stock nothing is called empty")
+        assertEquals(0, KabinetLosses.build(core, null, null, HelperScope(HelperScopeDto(HelperRole.pharmacy, "4", "", "", 1), setOf(4))).assessed)
+    }
+
+    @Test
+    fun `the page of a product says the same about a pharmacy as the list of losses`() {
+        fun row(id: Long, vararg weeks: Pair<Int, Long>) = KabinetProducts.row(place(id, 4, "Ким А.", "Астана"), 10, core, KabinetProductSale(weeks.toMap(), null), 0)
+        assertEquals("stopped" to 300L, row(1, 1 to 30_000, 2 to 30_000, 3 to 30_000).let { it.state to it.lost })
+        assertEquals("sells" to 0L, row(2, 0 to 10_000, 1 to 10_000).let { it.state to it.lost })
+        assertEquals("rare" to 0L, row(3, 2 to 3_000).let { it.state to it.lost })
+        val missing = KabinetProducts.row(place(2, 4, "", ""), 20, core, null, 5_000)
+        assertEquals(Triple("missing", 20L, 5.0), Triple(missing.state, missing.lost, missing.stock))
+        // Not one of the core products: stopped as soon as a usual sale did not happen.
+        assertEquals("stopped", KabinetProducts.row(place(1, 4, "", ""), 99, core, KabinetProductSale(mapOf(1 to 9_000L), null), 0).state)
+    }
+
+    @Test
+    fun `a personal task reaches the people chosen by pharmacy and by name, never someone else's`() {
+        val staff = listOf(KabinetPerson("a", "Асель", 1), KabinetPerson("b", "Болат", 2), KabinetPerson("c", "Вера", 3), KabinetPerson("d", "Гость", 4))
+        fun ids(scope: HelperScope, choice: KabinetAudience) = KabinetTasks.people(staff, places, scope, choice).map { it.pharmacist }
+        assertEquals(listOf("a", "b", "c"), ids(network, KabinetAudience()))
+        assertEquals(listOf("b"), ids(division, KabinetAudience(pharmacists = listOf("b", "c"))))
+        assertEquals(listOf("a", "b"), ids(division, KabinetAudience(managers = listOf("Ким А."), pharmacists = listOf("b"))))
+        assertEquals("Асель, № 1, Астана, Абая, 1", KabinetTasks.people(staff, places, division, KabinetAudience(pharmacies = listOf(1))).single().title)
     }
 }

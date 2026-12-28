@@ -25,26 +25,30 @@ import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-/** One line of a task: a pharmacy, a manager or a division head. */
-data class KabinetReceiver(val profileId: Long?, val manager: String, val division: Int?, val title: String)
+/** One line of a task: a pharmacy, a pharmacist by name, a manager or a division head. */
+data class KabinetReceiver(val profileId: Long?, val manager: String, val division: Int?, val title: String, val pharmacist: String? = null)
 
 /**
  * Tasks («задания») for pharmacies, managers and division heads: who gets one, who did it, a report with a photo that is
  * accepted or returned. A task is seen by everyone whose pharmacies or people are among its receivers.
  */
 @Service
-class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMapper, private val directory: HelperDirectory, private val settings: KabinetSettings) {
+class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMapper, private val directory: HelperDirectory, private val settings: KabinetSettings, private val staff: KabinetStaff) {
     var clock: Clock = Clock.systemUTC()
     private val random = SecureRandom()
 
     private data class Target(
         val id: UUID, val taskId: UUID, val profileId: Long?, val manager: String, val division: Int?, val title: String, val token: String,
         val status: String, val comment: String, val photos: List<String>, val doneBy: String, val doneAt: String?, val note: String, val by: String,
-    )
+        val pharmacist: String?,
+    ) {
+        /** «Имя Фамилия, № 12, Астана»: the name of a personal task. */
+        val person: String get() = if (pharmacist == null) "" else title.substringBefore(", №")
+    }
 
     @Transactional(readOnly = true)
     fun preview(scope: HelperScope, request: KabinetTaskRequest): KabinetTaskPreviewDto {
-        val receivers = receivers(executor(request.executor), pick(directory.places(), scope, request.audience))
+        val receivers = receivers(executor(request.executor), scope, request.audience)
         return KabinetTaskPreviewDto(receivers.size, pick(directory.places(), scope, request.audience).size, receivers.take(PREVIEW).map { it.title })
     }
 
@@ -58,8 +62,8 @@ class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMappe
         // Work is given to the people below, not above.
         val below = when (scope.dto.role) {
             HelperRole.director -> EXECUTORS
-            HelperRole.division -> setOf("pharmacy", "manager")
-            else -> setOf("pharmacy")
+            HelperRole.division -> setOf("pharmacy", "pharmacist", "manager")
+            else -> setOf("pharmacy", "pharmacist")
         }
         if (executor !in below) invalid("Такое задание даёт руководитель выше")
         val due = runCatching { LocalDate.parse(request.dueOn.orEmpty()) }.getOrNull() ?: invalid("Укажите срок")
@@ -69,7 +73,7 @@ class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMappe
         if (repeat !in REPEATS) invalid("Повтор: нет, каждую неделю или каждый месяц")
         val signal = request.signalId?.ifBlank { null }
         if (signal != null && jdbc.queryForObject("SELECT count(*) FROM helper_signals WHERE id = ?", Int::class.java, signal) == 0) invalid("Нет такой жалобы")
-        val receivers = receivers(executor, pick(directory.places(), scope, request.audience))
+        val receivers = receivers(executor, scope, request.audience)
         if (receivers.isEmpty()) invalid("Выберите, кому задание")
         // A repeated task is given to the same people: the part of the network of its author is kept with the choice.
         val audience = json.writeValueAsString(
@@ -91,7 +95,7 @@ class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMappe
     @Transactional(readOnly = true)
     fun load(scope: HelperScope): Map<Long, Pair<Int, Int>> = jdbc.query(
         """
-        SELECT t.standardn_profile_id AS p, count(*) AS n, count(*) FILTER (WHERE k.due_on < ?) AS late
+        SELECT t.standardn_profile_id AS p, count(DISTINCT k.id) AS n, count(DISTINCT k.id) FILTER (WHERE k.due_on < ?) AS late
           FROM kabinet_task_targets t JOIN kabinet_tasks k ON k.id = t.task_id
          WHERE k.cancelled_at IS NULL AND t.standardn_profile_id IS NOT NULL AND t.status IN ('new', 'returned')
          GROUP BY 1
@@ -99,6 +103,25 @@ class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMappe
         { rs, _ -> rs.getLong("p") to (rs.getInt("n") to rs.getInt("late")) },
         Date.valueOf(LocalDate.now(clock.withZone(ALMATY))),
     ).filter { scope.contains(it.first) }.toMap()
+
+    /** Open and late tasks given to a pharmacist by name. */
+    @Transactional(readOnly = true)
+    fun personalLoad(): Map<String, Pair<Int, Int>> = jdbc.query(
+        """
+        SELECT t.pharmacist_id AS p, count(*) AS n, count(*) FILTER (WHERE k.due_on < ?) AS late
+          FROM kabinet_task_targets t JOIN kabinet_tasks k ON k.id = t.task_id
+         WHERE k.cancelled_at IS NULL AND t.pharmacist_id IS NOT NULL AND t.status IN ('new', 'returned')
+         GROUP BY 1
+        """.trimIndent(),
+        { rs, _ -> rs.getString("p") to (rs.getInt("n") to rs.getInt("late")) },
+        Date.valueOf(LocalDate.now(clock.withZone(ALMATY))),
+    ).toMap()
+
+    private fun receivers(executor: String, scope: HelperScope, choice: KabinetAudience): List<KabinetReceiver> {
+        val places = directory.places()
+        if (executor != "pharmacist") return receivers(executor, pick(places, scope, choice))
+        return people(staff.all(), places, scope, choice)
+    }
 
     @Transactional(readOnly = true)
     fun get(scope: HelperScope, id: UUID, links: Boolean): KabinetTaskDto {
@@ -112,7 +135,7 @@ class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMappe
         val target = targets(id).filter(seen(scope)).firstOrNull { it.id == targetId } ?: notFound()
         // Nobody accepts their own report: a manager's is checked by the division head or the director.
         val executor = jdbc.queryForObject("SELECT executor FROM kabinet_tasks WHERE id = ?", String::class.java, id)
-        if (executor != "pharmacy" && scope.dto.role.name == executor) {
+        if (scope.dto.role != HelperRole.pharmacy && scope.dto.role.name == executor) {
             throw AppException(ErrorCode.FORBIDDEN, "Этот отчёт проверяет руководитель", HttpStatus.FORBIDDEN)
         }
         val note = request.note?.trim().orEmpty().take(MAX_NOTE)
@@ -144,7 +167,7 @@ class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMappe
         val target = byToken(token)
         return jdbc.query("SELECT * FROM kabinet_tasks WHERE id = ?", { rs, _ ->
             KabinetReportPageDto(
-                rs.getString("title"), rs.getString("body"), target.title, rs.getDate("due_on").toLocalDate().toString(), rs.getBoolean("photo"),
+                rs.getString("title"), rs.getString("body"), target.title, target.person, rs.getDate("due_on").toLocalDate().toString(), rs.getBoolean("photo"),
                 target.status, rs.getTimestamp("cancelled_at") != null, target.comment, target.photos, target.doneBy, target.note,
             )
         }, target.taskId).first()
@@ -213,7 +236,7 @@ class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMappe
         }, Date.valueOf(today)).forEach { old ->
             jdbc.update("UPDATE kabinet_tasks SET repeated = true WHERE id = ?", old.id)
             val scope = runCatching { scopeOf(old.role, old.scopeId) }.getOrNull() ?: return@forEach
-            val receivers = receivers(old.executor, pick(directory.places(), scope, old.choice))
+            val receivers = receivers(old.executor, scope, old.choice)
             if (receivers.isEmpty()) return@forEach
             insert(old.title, old.body, old.executor, old.audience, next(old.due, old.repeat, today), old.repeat, old.photo, null, old.id, old.by, old.byAs, receivers)
             made += 1
@@ -239,8 +262,8 @@ class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMappe
             id, title, body, executor, audience, Date.valueOf(due), repeat, photo, signal, previous, actor.take(255), actorAs.take(255), Timestamp.from(clock.instant()),
         )
         jdbc.batchUpdate(
-            "INSERT INTO kabinet_task_targets (id, task_id, standardn_profile_id, manager, division, title, token) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            receivers.map { arrayOf<Any?>(UUID.randomUUID(), id, it.profileId, it.manager, it.division, it.title.take(255), KabinetAccess.secret(random)) },
+            "INSERT INTO kabinet_task_targets (id, task_id, standardn_profile_id, manager, division, title, token, pharmacist_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            receivers.map { arrayOf<Any?>(UUID.randomUUID(), id, it.profileId, it.manager, it.division, it.title.take(255), KabinetAccess.secret(random), it.pharmacist) },
         )
         return id
     }
@@ -257,6 +280,7 @@ class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMappe
         uuid(rs, "id"), uuid(rs, "task_id"), number(rs, "standardn_profile_id")?.toLong(), rs.getString("manager"), number(rs, "division")?.toInt(),
         rs.getString("title"), rs.getString("token"), rs.getString("status"), rs.getString("comment"), json.readValue(rs.getString("photos"), STRINGS),
         rs.getString("done_by"), rs.getTimestamp("done_at")?.toInstant()?.toString(), rs.getString("review_note"), rs.getString("reviewed_by"),
+        rs.getString("pharmacist_id"),
     )
 
     /** [links] null leaves the receivers out. */
@@ -299,7 +323,7 @@ class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMappe
     }
 
     companion object {
-        private val EXECUTORS = setOf("pharmacy", "manager", "division")
+        private val EXECUTORS = setOf("pharmacy", "pharmacist", "manager", "division")
         private val REPEATS = setOf("none", "weekly", "monthly")
         private val OPEN = setOf("new", "returned")
         private val STRINGS = object : TypeReference<List<String>>() {}
@@ -316,12 +340,27 @@ class KabinetTasks(private val jdbc: JdbcTemplate, private val json: ObjectMappe
         /** The chosen pharmacies of the view: kinds of choice add up, no choice at all is the whole view. */
         fun pick(places: List<HelperPlace>, scope: HelperScope, choice: KabinetAudience): List<HelperPlace> {
             val mine = places.filter { scope.contains(it.profileId) && (it.division != null || it.manager.isNotEmpty()) }
+            if (choice.pharmacists.isNotEmpty() && choice.pharmacies.isEmpty() && choice.managers.isEmpty() && choice.cities.isEmpty() && choice.divisions.isEmpty()) return emptyList()
             val empty = choice.divisions.isEmpty() && choice.managers.isEmpty() && choice.cities.isEmpty() && choice.pharmacies.isEmpty()
             if (empty) return mine
             val pharmacies = choice.pharmacies.toSet()
             return mine.filter {
                 it.profileId in pharmacies || (it.division != null && it.division in choice.divisions) ||
                     (it.manager.isNotEmpty() && it.manager in choice.managers) || (it.city.isNotEmpty() && it.city in choice.cities)
+            }
+        }
+
+        /** Pharmacists of the chosen pharmacies, and those chosen by name; never beyond the author's own pharmacies. */
+        fun people(staff: List<KabinetPerson>, places: List<HelperPlace>, scope: HelperScope, choice: KabinetAudience): List<KabinetReceiver> {
+            val all = pick(places, scope, KabinetAudience()).associateBy { it.profileId }
+            val chosen = pick(places, scope, choice).map { it.profileId }.toSet()
+            val named = choice.pharmacists.toSet()
+            return staff.filter { it.profileId in chosen || (it.id in named && it.profileId in all) }.map { p ->
+                val place = all.getValue(p.profileId)
+                KabinetReceiver(
+                    p.profileId, place.manager, place.division,
+                    listOf(p.name, "№ ${place.number}", place.city, place.address.ifBlank { place.name }).filter { it.isNotBlank() }.joinToString(", "), p.id,
+                )
             }
         }
 

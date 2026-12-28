@@ -31,12 +31,15 @@ class KabinetSettings(
     private val allowed = emails.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
     val home: String = baseUrl.trimEnd('/') + "/kabinet/"
 
+    /** The bot and the WhatsApp service can come in. */
+    val bridge: Boolean get() = bridgeKey.length >= MIN_KEY
+
     fun allows(principal: AdminPrincipal?): Boolean = principal != null && principal.email.trim().lowercase() in allowed
 
     /** The WhatsApp service and the site's bot show this key; an empty one answers nobody. */
     fun requireBridge(key: String?) {
         val given = key.orEmpty().toByteArray()
-        if (bridgeKey.length < MIN_KEY || !MessageDigest.isEqual(given, bridgeKey.toByteArray())) {
+        if (!bridge || !MessageDigest.isEqual(given, bridgeKey.toByteArray())) {
             throw AppException(ErrorCode.UNAUTHORIZED, "Нет доступа", HttpStatus.UNAUTHORIZED)
         }
     }

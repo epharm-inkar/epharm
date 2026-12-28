@@ -19,6 +19,7 @@ import { NewTask } from './screens/NewTask'
 import { PharmacyPage } from './screens/PharmacyPage'
 import { ProductPage, Products } from './screens/Products'
 import { ReceiverPage } from './screens/ReceiverPage'
+import { Saved } from './screens/Saved'
 import { TaskPage } from './screens/TaskPage'
 import { Tasks } from './screens/Tasks'
 import { Today } from './screens/Today'
@@ -52,6 +53,7 @@ function Pages({ me }: { me: Me }) {
         <Route path="/tasks/:id" element={<TaskPage view={view} />} />
         <Route path="/learning" element={<Learning view={view} />} />
         <Route path="/learning/:id" element={<Learning view={view} />} />
+        <Route path="/saved" element={<Saved view={view} />} />
         <Route path="/more" element={<More me={me} />} />
         {me.admin && <Route path="/messages" element={<Messages me={me} />} />}
         <Route path="*" element={<Empty title="Такой страницы нет"><p>Выберите раздел в меню.</p></Empty>} />

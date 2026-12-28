@@ -3,12 +3,12 @@ import { useParams } from 'react-router-dom'
 import { useCancelTask, useCheckTarget, useTask, type Target, type Task, type View } from '../api'
 import { day, when } from '../format'
 import { Go } from '../nav'
+import { Title } from '../parts'
 import { problem } from '../session'
 import { Failed, Sheet, Skeleton, Tabs, useTell } from '../ui'
-import { Progress } from './Tasks'
+import { Progress, WHO } from './Tasks'
 
 const STATE = { new: 'не сдали', sent: 'на проверке', returned: 'вернули', accepted: 'принято' } as const
-const EXECUTOR = { pharmacy: 'аптекам', manager: 'МАС', division: 'дивизионерам' } as const
 const REPEAT = { none: '', weekly: ', повторяется каждую неделю', monthly: ', повторяется каждый месяц' } as const
 type Show = 'sent' | 'open' | 'accepted'
 
@@ -39,10 +39,10 @@ export function TaskPage({ view }: { view: View }) {
   return (
     <>
       <Go to="tasks" className="link back">Все задания</Go>
-      <h1>{t.title}</h1>
+      <Title help="tasks">{t.title}</Title>
       <p className={`lead ${t.late ? 'bad' : 'muted'}`}>{t.cancelled ? 'Задание отменили' : `${t.late ? 'Просрочено, срок был' : 'Срок'} ${day(t.dueOn)}`}{REPEAT[t.repeat]}</p>
       {t.body && <p className="body">{t.body}</p>}
-      <p className="muted">Дал {t.createdBy}, {when(t.createdAt)}. Задание {EXECUTOR[t.executor]}{t.photo ? ', с фото' : ''}.{t.signalId && <> По <Go to={`voice/${t.signalId}`}>жалобе</Go>.</>}</p>
+      <p className="muted">Дал {t.createdBy}, {when(t.createdAt)}. Задание {WHO[t.executor]}{t.photo ? ', с фото' : ''}.{t.signalId && <> По <Go to={`voice/${t.signalId}`}>жалобе</Go>.</>}</p>
       <div className="score"><b className="num">{t.accepted + t.waiting} из {t.total}</b> сдали<Progress t={t} /></div>
       <div className="tools">
         <Tabs label="Кого показать" value={show} pick={setPicked} options={[{ id: 'sent', title: 'Проверить', count: groups.sent.length }, { id: 'open', title: 'Не сдали', count: groups.open.length }, { id: 'accepted', title: 'Приняты', count: groups.accepted.length }]} />
@@ -50,7 +50,7 @@ export function TaskPage({ view }: { view: View }) {
         {!t.cancelled && t.accepted < t.total && <button className="btn quiet" onClick={() => setSure(true)}>Отменить задание</button>}
       </div>
       {groups[show].length === 0 ? <p className="muted">{show === 'sent' ? 'Отчётов на проверке нет.' : show === 'open' ? 'Сдали все.' : 'Пока ничего не приняли.'}</p> : (
-        <ul className="list targets">{groups[show].map((x) => <TargetLine key={x.id} t={t} x={x} view={view} />)}</ul>
+        <ul className="panel list targets">{groups[show].map((x) => <TargetLine key={x.id} t={t} x={x} view={view} />)}</ul>
       )}
       {sure && (
         <Sheet title="Отменить задание" close={() => setSure(false)}>

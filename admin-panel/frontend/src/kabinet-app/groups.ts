@@ -24,9 +24,18 @@ export interface Row {
   complaints: number
   tasks: number
   late: number
+  /** Lost in a week on products that stopped selling. */
+  lost: number
 }
 
 const sum = (list: Pharmacy[], pick: (p: Pharmacy) => number) => list.reduce((a, p) => a + pick(p), 0)
+
+/** The head of a division is the name most of its pharmacies carry: a few still have the previous one. */
+export function headOf(list: { director: string }[]): string {
+  const times = new Map<string, number>()
+  for (const { director } of list) if (director) times.set(director, (times.get(director) ?? 0) + 1)
+  return [...times].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'))[0]?.[0] ?? ''
+}
 
 export const placeOf = (p: { city: string; address: string }) =>
   [p.city, p.address].filter(Boolean).join(', ') || 'адрес не указан'
@@ -48,6 +57,7 @@ function row(id: string, title: string, sub: string, view: View, list: Pharmacy[
     complaints: sum(list, (p) => p.openComplaints),
     tasks: sum(list, (p) => p.openTasks),
     late: sum(list, (p) => p.lateTasks),
+    lost: sum(list, (p) => p.lost),
   }
 }
 
@@ -68,21 +78,7 @@ export function rowsOf(list: Pharmacy[], level: Level): Row[] {
   const rows = [...by].filter(([k]) => k).map(([k, group]) => {
     const n = group.length
     if (level === 'manager') return row(k, k, `${n} апт.`, { role: 'manager', id: k }, group)
-    return row(k, group.find((p) => p.director)?.director || `Дивизион ${k}`, `дивизион ${k}, ${n} апт.`, { role: 'division', id: k }, group)
+    return row(k, headOf(group) || `Дивизион ${k}`, `дивизион ${k}, ${n} апт.`, { role: 'division', id: k }, group)
   })
   return rows.sort((a, b) => (level === 'division' ? Number(a.id) - Number(b.id) : a.title.localeCompare(b.title, 'ru')))
-}
-
-export function cell(r: Row, key: string): number | string | null {
-  switch (key) {
-    case 'title': return r.title
-    case 'amount': return r.amount
-    case 'change': return r.change
-    case 'rating': return r.rating
-    case 'negative': return r.negative
-    case 'course': return r.course
-    case 'complaints': return r.complaints
-    case 'tasks': return r.late * 1000 + r.tasks
-    default: return null
-  }
 }

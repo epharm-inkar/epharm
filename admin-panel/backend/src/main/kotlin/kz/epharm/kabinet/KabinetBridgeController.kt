@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController
 /** The WhatsApp service and the site's bot, on another server; each request shows the key (X-Api-Key). */
 @RestController
 @RequestMapping("/api/kabinet/bridge")
-class KabinetBridgeController(private val settings: KabinetSettings, private val notices: KabinetNotices) {
+class KabinetBridgeController(private val settings: KabinetSettings, private val notices: KabinetNotices, private val rescues: KabinetRescues) {
     @PostMapping("/state")
     fun state(@RequestHeader(KEY, required = false) key: String?, @RequestBody request: KabinetBridgeStateRequest): KabinetBridgeStateDto {
         settings.requireBridge(key)
@@ -34,6 +34,13 @@ class KabinetBridgeController(private val settings: KabinetSettings, private val
     fun complaint(@RequestHeader(KEY, required = false) key: String?, @RequestBody request: KabinetBridgeComplaintRequest): ResponseEntity<Unit> {
         settings.requireBridge(key)
         notices.bridgeComplaint(request)
+        return ResponseEntity.noContent().build()
+    }
+
+    @PostMapping("/rescues")
+    fun rescue(@RequestHeader(KEY, required = false) key: String?, @RequestBody request: KabinetBridgeRescueRequest): ResponseEntity<Unit> {
+        settings.requireBridge(key)
+        rescues.save(request)
         return ResponseEntity.noContent().build()
     }
 

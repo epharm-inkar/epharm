@@ -35,6 +35,21 @@ class HelperStock(private val jdbc: NamedParameterJdbcTemplate) {
         return jdbc.query(sql, params(products, profiles)) { rs, _ -> rs.getInt("p") to rs.getInt("n") }.toMap()
     }
 
+    /** Which of [products] each pharmacy has on the shelf now. */
+    fun heldProducts(products: Set<Int>): Map<Long, Set<Int>> {
+        if (products.isEmpty()) return emptyMap()
+        val sql = """
+            SELECT s.profile_id, array_agg(DISTINCT u.p) AS held
+            FROM sn_stock s
+            CROSS JOIN LATERAL unnest(s.product_ids, s.qty_milli) AS u(p, q)
+            WHERE u.p = ANY(CAST(:products AS int[])) AND u.q > 0
+            GROUP BY s.profile_id
+        """.trimIndent()
+        return jdbc.query(sql, params(products, null)) { rs, _ ->
+            rs.getLong("profile_id") to (rs.getArray("held").array as Array<*>).mapNotNull { (it as? Number)?.toInt() }.toSet()
+        }.toMap()
+    }
+
     /** Stock of one product in each pharmacy of the view that holds it, thousandths of a pack. */
     fun stockOf(product: Int, profiles: Set<Long>?): Map<Long, Long> {
         if (profiles != null && profiles.isEmpty()) return emptyMap()

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Pharmacy } from './api'
-import { addDays, change, money, period, phone, plural, signed, when } from './format'
-import { cell, rowsOf, total } from './groups'
+import { addDays, change, glue, money, period, phone, plural, signed, when } from './format'
+import { exampleOrders } from './example'
+import { headOf, rowsOf, total } from './groups'
+import { groupBy } from './levels'
 import { parseView, viewKey, withView } from './nav'
 import { nextSort, sortBy } from './sort'
 
@@ -11,7 +13,7 @@ const pharmacy = (id: number, division: number | null, manager: string, amount: 
   profileId: id, city: 'Астана', address: `Абая, ${id}`, division, director: division ? `Глава ${division}` : '', manager, category: '',
   figures: { amount, amountBefore: before, receipts: 0, receiptsBefore: 0, promoAmount: 0, promoAmountBefore: 0 },
   rating: rating === null ? null : { firmId: '1', rating, ratingsCount: 1, reviewsYear: 4, negativeYear: 2, reviewsMonth: 2, negativeMonth: 1 },
-  coursePeople: 2, coursePassed: 1, openComplaints: id === 1 ? 1 : 0, openTasks: 1, lateTasks: 0, stopped: 0,
+  coursePeople: 2, coursePassed: 1, openComplaints: id === 1 ? 1 : 0, openTasks: 1, lateTasks: 0, stopped: 0, lost: id * 10,
 })
 
 describe('numbers and dates as people say them', () => {
@@ -50,11 +52,32 @@ describe('the table of the network', () => {
     const second = nextSort(first, 'amount')
     expect([first, second, nextSort(second, 'amount')]).toEqual([{ key: 'amount', dir: 'desc' }, { key: 'amount', dir: 'asc' }, null])
     const rows = rowsOf(list, 'pharmacy')
-    expect(sortBy(rows, first, cell).map((r) => r.id)).toEqual(['2', '1', '3', '4'])
-    expect(sortBy(rows, null, cell)).toBe(rows)
+    expect(sortBy(rows, first, (r) => r.amount).map((r) => r.id)).toEqual(['2', '1', '3', '4'])
+    expect(sortBy(rows, null, (r) => r.amount)).toBe(rows)
     // A pharmacy without a rating stays last in both directions.
-    expect(sortBy(rows, { key: 'rating', dir: 'asc' }, cell).at(-1)?.id).toBe('3')
-    expect(sortBy(rows, { key: 'rating', dir: 'desc' }, cell).at(-1)?.id).toBe('3')
+    expect(sortBy(rows, { key: 'rating', dir: 'asc' }, (r) => r.rating).at(-1)?.id).toBe('3')
+    expect(sortBy(rows, { key: 'rating', dir: 'desc' }, (r) => r.rating).at(-1)?.id).toBe('3')
+  })
+})
+
+describe('people and what they saved', () => {
+  it('a division has one head on every page: the name most of its pharmacies carry', () => {
+    const list = [{ director: 'Прежний' }, { director: 'Нынешний' }, { director: '' }, { director: 'Нынешний' }]
+    expect(headOf(list)).toBe('Нынешний')
+    const places = list.map((d, i) => ({ ...d, profileId: i, city: '', address: '', division: 3, manager: '' }))
+    expect(groupBy(places, 'division')[0].title).toBe('Нынешний')
+    expect(groupBy(places, 'manager')).toEqual([])
+  })
+  it('made-up orders stay inside the chosen days and the given pharmacies, the same on every visit', () => {
+    const places = Array.from({ length: 40 }, (_, i) => ({ profileId: i + 1, city: 'Астана', address: 'Абая, 1', division: 4, director: '', manager: 'М' }))
+    const now = Date.parse('2026-12-28T06:00:00Z')
+    const week = exampleOrders(places, 7, now)
+    expect(week.length).toBeGreaterThan(0)
+    expect(week.every((o) => now - Date.parse(o.createdAt) < 7 * 86_400_000 && o.profileId <= 40 && o.id.startsWith('example-'))).toBe(true)
+    expect(exampleOrders(places, 7, now)).toEqual(week)
+  })
+  it('initials stay with the surname', () => {
+    expect(glue('Бермагамбетова А. У.')).toBe('Бермагамбетова\u00a0А.\u00a0У.')
   })
 })
 

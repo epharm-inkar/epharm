@@ -36,7 +36,7 @@ export function ReceiverPage() {
 function Form({ token, p }: { token: string; p: ReportPage }) {
   const client = useQueryClient()
   const [comment, setComment] = useState(p.comment)
-  const [name, setName] = useState(p.doneBy)
+  const [name, setName] = useState(p.doneBy || p.person)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const open = !p.cancelled && (p.status === 'new' || p.status === 'returned')

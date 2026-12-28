@@ -17,6 +17,8 @@ data class KabinetMeDto(
     val delivery: Boolean,
     val peopleSignIn: Boolean,
     val reviews: KabinetReviewsStatusDto,
+    /** false: the bot of the site has no key yet, new complaints do not come by themselves. */
+    val bridge: Boolean,
 )
 
 data class KabinetReviewsStatusDto(val connected: Boolean, val syncedAt: String?, val error: String?, val ratingsAt: String?)
@@ -57,14 +59,15 @@ data class KabinetPharmacyDto(
     val category: String,
     val figures: HelperFiguresDto,
     val rating: KabinetRatingDto?,
-    /** People assigned to the main course and how many of them passed it. */
+    /** Courses given to the people of the pharmacy (three courses of one person count three times) and how many are passed. */
     val coursePeople: Int,
     val coursePassed: Int,
     val openComplaints: Int,
     val openTasks: Int,
     val lateTasks: Int,
-    /** Core products of the network this pharmacy sold and stopped selling. */
+    /** Core products of the network this pharmacy sold and stopped selling, and what that costs in a week, tenge. */
     val stopped: Int,
+    val lost: Long,
 )
 
 data class KabinetCourseDto(
@@ -85,6 +88,7 @@ data class KabinetLearnerDto(
     /** passed, started or none. */
     val state: String,
     val progress: Int,
+    val passedOn: String?,
 )
 
 data class KabinetCourseReportDto(val course: KabinetCourseDto, val people: List<KabinetLearnerDto>)
@@ -111,7 +115,10 @@ data class KabinetOverviewDto(
     val totals: HelperFiguresDto,
     val daily: List<HelperDayDto>,
     val pharmacies: List<KabinetPharmacyDto>,
-    val course: KabinetCourseDto?,
+    val courses: List<KabinetCourseDto>,
+    /** Products that stopped selling: how many, and what the pharmacies of the view lose on them in a week, tenge. */
+    val stoppedProducts: Int,
+    val lost: Long,
     /** All open ones, with those whose pharmacy is not known: they belong to no row of [pharmacies]. */
     val openComplaints: Int,
     val todo: List<KabinetTodoDto>,
@@ -155,6 +162,8 @@ data class KabinetAudience(
     val managers: List<String> = emptyList(),
     val cities: List<String> = emptyList(),
     val pharmacies: List<Long> = emptyList(),
+    /** People by name, for a task given personally. */
+    val pharmacists: List<String> = emptyList(),
 )
 
 data class KabinetTaskRequest(
@@ -214,6 +223,8 @@ data class KabinetReportPageDto(
     val title: String,
     val body: String,
     val receiver: String,
+    /** The name when the task was given to one pharmacist. */
+    val person: String,
     val dueOn: String,
     val photo: Boolean,
     val status: String,
@@ -278,3 +289,120 @@ data class KabinetBridgeComplaintRequest(
     val topic: String? = null,
     val text: String? = null,
 )
+
+data class KabinetBridgeRescueRequest(
+    val id: String? = null,
+    val profileId: Long? = null,
+    val pharmacistId: String? = null,
+    val pharmacist: String? = null,
+    val product: String? = null,
+    val amount: Long? = null,
+    val way: String? = null,
+    val fromProfileId: Long? = null,
+    val status: String? = null,
+    val createdAt: String? = null,
+)
+
+/** One product that stopped selling or was never sold: [lost] is tenge a week, [empty] pharmacies have none on the shelf. */
+data class KabinetLossDto(
+    val productId: Int,
+    val name: String,
+    val manufacturer: String,
+    val pharmacies: Int,
+    val of: Int,
+    val lost: Long,
+    val empty: Int,
+)
+
+data class KabinetPharmacyLossDto(val profileId: Long, val stopped: Int, val stoppedLost: Long, val missing: Int, val missingLost: Long)
+
+data class KabinetLossesDto(
+    val from: String,
+    val to: String,
+    val weekFrom: String,
+    val coreProducts: Int,
+    val assessed: Int,
+    val stockReadAt: String?,
+    val stoppedLost: Long,
+    /** The part of [stoppedLost] where the shelf is empty: it comes back with a delivery. */
+    val stoppedLostEmpty: Long,
+    val missingLost: Long,
+    val stopped: List<KabinetLossDto>,
+    val missing: List<KabinetLossDto>,
+    val pharmacies: List<KabinetPharmacyLossDto>,
+)
+
+data class KabinetWeekDto(val from: String, val to: String, val amount: Long)
+
+data class KabinetProductRowDto(
+    val profileId: Long,
+    val city: String,
+    val address: String,
+    val division: Int?,
+    val manager: String,
+    /** stopped, missing, sells or rare (no sale this week, and that is usual for it). */
+    val state: String,
+    val stock: Double,
+    /** The last day with a sale within eight weeks. */
+    val lastSale: String?,
+    val week: Long,
+    /** A week before that one, the average of three. */
+    val usual: Long,
+    val lost: Long,
+)
+
+data class KabinetProductDto(
+    val productId: Int,
+    val name: String,
+    val manufacturer: String,
+    /** Most pharmacies of the network sell it. */
+    val core: Boolean,
+    val weekFrom: String,
+    val to: String,
+    val stockReadAt: String?,
+    val weeks: List<KabinetWeekDto>,
+    val lost: Long,
+    val pharmacies: List<KabinetProductRowDto>,
+)
+
+data class KabinetPharmacistDto(
+    val id: String,
+    val name: String,
+    val profileId: Long,
+    val city: String,
+    val address: String,
+    val division: Int?,
+    val director: String,
+    val manager: String,
+    val receipts: Int,
+    val receiptsBefore: Int,
+    val amount: Long,
+    val amountBefore: Long,
+    /** Packs of products with a bonus. */
+    val promoPacks: Int,
+    val courses: Int,
+    val coursesPassed: Int,
+    val openTasks: Int,
+    val lateTasks: Int,
+    val rescued: Int,
+    val rescuedAmount: Long,
+)
+
+data class KabinetPharmacistsDto(val from: String?, val to: String?, val people: List<KabinetPharmacistDto>)
+
+data class KabinetRescueDto(
+    val id: String,
+    val profileId: Long,
+    val pharmacistId: String,
+    val pharmacist: String,
+    val product: String,
+    val amount: Long,
+    val way: String,
+    val fromProfileId: Long?,
+    val fromPlace: String,
+    val status: String,
+    val createdAt: String,
+)
+
+/** [connected] false: the order button is not on the tills yet, there is nothing to show. */
+data class KabinetRescuesDto(val connected: Boolean, val from: String, val to: String, val items: List<KabinetRescueDto>)

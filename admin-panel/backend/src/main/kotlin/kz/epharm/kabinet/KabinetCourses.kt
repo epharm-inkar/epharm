@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component
 
 /** One person and one course, the best of their assignments. */
 data class KabinetLearner(
+    val personId: String,
     val programId: String,
     val program: String,
     val person: String,
@@ -24,6 +25,7 @@ data class KabinetLearner(
     val started: Boolean,
     val progress: Int,
     val dueOn: LocalDate?,
+    val passedOn: LocalDate? = null,
 )
 
 /** Courses by pharmacy: who passed and who did not. The same people as in the course report of the admin (PeopleReportReader). */
@@ -38,6 +40,7 @@ class KabinetCourses(private val jdbc: JdbcTemplate) {
         kept?.let { (at, rows) -> if (Duration.between(at, now) < KEEP) return rows }
         val rows = jdbc.query(SQL) { rs, _ ->
             KabinetLearner(
+                personId = rs.getString("person_id"),
                 programId = rs.getString("program_id"),
                 program = rs.getString("program"),
                 person = rs.getString("person").trim(),
@@ -46,6 +49,7 @@ class KabinetCourses(private val jdbc: JdbcTemplate) {
                 started = rs.getBoolean("started"),
                 progress = rs.getInt("progress_pct"),
                 dueOn = rs.getTimestamp("due_at")?.toInstant()?.atZone(ALMATY)?.toLocalDate(),
+                passedOn = rs.getTimestamp("passed_at")?.toInstant()?.atZone(ALMATY)?.toLocalDate(),
             )
         }.filterNot { PeopleReport.isTestName(it.person) }
         kept = now to rows
@@ -66,7 +70,7 @@ class KabinetCourses(private val jdbc: JdbcTemplate) {
             val place = places[it.profileId]
             KabinetLearnerDto(
                 it.person, it.profileId, place?.city.orEmpty(), place?.address.orEmpty(), place?.manager.orEmpty(),
-                state(it), if (it.passed) 100 else it.progress.coerceIn(0, 100),
+                state(it), if (it.passed) 100 else it.progress.coerceIn(0, 100), it.passedOn?.toString(),
             )
         }.sortedWith(compareBy({ ORDER.indexOf(it.state) }, { it.profileId }, { it.name }))
         return KabinetCourseReportDto(course, people)
@@ -91,9 +95,10 @@ class KabinetCourses(private val jdbc: JdbcTemplate) {
         }
 
         private const val SQL = """
-            SELECT DISTINCT ON (p.id, ph.id) p.id::text AS program_id, p.name AS program, ph.name AS person,
+            SELECT DISTINCT ON (p.id, ph.id) p.id::text AS program_id, p.name AS program, ph.id AS person_id, ph.name AS person,
                    pharmacy.standardn_profile_id AS profile_id, a.status = 'completed' AS passed,
-                   (a.started_at IS NOT NULL OR a.progress_pct > 0) AS started, a.progress_pct, a.due_at
+                   (a.started_at IS NOT NULL OR a.progress_pct > 0) AS started, a.progress_pct, a.due_at,
+                   CASE WHEN a.status = 'completed' THEN COALESCE(a.completed_at, a.updated_at) END AS passed_at
               FROM training_assignments a
               JOIN pharmacists ph ON ph.id = a.pharmacist_id AND ph.status = 'active' AND NOT ph.course_reviewer
               JOIN pharmacies pharmacy ON pharmacy.id = ph.pharmacy_id AND pharmacy.standardn_profile_id IS NOT NULL

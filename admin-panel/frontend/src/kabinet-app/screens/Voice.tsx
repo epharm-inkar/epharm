@@ -1,17 +1,18 @@
 // Complaints of the site's bot and reviews of 2GIS. A complaint is closed only with what was done about it.
 
 import { useState } from 'react'
+import { Columns3, List, ChartNoAxesColumn, Table2 } from 'lucide-react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import {
   useComplaintChange, useComplaints, useOverview, useReviewDraft, useReviewReply, useReviews, useTasks,
-  type Complaint, type Me, type Review, type View,
+  type Complaint, type Me, type Pharmacy, type Review, type View,
 } from '../api'
-import { ago, percent, share, stars, when } from '../format'
+import { ago, glue, percent, share, stars, when } from '../format'
 import { placeOf } from '../groups'
-import { Go } from '../nav'
+import { Go, useParam, useSort } from '../nav'
+import { Board, Compare, DataTable, Looks, Title, type Column } from '../parts'
 import { problem } from '../session'
-import { sortBy, type Sort } from '../sort'
-import { Empty, Failed, Sheet, Skeleton, SortHead, Stars, Tabs, useTell } from '../ui'
+import { Empty, Failed, Sheet, Skeleton, Stars, Tabs, useTell } from '../ui'
 import { TaskLine } from './Tasks'
 
 const SOURCE: Record<string, string> = { site: 'чат на сайте', instagram: 'Instagram', bot: 'бот', '2gis': '2ГИС', google: 'Google' }
@@ -26,17 +27,20 @@ export function Voice({ view, me }: { view: View; me: Me }) {
   const pick = (id: Section) => setSp((p) => { p.set('tab', id); return p }, { replace: true })
   return (
     <>
-      <h1>Отзывы и жалобы</h1>
+      <Title help="voice">Отзывы и жалобы</Title>
       <Tabs label="Что показать" value={tab} pick={pick} options={[{ id: 'complaints', title: 'Жалобы', count: open }, { id: 'reviews', title: 'Отзывы 2ГИС' }, { id: 'rating', title: 'Рейтинг аптек' }]} />
-      {tab === 'complaints' && <Complaints view={view} />}
+      {tab === 'complaints' && <Complaints view={view} me={me} />}
       {tab === 'reviews' && <ReviewList view={view} me={me} />}
       {tab === 'rating' && <Ratings view={view} />}
     </>
   )
 }
 
-function Complaints({ view }: { view: View }) {
+const LOOKS = ['list', 'board'] as const
+
+function Complaints({ view, me }: { view: View; me: Me }) {
   const q = useComplaints(view)
+  const [look, setLook] = useParam('look', LOOKS, 'list')
   const [sp, setSp] = useSearchParams()
   const state = sp.get('state') ?? 'open'
   if (q.isPending) return <Skeleton />
@@ -44,19 +48,27 @@ function Complaints({ view }: { view: View }) {
   const is = (c: Complaint) => (state === 'open' ? c.signal.status !== 'resolved' : c.signal.status === state)
   const list = q.data.filter(is).sort((a, b) => Number(b.urgent) - Number(a.urgent))
   const n = (s: string) => q.data.filter((c) => c.signal.status === s).length
+  const card = (c: Complaint) => ({ id: c.signal.id, to: `voice/${c.signal.id}`, urgent: c.urgent && c.signal.status !== 'resolved', title: c.signal.topic || 'Жалоба', text: `${placeName(c)}. ${c.signal.status === 'resolved' ? 'Закрыта' : `Ждёт ${ago(c.hours)}`}`, note: <span className="clip">{c.signal.text}</span> })
+  const column = (s: string) => q.data.filter((c) => c.signal.status === s).sort((a, b) => Number(b.urgent) - Number(a.urgent)).map(card)
   return (
     <>
+      {me.admin && !me.bridge && <p className="panel notice"><b>Новые жалобы из бота сюда пока не приходят.</b> Ниже те, что внесли раньше. Чтобы бот передавал их сам, нужен общий ключ бота и кабинета.</p>}
       <div className="tools">
-        <Tabs label="Состояние" value={state} pick={(id) => setSp((p) => { p.set('state', id); return p }, { replace: true })} options={[
+        {look === 'list' && <Tabs label="Состояние" value={state} pick={(id) => setSp((p) => { p.set('state', id); return p }, { replace: true })} options={[
           { id: 'open', title: 'Открытые', count: n('new') + n('in_work') }, { id: 'new', title: 'Новые' }, { id: 'in_work', title: 'В работе' }, { id: 'resolved', title: 'Закрытые' },
-        ]} />
+        ]} />}
+        <Looks value={look} pick={setLook} options={[{ id: 'list', title: 'Список', icon: List }, { id: 'board', title: 'По этапам', icon: Columns3 }]} />
       </div>
-      {list.length ? <ul className="list">{list.map((c) => <ComplaintLine key={c.signal.id} c={c} />)}</ul> : (
+      {look === 'board' ? <Board columns={[
+        { id: 'new', title: 'Новые', bad: true, none: 'Новых нет', cards: column('new') }, { id: 'in_work', title: 'В работе', none: 'Никто не взял', cards: column('in_work') }, { id: 'resolved', title: 'Закрыты', none: 'Пока ни одной', cards: column('resolved') },
+      ]} /> : list.length ? <ul className="panel list">{list.map((c) => <ComplaintLine key={c.signal.id} c={c} />)}</ul> : (
         <Empty title={state === 'resolved' ? 'Закрытых жалоб пока нет' : 'Жалоб нет'}><p>Сюда попадает всё, на что покупатель пожаловался боту на сайте или в Instagram.</p></Empty>
       )}
     </>
   )
 }
+
+const placeName = (c: Complaint) => [c.signal.profileId ? `№ ${c.signal.profileId}` : '', c.signal.place].filter(Boolean).join(', ') || 'аптека не указана'
 
 export function ComplaintLine({ c }: { c: Complaint }) {
   const s = c.signal
@@ -64,7 +76,7 @@ export function ComplaintLine({ c }: { c: Complaint }) {
     <li className={c.urgent && s.status !== 'resolved' ? 'urgent' : ''}>
       <span>
         <b>{s.topic || 'Жалоба'}</b>
-        <small>{[s.profileId ? `№ ${s.profileId}` : '', s.place].filter(Boolean).join(', ') || 'аптека не указана'}. {s.status === 'resolved' ? 'Закрыта' : `Ждёт ${ago(c.hours)}`}{s.status === 'in_work' ? ', в работе' : ''}</small>
+        <small>{placeName(c)}. {s.status === 'resolved' ? 'Закрыта' : `Ждёт ${ago(c.hours)}`}{s.status === 'in_work' ? ', в работе' : ''}</small>
         <span className="clip">{s.text}</span>
       </span>
       <Go to={`voice/${s.id}`} className="btn" label={`Открыть жалобу: ${s.topic}`}>{s.status === 'new' ? 'Разобрать' : 'Открыть'}</Go>
@@ -217,47 +229,40 @@ function ReviewCard({ r, view, me }: { r: Review; view: View; me: Me }) {
   )
 }
 
+const RATING_LOOKS = ['table', 'compare'] as const
+
 function Ratings({ view }: { view: View }) {
   const q = useOverview(view)
-  const [sort, setSort] = useState<Sort>({ key: 'rating', dir: 'asc' })
+  const [sort, setSort] = useSort()
+  const [look, setLook] = useParam('look', RATING_LOOKS, 'table')
   if (q.isPending) return <Skeleton />
   if (q.isError) return <Failed error={q.error} again={() => void q.refetch()} />
-  const with2gis = q.data.pharmacies.filter((p) => p.rating)
-  const none = q.data.pharmacies.length - with2gis.length
-  const rows = sortBy(with2gis, sort, (p, k) => {
-    const r = p.rating!
-    if (k === 'title') return p.profileId
-    if (k === 'rating') return r.rating
-    if (k === 'count') return r.ratingsCount
-    if (k === 'month') return r.negativeMonth
-    return share(r.negativeYear, r.reviewsYear)
-  })
+  const rows = q.data.pharmacies.filter((p) => p.rating).sort((a, b) => (a.rating?.rating ?? 9) - (b.rating?.rating ?? 9))
+  const none = q.data.pharmacies.length - rows.length
+  const rated = rows.filter((p) => p.rating?.rating != null)
+  const mean = rated.reduce((a, p) => a + (p.rating?.rating ?? 0), 0) / Math.max(1, rated.length)
+  const low = (v: number | null | undefined) => v != null && v < 3.5
+  const columns: Column<Pharmacy>[] = [
+    { id: 'rating', title: 'Рейтинг', first: 'asc', value: (p) => p.rating?.rating ?? null, show: (p) => <b className={low(p.rating?.rating) ? 'bad' : ''}>{stars(p.rating?.rating)}</b> },
+    { id: 'count', title: 'Оценок', value: (p) => p.rating?.ratingsCount ?? 0, show: (p) => p.rating?.ratingsCount },
+    { id: 'month', title: 'Плохих за месяц', label: 'За месяц', value: (p) => p.rating?.negativeMonth ?? 0, show: (p) => (p.rating?.reviewsMonth ? `${p.rating.negativeMonth} из ${p.rating.reviewsMonth}` : 'нет') },
+    { id: 'year', title: 'Плохих за год', label: 'За год', value: (p) => share(p.rating?.negativeYear ?? 0, p.rating?.reviewsYear ?? 0), show: (p) => percent(share(p.rating?.negativeYear ?? 0, p.rating?.reviewsYear ?? 0)) },
+    { id: 'manager', title: 'МАС', left: true, first: 'asc', value: (p) => p.manager || null, show: (p) => glue(p.manager) || '—' },
+  ]
   return (
     <>
-      <p className="muted">{q.data.ratingsAt ? `Данные 2ГИС прочитаны ${when(q.data.ratingsAt)}. ` : ''}Плохой отзыв: 1–2 звезды.{none ? ` Карточку в 2ГИС не нашли у ${none} апт.` : ''}</p>
-      {rows.length === 0 ? <Empty title="Карточек в 2ГИС не нашли" /> : (
-        <div className="table-box"><table className="table">
-          <thead><tr>
-            <SortHead id="title" sort={sort} set={setSort} first="asc">Аптека</SortHead>
-            <SortHead id="rating" sort={sort} set={setSort} first="asc" className="r">Рейтинг</SortHead>
-            <SortHead id="count" sort={sort} set={setSort} className="r">Оценок</SortHead>
-            <SortHead id="month" sort={sort} set={setSort} className="r">Плохих за месяц</SortHead>
-            <SortHead id="year" sort={sort} set={setSort} className="r">Плохих за год</SortHead>
-          </tr></thead>
-          <tbody>{rows.map((p) => {
-            const r = p.rating!
-            return (
-              <tr key={p.profileId}>
-                <th scope="row"><Go to={`pharmacy/${p.profileId}`} className="cell-link"><b>№ {p.profileId}</b><small>{placeOf(p)}{p.manager ? `. ${p.manager}` : ''}</small></Go></th>
-                <td className={`r num ${r.rating !== null && r.rating < 3.5 ? 'bad' : ''}`} data-label="Рейтинг">{stars(r.rating)}</td>
-                <td className="r num" data-label="Оценок">{r.ratingsCount}</td>
-                <td className="r num" data-label="Плохих за месяц">{r.reviewsMonth ? `${r.negativeMonth} из ${r.reviewsMonth}` : '—'}</td>
-                <td className="r num" data-label="Плохих за год">{percent(share(r.negativeYear, r.reviewsYear))}</td>
-              </tr>
-            )
-          })}</tbody>
-        </table></div>
-      )}
+      <div className="tools">
+        <p className="muted">{q.data.ratingsAt ? `Прочитано из 2ГИС ${when(q.data.ratingsAt)}. ` : ''}Сначала самые низкие.{none ? ` Без карточки в 2ГИС: ${none} апт.` : ''}</p>
+        <Looks value={look} pick={setLook} options={[{ id: 'table', title: 'Таблица', icon: Table2 }, { id: 'compare', title: 'Сравнение', icon: ChartNoAxesColumn }]} />
+      </div>
+      <div className="panel">
+        {look === 'compare' ? (
+          <Compare average={{ value: mean, text: `В среднем ${stars(mean)}` }} bars={rated.map((p) => ({ id: p.profileId, title: `№ ${p.profileId}`, sub: placeOf(p), value: p.rating?.rating ?? 0, text: stars(p.rating?.rating), to: `pharmacy/${p.profileId}` }))} />
+        ) : (
+          <DataTable rows={rows} columns={columns} keyOf={(p) => p.profileId} to={(p) => `pharmacy/${p.profileId}`} sort={sort} setSort={setSort} empty="Карточек в 2ГИС не нашли"
+            name={{ title: 'Аптека', value: (p) => p.profileId, show: (p) => <><b>№ {p.profileId}</b><small>{placeOf(p)}</small></> }} />
+        )}
+      </div>
     </>
   )
 }

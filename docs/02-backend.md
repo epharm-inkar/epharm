@@ -1574,7 +1574,7 @@ public API leaves it out. New versions of both tables are loaded on the server: 
 
 ### The cabinet of division heads and managers (INK-861, 28.12.2026)
 
-`kz.epharm.kabinet`, `/api/kabinet/**`, tables `kabinet_*` (V152). It reads the same data as `helper` (`HelperReports`,
+`kz.epharm.kabinet`, `/api/kabinet/**`, tables `kabinet_*` (V152, V153). It reads the same data as `helper` (`HelperReports`,
 `HelperSignals`) and adds what is worked on: complaints led to closing, tasks, 2GIS reviews, messages.
 
 - **Who sees what** (`KabinetAccess`): an account of `KABINET_ALLOWED_EMAILS` sees the cabinet as anyone (`?role=&id=`). A person
@@ -1585,6 +1585,15 @@ public API leaves it out. New versions of both tables are loaded on the server: 
 - **Tasks** (`KabinetTasks`): receivers are frozen when the task is given; each has a page `/kabinet/t/<token>` without an account
   (photo by its first bytes, up to 10 MB). A report is accepted or returned with words, never by who wrote it. Repeats make the
   next task on the due day. Only administrators see the receivers' links; the till does not show tasks yet.
+  A task goes down only: a division head gives to managers, pharmacies and pharmacists, a manager to pharmacies and pharmacists.
+  `executor=pharmacist` means a report from each of them; `pharmacy` means one report from the place.
+- **Losses** (`KabinetLosses`, one count for the first page, the products and the pharmacy): *stopped* is a core product the
+  pharmacy sold in each of the three weeks before and not once in the last one, at its own previous weekly average; *missing* is
+  a core product not sold there in four weeks, at a quarter of the four-week median of the pharmacies that do sell it. `empty`
+  says how many have nothing on the shelf. It is an estimate: some customers took a substitute.
+- **Saved sales** (`KabinetRescues`, `kabinet_rescues`): orders of a product missing on the shelf, taken by a pharmacist from
+  another pharmacy of the network. The service of those orders posts each one and every change of its state to
+  `POST /bridge/rescues`; only `paid` and `done` count, for the pharmacist and pharmacy where the customer asked.
 - **Complaints**: `helper_signals`. Urgent (health, expired, court): manager and division head at once, director after 3 h if nobody
   took it. Others: manager, division head after 24 h, director after 48 h (`KabinetNotices.ladder`).
 - **Reviews** (`KabinetReviews`): every 30 minutes from the 2GIS service on its own server, by an ordinary account of it

@@ -3,6 +3,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import type { Role, View } from './api'
+import type { Sort } from './sort'
 
 const ROLES: Role[] = ['director', 'division', 'manager', 'pharmacy']
 
@@ -46,4 +47,36 @@ export function Go({ to, className, children, label }: { to: string; className?:
       {children}
     </Link>
   )
+}
+
+/** One value of the address («?by=manager»): a link opens the page just as it was left. */
+export function useParam<T extends string>(key: string, options: readonly T[], first: T): [T, (value: T) => void] {
+  const [sp, setSp] = useSearchParams()
+  const raw = sp.get(key)
+  const set = useCallback((value: T) => setSp((old) => {
+    const next = new URLSearchParams(old)
+    if (value === first) next.delete(key)
+    else next.set(key, value)
+    return next
+  }, { replace: true }), [setSp, key, first])
+  return [options.find((o) => o === raw) ?? first, set]
+}
+
+/** Free text of the address: a search. */
+export function useWord(key: string): [string, (value: string) => void] {
+  const [sp, setSp] = useSearchParams()
+  const set = useCallback((value: string) => setSp((old) => {
+    const next = new URLSearchParams(old)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    return next
+  }, { replace: true }), [setSp, key])
+  return [sp.get(key) ?? '', set]
+}
+
+/** The sorting of a table, «?sort=amount.desc»; an address without it means the table's own order. */
+export function useSort(): [Sort, (sort: Sort) => void] {
+  const [raw, set] = useWord('sort')
+  const sort = useMemo<Sort>(() => (raw ? { key: raw.replace(/\.(asc|desc)$/, ''), dir: raw.endsWith('.desc') ? 'desc' : 'asc' } : null), [raw])
+  return [sort, useCallback((s: Sort) => set(s ? `${s.key}.${s.dir}` : ''), [set])]
 }
