@@ -19,7 +19,7 @@ const Course = ({ passed, people }: { passed: number; people: number }) =>
 
 const columns = (all: Row): Column<Row>[] => [
   { id: 'amount', title: 'Продажи', value: (r) => r.amount, show: (r) => money(r.amount), foot: money(all.amount) },
-  { id: 'change', title: 'К прошлой', value: (r) => r.change, show: (r) => <Change value={r.change} />, foot: <Change value={all.change} /> },
+  { id: 'change', title: 'К\u00a0прошлой', value: (r) => r.change, show: (r) => <Change value={r.change} />, foot: <Change value={all.change} /> },
   { id: 'lost', title: 'Теряем в неделю', label: 'Теряем', value: (r) => r.lost, show: (r) => (r.lost ? money(r.lost) : '0'), none: (r) => !r.lost, foot: money(all.lost) },
   { id: 'rating', title: 'Рейтинг 2ГИС', label: 'Рейтинг', first: 'asc', value: (r) => r.rating, show: (r) => <span className={r.rating !== null && r.rating < 3.5 ? 'bad' : ''}>{stars(r.rating)}</span>, foot: stars(all.rating) },
   { id: 'negative', title: 'Плохих отзывов', label: 'Плохих', value: (r) => r.negative, show: (r) => (r.reviews ? `${r.negative} из ${r.reviews}` : '0'), none: (r) => !r.reviews, foot: `${all.negative} из ${all.reviews}` },
@@ -151,7 +151,8 @@ function Branch({ row, level, list, staff, depth }: { row: Row; level: Level; li
 
 // ── Pharmacists ──
 
-export function People({ view, word }: { view: View; word: string }) {
+/** `one`: the list of a single pharmacy, whose address is already in the title of the page. */
+export function People({ view, word, one }: { view: View; word: string; one?: boolean }) {
   const q = usePharmacists(view)
   const [sort, setSort] = useSort()
   if (q.isPending) return <Skeleton rows={8} />
@@ -162,7 +163,7 @@ export function People({ view, word }: { view: View; word: string }) {
   const columns: Column<Pharmacist>[] = [
     { id: 'receipts', title: 'Чеков', value: (p) => p.receipts, show: (p) => count(p.receipts), none: (p) => !p.receipts },
     { id: 'amount', title: 'Продажи', value: (p) => p.amount, show: (p) => money(p.amount), none: (p) => !p.amount },
-    { id: 'change', title: 'К прошлой', value: (p) => change(p.amount, p.amountBefore), show: (p) => <Change value={change(p.amount, p.amountBefore)} /> },
+    { id: 'change', title: 'К\u00a0прошлой', value: (p) => change(p.amount, p.amountBefore), show: (p) => <Change value={change(p.amount, p.amountBefore)} /> },
     { id: 'promo', title: 'Упаковок с бонусом', label: 'С бонусом', value: (p) => p.promoPacks, show: (p) => count(p.promoPacks), none: (p) => !p.promoPacks },
     { id: 'course', title: 'Курсы', first: 'asc', value: (p) => share(p.coursesPassed, p.courses), show: (p) => (p.courses ? <span className="with-meter">{p.coursesPassed} из {p.courses}<Meter part={p.coursesPassed} whole={p.courses} /></span> : '—') },
     { id: 'saved', title: 'Спас продаж', label: 'Спас', value: (p) => p.rescuedAmount, show: (p) => (p.rescued ? `${p.rescued} на ${money(p.rescuedAmount)}` : '0'), none: (p) => !p.rescued },
@@ -171,8 +172,8 @@ export function People({ view, word }: { view: View; word: string }) {
   return (
     <div className="panel">
       <DataTable
-        rows={rows} columns={columns} keyOf={(p) => p.id} to={(p) => `pharmacy/${p.profileId}`} sort={sort} setSort={setSort}
-        name={{ title: 'Фармацевт', value: (p) => p.name, show: (p) => <><b>{p.name}</b><small>№ {p.profileId}, {placeOf(p)}</small></> }}
+        rows={rows} columns={columns} keyOf={(p) => p.id} to={one ? undefined : (p) => `pharmacy/${p.profileId}`} sort={sort} setSort={setSort}
+        name={{ title: 'Фармацевт', value: (p) => p.name, show: (p) => <><b>{p.name}</b>{!one && <small>№ {p.profileId}, {placeOf(p)}</small>}</> }}
       />
       <p className="muted note">Чеки и продажи видны у тех, чья касса работает с ePharm.</p>
     </div>

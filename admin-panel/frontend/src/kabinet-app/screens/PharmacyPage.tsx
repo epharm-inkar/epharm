@@ -45,7 +45,7 @@ export function PharmacyPage({ view }: { view: View }) {
         </ul>
       </section>
       <h2>Фармацевты</h2>
-      <People view={mine} word="" />
+      <People view={mine} word="" one />
       <h2>Товары, на которых теряем</h2>
       {losses.isPending ? <Skeleton rows={4} /> : gaps.length ? (
         <ul className="panel list links">{gaps.slice(0, 20).map(({ g, why }) => <li key={g.productId}><Go to={`products/${g.productId}`}><span><b>{g.name}</b><small>{why}</small></span><b className="num bad">{money(g.lost)} в неделю</b></Go></li>)}</ul>

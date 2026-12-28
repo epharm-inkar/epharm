@@ -111,7 +111,9 @@ legend { padding: 0; margin-bottom: 8px; }
 .panel { background: var(--paper); border: 1px solid var(--edge); border-radius: 18px; padding: 22px var(--pad); margin-top: 14px; }
 .panel > .tabs { margin-bottom: 14px; }
 .panel > .note { margin-top: 14px; font-size: 15px; }
-.panel.notice { max-width: 90ch; border-color: #e6cf9b; background: #fdf8ea; }
+.panel.notice { border-color: #e6cf9b; background: #fdf8ea; }
+.example + .tabs { margin-top: 18px; }
+.example .link { display: inline-flex; align-items: center; min-height: 44px; margin-block: -10px; }
 .example { margin-top: 16px; padding: 12px 18px; border-radius: 12px; background: #fdf3d7; }
 .title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .title-action { margin-left: auto; }
@@ -350,6 +352,10 @@ blockquote { margin: 20px 0; padding: 18px 22px; background: var(--paper); borde
 .answer { padding-left: 16px; border-left: 3px solid var(--main); white-space: pre-line; }
 .reviews .actions { margin-top: 4px; }
 
+/* «Ещё»: the note and the way out stand apart from the list. */
+.panel.links ~ p { margin-top: 20px; }
+.panel.links ~ .btn { margin-top: 14px; }
+
 /* ── Tables ── */
 .panel:has(> .table-box) { padding-block: 8px 12px; }
 .panel:has(> .tabs) { padding-block: 18px 12px; }
@@ -375,7 +381,7 @@ th[aria-sort='ascending'] .sort, th[aria-sort='descending'] .sort { font-weight:
 .open:hover .cell-link b { color: var(--main); }
 
 /* ── A new task ── */
-.roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
 .role { position: relative; display: flex; padding: 14px 16px; border-radius: 12px; background: var(--paper); border: 1px solid #c3cfcb; cursor: pointer; }
 .role input { position: absolute; opacity: 0; }
 .role span { display: grid; }

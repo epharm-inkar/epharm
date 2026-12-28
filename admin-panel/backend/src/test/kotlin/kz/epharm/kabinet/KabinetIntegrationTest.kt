@@ -275,8 +275,15 @@ class KabinetIntegrationTest {
     fun `a pharmacist gets a personal task, a course and a saved sale in one line of the manager's list`() {
         fun people(role: String, id: String) = call(get("/api/kabinet/pharmacists").param("role", role).param("id", id), head)["people"].toList()
         val yesterday = LocalDate.now(AnalyticsPeriod.ALMATY).minusDays(1)
-        jdbc.update("INSERT INTO pharmacies (id, name, city, addr, standardn_profile_id, standardn_profile_source) VALUES ('ph-k', 'Аптека К', 'Астана', 'Абая, 1', 990402, 'manual')")
-        jdbc.update("INSERT INTO pharmacists (id, name, phone, city, pharmacy_id, status) VALUES ('p-k-1', 'Асель Фармацевт', '+77010000001', 'Астана', 'ph-k', 'active')")
+        jdbc.update("INSERT INTO chains (id, name, \"group\") VALUES ('chain-k', 'Сеть К', 'pilot')")
+        jdbc.update(
+            "INSERT INTO pharmacies (id, name, chain_id, chain_name, city, addr, \"group\", standardn_profile_id, standardn_profile_source) " +
+                "VALUES ('ph-k', 'Аптека К', 'chain-k', 'Сеть К', 'Астана', 'Абая, 1', 'pilot', 990402, 'manual')",
+        )
+        jdbc.update(
+            "INSERT INTO pharmacists (id, name, iin, phone, city, pharmacy_id, pharmacy_name, tier, status) " +
+                "VALUES ('p-k-1', 'Асель Фармацевт', '880000000001', '+77010000001', 'Астана', 'ph-k', 'Аптека К', 'Silver', 'active')",
+        )
         jdbc.update("INSERT INTO pharmacist_sales_daily (day, pharmacist_id, pharmacy_id, receipts, amount, packs, promo_packs, promo_amount) VALUES (?, 'p-k-1', 'ph-k', 12, 48000, 20, 3, 5000)", Date.valueOf(yesterday))
         fun rescue(status: String) = """{"id":"order-1","profileId":990402,"pharmacistId":"p-k-1","pharmacist":"Асель","product":"Арбидол","amount":4200,"way":"courier","fromProfileId":990401,"status":"$status"}"""
         bridgeSilent("rescues", rescue("waiting"))
@@ -308,7 +315,8 @@ class KabinetIntegrationTest {
         assertEquals(7_000, call(get("/api/kabinet/overview").param("role", "manager").param("id", "Ли Б."), head)["lost"].asInt())
         val page = call(get("/api/kabinet/products/$PRODUCT"), head)
         assertEquals(listOf("stopped", "sells", "sells", "sells"), page["pharmacies"].map { it["state"].asText() })
-        assertEquals(listOf(7_000L, 8), listOf(page["lost"].asLong(), page["weeks"].size()))
+        assertEquals(7_000, page["lost"].asInt())
+        assertEquals(8, page["weeks"].size())
         assertEquals(0, call(get("/api/kabinet/losses").param("role", "division").param("id", "9"), head)["stopped"].size())
     }
 

@@ -245,8 +245,8 @@ function Ratings({ view }: { view: View }) {
   const columns: Column<Pharmacy>[] = [
     { id: 'rating', title: 'Рейтинг', first: 'asc', value: (p) => p.rating?.rating ?? null, show: (p) => <b className={low(p.rating?.rating) ? 'bad' : ''}>{stars(p.rating?.rating)}</b> },
     { id: 'count', title: 'Оценок', value: (p) => p.rating?.ratingsCount ?? 0, show: (p) => p.rating?.ratingsCount },
-    { id: 'month', title: 'Плохих за месяц', value: (p) => p.rating?.negativeMonth ?? 0, show: (p) => (p.rating?.reviewsMonth ? `${p.rating.negativeMonth} из ${p.rating.reviewsMonth}` : 'отзывов нет') },
-    { id: 'year', title: 'Плохих за год', value: (p) => share(p.rating?.negativeYear ?? 0, p.rating?.reviewsYear ?? 0), show: (p) => percent(share(p.rating?.negativeYear ?? 0, p.rating?.reviewsYear ?? 0)) },
+    { id: 'month', title: 'Плохих за месяц', label: 'За месяц', value: (p) => p.rating?.negativeMonth ?? 0, show: (p) => (p.rating?.reviewsMonth ? `${p.rating.negativeMonth} из ${p.rating.reviewsMonth}` : 'нет') },
+    { id: 'year', title: 'Плохих за год', label: 'За год', value: (p) => share(p.rating?.negativeYear ?? 0, p.rating?.reviewsYear ?? 0), show: (p) => percent(share(p.rating?.negativeYear ?? 0, p.rating?.reviewsYear ?? 0)) },
     { id: 'manager', title: 'МАС', left: true, first: 'asc', value: (p) => p.manager || null, show: (p) => glue(p.manager) || '—' },
   ]
   return (

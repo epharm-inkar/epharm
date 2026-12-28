@@ -111,7 +111,7 @@ export function DataTable<T>({ rows, columns, name, keyOf, to, sort, setSort, to
           )}
         </table>
       </div>
-      {list.length > shown && <button className="btn more" onClick={() => setShown((n) => n + PAGE)}>Показать ещё {Math.min(PAGE, list.length - shown)} из {list.length - shown}</button>}
+      {list.length > shown && <button className="btn more" onClick={() => setShown((n) => n + PAGE)}>Показать ещё {Math.min(PAGE, list.length - shown)}</button>}
     </>
   )
 }
