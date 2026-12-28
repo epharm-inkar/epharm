@@ -1,4 +1,5 @@
 import { useMe } from '../api'
+import { DEMO } from '../demo/on'
 import { setShow } from '../show'
 import { Empty } from '../ui'
 
@@ -14,6 +15,7 @@ export function NoSource({ title, text }: { title: string; text: string }) {
 
 /** The switch of the show, for an administrator. */
 export function ShowSwitch({ on }: { on: boolean }) {
+  if (DEMO) return <p className="test"><b>Демонстрация.</b> Сеть, люди и все цифры придуманы.</p>
   return (
     <label className="show-switch">
       <input type="checkbox" role="switch" checked={on} onChange={(e) => setShow(e.target.checked)} />

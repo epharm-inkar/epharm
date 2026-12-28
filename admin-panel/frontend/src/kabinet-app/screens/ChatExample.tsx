@@ -1,6 +1,7 @@
 // How the messages look on the phone of a manager, a division head and the director. Made up; nothing is sent.
 
 import { useState } from 'react'
+import { DEMO } from '../demo/on'
 import { Example } from '../parts'
 import { Tabs } from '../ui'
 
@@ -27,6 +28,13 @@ const CHATS: Record<Who, [string, string, string][]> = {
   ],
 }
 
+/** Only the demonstration has cameras. */
+const CAMERA: Record<Who, [string, string, string]> = {
+  manager: ['16:20', 'Камера: очередь 6 человек, аптека № 14', 'Ждут 7 минут, открыта одна касса. Позвоните, пусть откроют вторую.'],
+  division: ['14:10', 'Камера: холодильник открыт 12 минут', 'Аптека № 7, внутри вакцины и инсулин. МАС уже знает.'],
+  director: ['13:05', 'Камера: деньги взяли, чека нет', 'Аптека № 22, касса 1. Запись приложена, разбирает дивизионер.'],
+}
+
 export function ChatExample() {
   const [who, setWho] = useState<Who>('manager')
   return (
@@ -39,7 +47,7 @@ export function ChatExample() {
       </div>
       <div className="chat">
         <p>Кабинет аптек</p>
-        <ul>{CHATS[who].map(([time, title, text]) => <li key={time}><b>{title}</b><span>{text}</span><i>Открыть в кабинете</i><small>{time}</small></li>)}</ul>
+        <ul>{[...CHATS[who], ...(DEMO ? [CAMERA[who]] : [])].sort((a, b) => a[0].localeCompare(b[0])).map(([time, title, text]) => [time, ...(DEMO ? [title, text].map((s) => s.replace(/№ 90(\d)/g, '№ $1').replace('8 аптек', '5 аптек')) : [title, text])]).map(([time, title, text]) => <li key={time}><b>{title}</b><span>{text}</span><i>Открыть в кабинете</i><small>{time}</small></li>)}</ul>
       </div>
     </section>
   )

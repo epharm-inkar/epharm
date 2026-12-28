@@ -3,9 +3,11 @@
 // Nothing done to an example reaches the server; people who are not administrators never see one.
 
 import { useSyncExternalStore } from 'react'
+import { DEMO } from './demo/on'
 
 const KEY = 'kabinet-show'
 const read = () => {
+  if (DEMO) return true
   try {
     return localStorage.getItem(KEY) !== 'off'
   } catch {

@@ -3,6 +3,8 @@
 
 import { useMemo } from 'react'
 import { useRescues, useReviews, type Pharmacy, type View } from '../api'
+import { DEMO } from '../demo/on'
+import { alertsIn } from '../example/cameras'
 import { findsIn, kindsOf } from '../example/finds'
 import { heardIn } from '../example/listen'
 import { shelvesIn } from '../example/merch'
@@ -32,6 +34,7 @@ export function ExampleTiles({ list, view, from }: { list: Pharmacy[]; view: Vie
         <em>{count(refused)} {plural(refused, 'покупатель', 'покупателя', 'покупателей')} без покупки за неделю</em>
         {often && <em>{finds.length} {plural(finds.length, 'находка', 'находки', 'находок')}, {list.length > 1 ? 'чаще всего' : 'например'}: {inWords([often.kind.title])}</em>}
       </Tile>
+      {DEMO && <CameraTile list={list} as={as} />}
       <Tile to={`merch${as}`} title={<>Мерч <Example /></>} value={seen.length ? percent(Math.round(seen.reduce((a, s) => a + s.score, 0) / seen.length)) : '—'} unit="выкладки">
         {fix.length > 0 && <em className="bad">{one ? `нет: ${inWords(fix[0].missing)}` : `поправить полку: ${fix.length} апт.`}</em>}
         {shelves.length > seen.length && <em>ждём фото{one ? '' : `: ${shelves.length - seen.length} апт.`}</em>}
@@ -41,5 +44,17 @@ export function ExampleTiles({ list, view, from }: { list: Pharmacy[]; view: Vie
         <em>{count(saved.length)} {plural(saved.length, 'покупатель купил', 'покупателя купили', 'покупателей купили')} из соседней аптеки</em>
       </Tile>
     </>
+  )
+}
+
+function CameraTile({ list, as }: { list: Pharmacy[]; as: string }) {
+  const open = alertsIn(list).filter((a) => a.state !== 'done')
+  const urgent = open.filter((a) => a.kind.urgent)
+  return (
+    <Tile to={`cameras${as}`} title="Камеры" value={open.length} unit={plural(open.length, 'алерт', 'алерта', 'алертов')} bad={urgent.length > 0}>
+      {urgent.length > 0 && <em className="bad">срочных {urgent.length}: {inWords([urgent[0].kind.title])}</em>}
+      {!urgent.length && open[0] && <em>{inWords([open[0].kind.title])}</em>}
+      {!open.length && <em>всё спокойно</em>}
+    </Tile>
   )
 }

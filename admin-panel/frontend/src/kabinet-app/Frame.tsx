@@ -2,9 +2,10 @@
 // eyes the cabinet is seen with.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ChevronDown, ClipboardList, GraduationCap, HandCoins, House, Images, Menu, MessageCircle, MessageSquareWarning, Mic, Package, Store } from 'lucide-react'
+import { Cctv, ChevronDown, ClipboardList, GraduationCap, HandCoins, House, Images, Menu, MessageCircle, MessageSquareWarning, Mic, Package, Store } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { useOverview, usePeople, useShow, type Me, type People, type View } from './api'
+import { DEMO } from './demo/on'
 import { Go, useGo, viewKey } from './nav'
 import { ShowSwitch } from './screens/NoSource'
 import { Sheet, Skeleton } from './ui'
@@ -17,6 +18,7 @@ const SECTIONS = [
   { to: 'products', title: 'Товары', icon: Package, phone: false },
   { to: 'saved', title: 'Спасённые продажи', icon: HandCoins, phone: false },
   { to: 'listen', title: 'Прослушка', icon: Mic, phone: false, show: true },
+  ...(DEMO ? [{ to: 'cameras', title: 'Камеры', icon: Cctv, phone: false, show: true }] : []),
   { to: 'merch', title: 'Мерч', icon: Images, phone: false, show: true },
   { to: 'learning', title: 'Обучение', icon: GraduationCap, phone: false },
 ]
@@ -102,7 +104,7 @@ export function Frame({ me, view, children }: { me: Me; view: View; children: Re
             {s.short ?? s.title}
           </Go>
         ))}
-        <Go to="more" className={['/more', '/products', '/saved', '/listen', '/merch', '/learning', '/messages'].some((p) => pathname.startsWith(p)) ? 'on' : ''}>
+        <Go to="more" className={['/more', '/products', '/saved', '/listen', '/cameras', '/merch', '/learning', '/messages'].some((p) => pathname.startsWith(p)) ? 'on' : ''}>
           <span className="ico"><Menu size={22} aria-hidden="true" /></span>
           Ещё
         </Go>

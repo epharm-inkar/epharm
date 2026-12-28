@@ -6,6 +6,7 @@ import { Go } from '../nav'
 import { Title } from '../parts'
 import { People } from '../team'
 import { Change, Failed, Skeleton } from '../ui'
+import { DEMO } from '../demo/on'
 import { ExampleTiles } from './AllInOne'
 import { ComplaintLine } from './Voice'
 import { TaskLine } from './Tasks'
@@ -46,7 +47,7 @@ export function PharmacyPage({ view }: { view: View }) {
           <li><span><span>Обучение</span><b>{percent(share(p.coursePassed, p.coursePeople))}</b><small>пройдено {p.coursePassed} из {p.coursePeople}</small></span></li>
         </ul>
       </section>
-      {show.on && <ul className="tiles">{<ExampleTiles list={q.data.pharmacies} view={mine} from="pharmacy" />}</ul>}
+      {show.on && <ul className={DEMO ? 'tiles four' : 'tiles'}>{<ExampleTiles list={q.data.pharmacies} view={mine} from="pharmacy" />}</ul>}
       <h2>Фармацевты</h2>
       <People view={mine} word="" one />
       <div className="halves"><section>

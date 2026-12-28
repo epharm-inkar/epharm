@@ -955,4 +955,9 @@ turns them off; managers and division heads never get them (`useShow` asks for `
 `duty.ts` and follows `KabinetNotices`: the manager, the division head after 24 h, the director after 48 h; an urgent one goes to
 the first two at once and to the director when nobody took it for 3 h.
 
+**The demonstration** at `/kabinet/demo/` (`demo/`) is the same build over a network that does not exist, to show to other
+companies. It needs no sign-in: `main.tsx` puts `demo/server.ts` in place of the axios adapter before anything is asked, so no
+request leaves the page, a kept sign-in is not read, and the search engines are told not to index it. It is the only place with
+«Камеры» (`example/cameras.ts`, `screens/Cameras.tsx`). Never import real names or figures into `demo/` or `example/`.
+
 The page of a task's receiver is `/kabinet/t/<token>`. Local: `npx vite --config vite.kabinet.config.ts`.
