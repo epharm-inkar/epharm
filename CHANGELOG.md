@@ -11,6 +11,10 @@ All notable production changes to Epharm are recorded here. The format follows
   table «По дивизионерам и МАС», and a click opens a division into its managers and a manager into the pharmacies; the
   filters stand on top, columns and sheets open on request. «Продажи», «Замены по подсказкам» and «Отчёт по фармацевтам»
   add up by МАС too; the Excel of the latter has both sheets. INK-741 (owner).
+- Till 1.1.13: `second_screen` brings the pharmacist's windows back to her screen. On Титова 33б and Засядко 54 Windows made the
+  customer screen the main one for a second and carried Стандарт-Н there; the clips then covered the work screen until a reboot
+  (28.12.2026). If the register does not come back, the layout is undone, and the clips never go to the work panel of an all-in-one
+  till. Daribar's window that comes back above the clips by itself (Достык 248а) goes down, then to the taskbar. INK-738 (owner).
 - Till 1.1.12: Daribar's loyalty window no longer lies over the clips (Достык 248а: raising the clips did not help, and the log
   said it did); a browser with a Daribar tab is left alone. `second_screen` gives the main role back to the pharmacist's panel
   instead of undoing everything (Титова 33б, Засядко 54) and also works from «Повторяющийся» (Гагарина 137). «Диагностика»

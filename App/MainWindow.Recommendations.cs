@@ -115,6 +115,13 @@ namespace CustomerDisplay
 
         private System.Windows.Forms.Screen? TryGetStandardNScreen(out string source)
         {
+            var screen = FindStandardNScreen(out source);
+            return screen == null ? null : WorkScreenOf(screen, ref source);
+        }
+
+        /// <summary>Where the register's window stands, whether it belongs there or not.</summary>
+        private System.Windows.Forms.Screen? FindStandardNScreen(out string source)
+        {
             source = "Standard-N window not found";
             try
             {

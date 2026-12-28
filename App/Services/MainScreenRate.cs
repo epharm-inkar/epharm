@@ -27,8 +27,13 @@ namespace CustomerDisplay.Services
         /// <summary>Everything has to match, otherwise nothing is touched: the known panel, at one of the two rates, and able to do the other.</summary>
         public static bool Switchable(string? panel, int frequency, bool canOther, bool canUsual)
         {
-            return canOther && canUsual && (frequency == Other || frequency == Usual)
-                && (panel ?? "").IndexOf("\\" + Panel + "\\", StringComparison.OrdinalIgnoreCase) >= 0;
+            return canOther && canUsual && (frequency == Other || frequency == Usual) && IsWorkPanel(panel);
+        }
+
+        /// <summary>The pharmacist's own panel of the all-in-one tills.</summary>
+        public static bool IsWorkPanel(string? panel)
+        {
+            return (panel ?? "").IndexOf("\\" + Panel + "\\", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         /// <summary>The rate now, or 0 when this monitor must not be touched.</summary>
