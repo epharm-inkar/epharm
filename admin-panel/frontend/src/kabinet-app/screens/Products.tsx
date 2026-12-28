@@ -187,7 +187,7 @@ export function ProductPage({ view }: { view: View }) {
       { id: 'week', title: 'На этой неделе', label: 'Сейчас', value: (p: ProductRow) => p.week, show: (p: ProductRow) => money(p.week) },
     ]),
     { id: 'stock', title: 'На полке', value: (p) => p.stock, show: (p) => (!d.stockReadAt ? '—' : p.stock > 0 ? `${count(Math.round(p.stock * 10) / 10)} уп.` : <span className="bad">пусто</span>) },
-    { id: 'last', title: 'Последняя продажа', value: (p) => p.lastSale, show: (p) => (p.lastSale ? day(p.lastSale) : 'больше 8 недель назад') },
+    { id: 'last', title: 'Последняя продажа', label: 'Продали', value: (p) => p.lastSale, show: (p) => (p.lastSale ? day(p.lastSale) : 'больше 8 недель назад') },
     { id: 'manager', title: 'МАС', left: true, first: 'asc', value: (p) => p.manager || null, show: (p) => glue(p.manager) || '—' },
   ]
   return (
