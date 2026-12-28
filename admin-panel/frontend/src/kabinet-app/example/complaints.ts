@@ -1,7 +1,7 @@
 // Made-up complaints: who is asked, who took them, what was done.
 
 import type { Complaint, Place } from '../api'
-import { chance, CUSTOMERS, HOUR, iso, pick, staffOf, START, upTo } from './base'
+import { chance, CUSTOMERS, HOUR, iso, MODEL, pick, staffOf, START, upTo } from './base'
 
 const KINDS: { topic: string; text: string; urgent?: boolean; done: string }[] = [
   { topic: 'Просроченный товар', text: 'Купила детский сироп от кашля, дома увидела, что срок годности закончился месяц назад. Проверьте полку и верните деньги.', urgent: true, done: 'Деньги вернули, партию сняли с полки, сроки в аптеке перепроверили.' },
@@ -24,10 +24,10 @@ export function changeComplaint(id: string, status: Status, note = '', by = 'В�
 
 export function exampleComplaints(places: Place[]): Complaint[] {
   return places.flatMap((p) => {
-    if (!p.manager || chance(p.profileId * 3.7) > 0.17) return []
+    if (!p.manager || (p.profileId !== MODEL && chance(p.profileId * 3.7) > 0.17)) return []
     const seed = p.profileId * 17
     const kind = pick(KINDS, seed)
-    const luck = chance(seed + 2)
+    const luck = p.profileId === MODEL ? 0.5 : chance(seed + 2)
     const first: Status = luck < 0.38 ? 'new' : luck < 0.66 ? 'in_work' : 'resolved'
     const hours = first === 'new' ? 1 + upTo(kind.urgent ? 3 : 30, seed + 3) : first === 'in_work' ? 3 + upTo(kind.urgent ? 6 : 44, seed + 3) : 30 + upTo(500, seed + 3)
     const received = START - hours * HOUR

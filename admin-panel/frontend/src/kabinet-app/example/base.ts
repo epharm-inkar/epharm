@@ -18,4 +18,6 @@ const STAFF = ['Асель Н.', 'Мария К.', 'Динара С.', 'Ольг
 export const staffOf = (profileId: number, k = 0) => STAFF[(profileId + k * 5) % STAFF.length]
 export const CUSTOMERS = ['Айгуль', 'Светлана', 'Марат', 'Елена К.', 'Нурлан', 'Дина', 'Олег В.', 'Камила', 'Татьяна', 'Ержан', 'Алия Б.', 'Виктор', 'Жанна', 'Самал', 'Игорь П.', 'Мадина'] as const
 
+/** The pharmacy the show is told about: it always has a complaint and a shelf to fix. */
+export const MODEL = 81
 export const isExample = (id: string) => id.startsWith('example-')

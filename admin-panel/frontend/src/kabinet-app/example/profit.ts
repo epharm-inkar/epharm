@@ -20,8 +20,8 @@ export function earnedIn(list: Pharmacy[]): Earned[] {
     const sales = Math.round(p.figures.amount * WEEKS)
     const margin = Math.round(sales * (0.21 + chance(s) * 0.06))
     // A shop with small sales pays the same rent: that is what puts it in the red.
-    const rent = Math.round(260_000 + chance(s + 1) * 220_000 + sales * 0.018)
-    const wages = Math.round(420_000 + chance(s + 2) * 260_000 + sales * 0.05)
+    const rent = Math.round(90_000 + chance(s + 1) * 90_000 + sales * 0.024)
+    const wages = Math.round(120_000 + chance(s + 2) * 100_000 + sales * 0.07)
     const other = Math.round(sales * (0.018 + chance(s + 3) * 0.012))
     const profit = margin - rent - wages - other
     return { ...p, sales, margin, rent, wages, other, profit, profitBefore: Math.round(profit - sales * (chance(s + 4) - 0.42) * 0.04) }
