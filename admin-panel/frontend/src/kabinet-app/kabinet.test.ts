@@ -3,12 +3,12 @@ import type { Complaint, Overview, Pharmacy } from './api'
 import { dutyOf } from './duty'
 import { addDays, change, glue, money, period, phone, plural, signed, when } from './format'
 import { isExample } from './example/base'
+import { findsIn, kindsOf } from './example/finds'
 import { exampleComplaints } from './example/complaints'
 import { heardIn, lostByDay, talksIn, wantedIn } from './example/listen'
 import { shelvesIn } from './example/merch'
 import { exampleOrders } from './example/orders'
 import { withExamples } from './example/overview'
-import { earnedIn, sumOf } from './example/profit'
 import { exampleReviewsPage } from './example/reviews'
 import { exampleTasks } from './example/tasks'
 import { headOf, rowsOf, total } from './groups'
@@ -135,7 +135,7 @@ describe('the examples of the show', () => {
   })
   it('a pharmacy says the same in the network and on its own page', () => {
     expect(heardIn(list).find((h) => h.profileId === 12)).toEqual(heardIn([list[11]])[0])
-    expect(earnedIn(list).find((h) => h.profileId === 12)).toEqual(earnedIn([list[11]])[0])
+    expect(findsIn(list).filter((f) => f.profileId === 12)).toEqual(findsIn([list[11]]))
     expect(shelvesIn(list).find((h) => h.profileId === 12)).toEqual(shelvesIn([list[11]])[0])
   })
   it('the parts add up to the figure above them', () => {
@@ -144,22 +144,17 @@ describe('the examples of the show', () => {
     const near = (sum: number) => expect(Math.abs(sum / lost - 1)).toBeLessThan(0.02)
     near(lostByDay(heard).reduce((a, d) => a + d.lost, 0))
     near(wantedIn(heard).reduce((a, w) => a + w.lost, 0))
-    const e = earnedIn(list)
-    expect(sumOf(e, 'margin') - sumOf(e, 'rent') - sumOf(e, 'wages') - sumOf(e, 'other')).toBeCloseTo(sumOf(e, 'profit'), -2)
-  })
-  it('most pharmacies earn, only the smallest are in the red', () => {
-    // Many small shops and a few large ones.
-    const real = Array.from({ length: 200 }, (_, i) => pharmacy(i + 1, 1, 'МАС', 250_000 + Math.round(4_000_000 * (i / 199) ** 1.9), 1, 4))
-    const e = earnedIn(real)
-    const red = e.filter((p) => p.profit < 0)
-    expect(red.length / e.length).toBeLessThan(0.3)
-    expect(Math.max(...red.map((p) => p.sales))).toBeLessThan(5_000_000)
-    expect(sumOf(e, 'profit') / sumOf(e, 'sales')).toBeGreaterThan(0.05)
   })
   it('the model pharmacy has something to show', () => {
     const model = [pharmacy(81, 1, 'МАС', 1_000_000, 1_000_000, 4)]
     expect(shelvesIn(model)[0].state).toBe('fix')
     expect(exampleComplaints(model)[0].signal.status).toBe('in_work')
+    expect(findsIn(model)).toHaveLength(6)
+  })
+  it('the kinds of findings count every finding once', () => {
+    const finds = findsIn(list)
+    expect(kindsOf(finds).reduce((a, k) => a + k.pharmacies, 0)).toBe(finds.length)
+    expect(new Set(finds.map((f) => f.id)).size).toBe(finds.length)
   })
   it('the reviews keep to the real figures of 2GIS', () => {
     const page = exampleReviewsPage(list, 'waiting')

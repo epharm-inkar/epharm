@@ -25,7 +25,7 @@ const columns = (all: Row): Column<Row>[] => [
   { id: 'negative', title: 'Плохих отзывов', label: 'Плохих', value: (r) => r.negative, show: (r) => (r.reviews ? `${r.negative} из ${r.reviews}` : '0'), none: (r) => !r.reviews, foot: `${all.negative} из ${all.reviews}` },
   { id: 'course', title: 'Обучение', first: 'asc', value: (r) => r.course, show: (r) => <Course passed={r.coursePassed} people={r.coursePeople} />, foot: percent(all.course) },
   { id: 'complaints', title: 'Жалобы', value: (r) => r.complaints, show: (r) => <span className={r.complaints ? 'bad' : ''}>{r.complaints}</span>, none: (r) => !r.complaints, foot: count(all.complaints) },
-  { id: 'tasks', title: 'Задания', value: (r) => r.late * 1000 + r.tasks, show: (r) => <>{r.tasks}{r.late ? <span className="bad">, {r.late} проср.</span> : ''}</>, none: (r) => !r.tasks, foot: count(all.tasks) },
+  { id: 'tasks', title: 'Не сдали задания', label: 'Не сдали', value: (r) => r.late * 1000 + r.tasks, show: (r) => <>{r.tasks}{r.late ? <span className="bad">, {r.late} проср.</span> : ''}</>, none: (r) => !r.tasks, foot: count(all.tasks) },
 ]
 
 const METRICS = [

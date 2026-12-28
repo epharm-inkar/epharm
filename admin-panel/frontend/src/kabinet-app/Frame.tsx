@@ -2,7 +2,7 @@
 // eyes the cabinet is seen with.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ChevronDown, ClipboardList, GraduationCap, HandCoins, House, Images, Menu, MessageCircle, MessageSquareWarning, Mic, Package, PiggyBank, Store } from 'lucide-react'
+import { ChevronDown, ClipboardList, GraduationCap, HandCoins, House, Images, Menu, MessageCircle, MessageSquareWarning, Mic, Package, Store } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { useOverview, usePeople, useShow, type Me, type People, type View } from './api'
 import { Go, useGo, viewKey } from './nav'
@@ -17,7 +17,6 @@ const SECTIONS = [
   { to: 'products', title: 'Товары', icon: Package, phone: false },
   { to: 'saved', title: 'Спасённые продажи', icon: HandCoins, phone: false },
   { to: 'listen', title: 'Прослушка', icon: Mic, phone: false, show: true },
-  { to: 'profit', title: 'Прибыльность', icon: PiggyBank, phone: false, show: true },
   { to: 'merch', title: 'Мерч', icon: Images, phone: false, show: true },
   { to: 'learning', title: 'Обучение', icon: GraduationCap, phone: false },
 ]
@@ -103,7 +102,7 @@ export function Frame({ me, view, children }: { me: Me; view: View; children: Re
             {s.short ?? s.title}
           </Go>
         ))}
-        <Go to="more" className={['/more', '/products', '/saved', '/listen', '/profit', '/merch', '/learning', '/messages'].some((p) => pathname.startsWith(p)) ? 'on' : ''}>
+        <Go to="more" className={['/more', '/products', '/saved', '/listen', '/merch', '/learning', '/messages'].some((p) => pathname.startsWith(p)) ? 'on' : ''}>
           <span className="ico"><Menu size={22} aria-hidden="true" /></span>
           Ещё
         </Go>

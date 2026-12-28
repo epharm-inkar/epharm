@@ -34,7 +34,7 @@ export function Today({ view }: { view: View }) {
         </div>
         <Bars d={d} />
       </section>
-      <ul className={show.on ? 'tiles five' : 'tiles'} aria-label="Что требует внимания">
+      <ul className={show.on ? 'tiles nine' : 'tiles'} aria-label="Что требует внимания">
         <Complaints view={view} example={show.on} />
         <Reviews d={d} view={view} example={show.on} />
         <Goods d={d} view={view} />

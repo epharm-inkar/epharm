@@ -21,7 +21,6 @@ import { NewTask } from './screens/NewTask'
 import { NoSource } from './screens/NoSource'
 import { PharmacyPage } from './screens/PharmacyPage'
 import { ProductPage, Products } from './screens/Products'
-import { Profit } from './screens/Profit'
 import { ReceiverPage } from './screens/ReceiverPage'
 import { Saved } from './screens/Saved'
 import { TaskPage } from './screens/TaskPage'
@@ -61,7 +60,6 @@ function Pages({ me }: { me: Me }) {
         <Route path="/learning/:id" element={<Learning view={view} />} />
         <Route path="/saved" element={<Saved view={view} />} />
         <Route path="/listen" element={show.on ? <Listen view={view} /> : soon} />
-        <Route path="/profit" element={show.on ? <Profit view={view} /> : soon} />
         <Route path="/merch" element={show.on ? <Merch view={view} /> : soon} />
         <Route path="/more" element={<More me={me} />} />
         {me.admin && <Route path="/messages" element={<Messages me={me} />} />}

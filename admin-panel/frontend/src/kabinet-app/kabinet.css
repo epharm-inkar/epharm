@@ -190,8 +190,10 @@ legend { padding: 0; margin-bottom: 8px; }
 
 /* ── A tile for each subject: its figure and what is wrong there ── */
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
-.tiles.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Nine subjects: five above, four a little wider below. */
+.tiles.nine { grid-template-columns: repeat(20, minmax(0, 1fr)); }
+.tiles.nine > li { grid-column: span 4; }
+.tiles.nine > li:nth-child(n + 6) { grid-column: span 5; }
 .tiles > li > a { height: 100%; display: flex; flex-direction: column; padding: 11px 14px 12px; border-radius: 12px; background: var(--paper); border: 1px solid var(--edge); color: inherit; text-decoration: none; transition: border-color 0.12s ease-out; }
 .tiles > li > a:hover { border-color: var(--main); }
 .tile-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; color: var(--soft); font-weight: 500; }
@@ -494,11 +496,17 @@ body.locked .toasts { top: 16px; bottom: auto; }
 .verdict-line { padding: 9px 12px; border-radius: 8px; background: var(--tint); margin-bottom: 8px; }
 .verdict-line.bad-line { background: var(--bad-tint); }
 
-/* ── Where the money goes ── */
-.split.where { height: 22px; margin-top: 8px; }
-.keys { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 8px; }
-.keys li { display: flex; gap: 8px; }
-.keys b { margin-left: 8px; }
+/* ── What was found by listening ── */
+.finds { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 0 10px; align-items: start; }
+.kinds { padding-inline: 10px; }
+.kinds h3 { padding: 0 8px 6px; }
+.kinds button { width: 100%; display: flex; justify-content: space-between; gap: 12px; text-align: left; padding: 6px 8px; border-radius: 7px; line-height: 1.3; }
+.kinds button:hover { background: var(--ground); }
+.kinds button[aria-pressed='true'] { background: var(--tint); color: var(--main-dark); font-weight: 600; }
+.pick.narrow { display: none; }
+.found > li { align-items: flex-start; }
+.found .grow { display: grid; gap: 2px; }
+.found q { quotes: '«' '»'; font-size: 16px; line-height: 1.35; margin: 3px 0; }
 
 /* ── Shelves ── */
 .facts-only { padding-block: 0; }
@@ -545,9 +553,9 @@ body.locked .toasts { top: 16px; bottom: auto; }
 @media (max-width: 1180px) {
   .week, .loss, .verdict { grid-template-columns: minmax(0, 1fr); }
   .week .bars, .verdict .bars { max-width: 560px; }
-  .tiles.five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .halves, .review-sum, .chat-example { grid-template-columns: minmax(0, 1fr); }
+  .tiles.nine { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tiles.nine > li:nth-child(n) { grid-column: auto; }
+  .halves, .review-sum, .chat-example, .finds { grid-template-columns: minmax(0, 1fr); }
   .facts { grid-template-columns: 1fr 1fr; }
   .facts li:nth-child(3) { border-left: 0; }
   .facts li:nth-child(n + 3) { border-top: 1px solid var(--line); }
@@ -560,13 +568,21 @@ body.locked .toasts { top: 16px; bottom: auto; }
   .btn, .tabs button { min-height: 44px; }
   .field { min-height: 46px; }
   .ask { width: 44px; height: 44px; }
-  .tiles, .tiles.five, .tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tiles, .tiles.nine { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tiles > li:last-child:nth-child(odd), .tiles.nine > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .tiles > li > a { padding: 10px 12px; }
   .tiles b { font-size: 20px; white-space: normal; }
   .tiles b i { display: block; margin: 2px 0 0; }
   .topics { grid-template-columns: 1fr; }
   .topics button { min-height: 40px; }
   .pick { width: 100%; }
+  .kinds { display: none; }
+  .pick.narrow { display: flex; }
+  .pick .field { min-width: 0; }
+  .looks:has(button:nth-child(4)) svg { display: none; }
+  .found > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .found .grow { grid-column: 1 / -1; }
+  .found .fact { text-align: left; justify-items: start; }
   .pick .field { flex: 1; min-height: 44px; }
   .chat-example { gap: 14px; }
   .frame { display: block; }
