@@ -56,6 +56,25 @@ export default defineConfig([
     },
   },
   {
+    // The cabinet of division heads and managers (INK-861) is an application of its own: it shares with the admin only the
+    // API client and the kept sign-in.
+    files: ['src/kabinet-app/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^@/(?!lib/(api|api-types|tokenStore)$)|^\\.\\./\\.\\./',
+              message: 'kabinet-app is a separate application: use only @/lib/api, tokenStore and its own files',
+            },
+          ],
+        },
+      ],
+      'react-refresh/only-export-components': 'off',
+    },
+  },
+  {
     // Playwright names its fixture continuation callback `use`; it is not a React Hook.
     files: ['e2e/**/*.{ts,tsx}'],
     languageOptions: {

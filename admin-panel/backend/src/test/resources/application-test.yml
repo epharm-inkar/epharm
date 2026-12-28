@@ -31,6 +31,11 @@ app:
     # The assistant demo (INK-542): its own test account; the warm-up would read sales under other tests.
     allowed-emails: helper-head@epharm.test
     warmup-enabled: false
+  kabinet:
+    allowed-emails: kabinet-head@epharm.test
+    people-enabled: true
+    jobs-enabled: false
+    bridge-key: kabinet-test-bridge-key-000001
   jwt:
     secret: test-secret-key-of-at-least-32-bytes-for-hs256-tests-only-please
     access-ttl-minutes: 15

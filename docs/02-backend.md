@@ -1571,3 +1571,24 @@ public API leaves it out. New versions of both tables are loaded on the server: 
   own sheet, `city` and `network` repeat. Test cards (`course_reviewer`, names «Тест…», «[ДЕМО]…») and people without a
   pharmacy are left out and counted in `excluded`.
 - Rights: `training.assignments` view and export, the pharmacies of the admin. IIN and phones never enter the report.
+
+### The cabinet of division heads and managers (INK-861, 28.12.2026)
+
+`kz.epharm.kabinet`, `/api/kabinet/**`, tables `kabinet_*` (V152). It reads the same data as `helper` (`HelperReports`,
+`HelperSignals`) and adds what is worked on: complaints led to closing, tasks, 2GIS reviews, messages.
+
+- **Who sees what** (`KabinetAccess`): an account of `KABINET_ALLOWED_EMAILS` sees the cabinet as anyone (`?role=&id=`). A person
+  comes by a one-time link (24 h) that becomes a session cookie (30 days) and never sees past their own pharmacies; off until
+  `KABINET_PEOPLE_ENABLED=true`. Tokens are stored as hashes.
+- **Test mode**: `KABINET_DELIVERY_ENABLED=false` (default). The rules run and their messages are kept as `held`; no WhatsApp and
+  no reply in 2GIS goes out.
+- **Tasks** (`KabinetTasks`): receivers are frozen when the task is given; each has a page `/kabinet/t/<token>` without an account
+  (photo by its first bytes, up to 10 MB). A report is accepted or returned with words, never by who wrote it. Repeats make the
+  next task on the due day. Only administrators see the receivers' links; the till does not show tasks yet.
+- **Complaints**: `helper_signals`. Urgent (health, expired, court): manager and division head at once, director after 3 h if nobody
+  took it. Others: manager, division head after 24 h, director after 48 h (`KabinetNotices.ladder`).
+- **Reviews** (`KabinetReviews`): every 30 minutes from the 2GIS service on its own server, by an ordinary account of it
+  (`KABINET_REVIEWS_URL`, `_LOGIN`, `_PASSWORD`). Without them the ratings of 25.12.2026 (V152) are shown.
+- **WhatsApp**: the service lives beside the site's bot (repository aptekasosklada-instagram-bot, `whatsapp/`) and asks
+  `/api/kabinet/bridge/{state,next,done}`; the bot posts complaints to `/bridge/complaints`. Both show `KABINET_BRIDGE_KEY`
+  (at least 24 characters; empty answers nobody). Messages go from 09:00 to 20:00, 3 a day to a person (urgent ones besides), 200 a day.

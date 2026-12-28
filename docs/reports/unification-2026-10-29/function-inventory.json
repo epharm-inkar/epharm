@@ -17896,5 +17896,108 @@
       "МАС и категории аптек из таблицы 04.11.2026: при смене таблицы нужна новая миграция"
     ],
     "owner": "ePharm post-deploy integration owner"
+  },
+  {
+    "id": "H01.08",
+    "group": "H01",
+    "name": "Кабинет дивизионера и МАС: жалобы, задания, отзывы 2ГИС, WhatsApp (тестовый режим)",
+    "source": {
+      "repo": "epharm-inkar/epharm",
+      "revision": "feat/ink861-kabinet (INK-861, 28.12.2026)",
+      "ui": [
+        "admin-panel/frontend/src/kabinet-app/App.tsx"
+      ],
+      "api": [
+        "GET /api/kabinet/me",
+        "POST /api/kabinet/enter",
+        "POST /api/kabinet/leave",
+        "GET /api/kabinet/people",
+        "GET /api/kabinet/overview",
+        "GET /api/kabinet/report",
+        "GET /api/kabinet/products/{product}",
+        "GET /api/kabinet/complaints",
+        "PATCH /api/kabinet/complaints/{signal}",
+        "GET /api/kabinet/reviews",
+        "POST /api/kabinet/reviews/{review}/draft",
+        "POST /api/kabinet/reviews/{review}/reply",
+        "GET /api/kabinet/courses",
+        "GET /api/kabinet/courses/{course}",
+        "GET /api/kabinet/tasks",
+        "GET /api/kabinet/tasks/{task}",
+        "POST /api/kabinet/tasks/preview",
+        "POST /api/kabinet/tasks",
+        "POST /api/kabinet/tasks/{task}/targets/{target}",
+        "DELETE /api/kabinet/tasks/{task}",
+        "GET /api/kabinet/contacts",
+        "PUT /api/kabinet/contacts",
+        "POST /api/kabinet/links",
+        "GET /api/kabinet/notices",
+        "GET /api/kabinet/whatsapp",
+        "PUT /api/kabinet/whatsapp",
+        "GET /api/kabinet/t/{token}",
+        "POST /api/kabinet/t/{token}/photos",
+        "DELETE /api/kabinet/t/{token}/photos/{index}",
+        "POST /api/kabinet/t/{token}",
+        "POST /api/kabinet/bridge/state",
+        "POST /api/kabinet/bridge/next",
+        "POST /api/kabinet/bridge/done",
+        "POST /api/kabinet/bridge/complaints"
+      ],
+      "jobs": [
+        "KabinetReviews: отзывы из сервиса 2ГИС, раз в 30 минут",
+        "KabinetNotices: правила сообщений, раз в 5 минут",
+        "KabinetTaskRepeats: следующее задание повтора"
+      ],
+      "data": [
+        "kabinet_ratings",
+        "kabinet_reviews",
+        "kabinet_tasks",
+        "kabinet_task_targets",
+        "kabinet_contacts",
+        "kabinet_notices",
+        "kabinet_whatsapp",
+        "kabinet_sessions",
+        "helper_signals",
+        "pharmacy_divisions",
+        "pharmacy_managers",
+        "sn_sales_day",
+        "sn_stock"
+      ],
+      "files": [
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetAccess.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetBridgeController.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetController.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetCourses.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetDtos.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetNotices.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetOverviews.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetReportController.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetReviewSource.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetReviews.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetTasks.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/kabinet/KabinetTodo.kt"
+      ]
+    },
+    "target": {
+      "section": "Аналитика",
+      "subsection": "Кабинет",
+      "actions": [
+        "Смотреть сеть глазами директора, дивизионера, МАС или аптеки",
+        "Вести жалобу до закрытия",
+        "Давать задания и проверять отчёты",
+        "Готовить ответы на отзывы 2ГИС",
+        "Подключать WhatsApp и телефоны"
+      ],
+      "scope": "Только учётки из KABINET_ALLOWED_EMAILS; личный вход людей и отправка наружу выключены"
+    },
+    "state": "source_confirmed",
+    "acceptance": [
+      "KabinetIntegrationTest: доступ, области видимости, путь задания, жалоба, мост; KabinetRulesTest: правила сообщений, сроков и выбора получателей"
+    ],
+    "risks": [
+      "Страница задания открывается по ссылке без входа: ссылку видят только администраторы",
+      "Серый WhatsApp могут заблокировать: лимиты и часы заданы в KabinetNotices"
+    ],
+    "owner": "ePharm post-deploy integration owner"
   }
 ]
