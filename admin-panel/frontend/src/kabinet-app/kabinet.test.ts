@@ -147,6 +147,20 @@ describe('the examples of the show', () => {
     const e = earnedIn(list)
     expect(sumOf(e, 'margin') - sumOf(e, 'rent') - sumOf(e, 'wages') - sumOf(e, 'other')).toBeCloseTo(sumOf(e, 'profit'), -2)
   })
+  it('most pharmacies earn, only the smallest are in the red', () => {
+    // Many small shops and a few large ones.
+    const real = Array.from({ length: 200 }, (_, i) => pharmacy(i + 1, 1, 'МАС', 250_000 + Math.round(4_000_000 * (i / 199) ** 1.9), 1, 4))
+    const e = earnedIn(real)
+    const red = e.filter((p) => p.profit < 0)
+    expect(red.length / e.length).toBeLessThan(0.3)
+    expect(Math.max(...red.map((p) => p.sales))).toBeLessThan(5_000_000)
+    expect(sumOf(e, 'profit') / sumOf(e, 'sales')).toBeGreaterThan(0.05)
+  })
+  it('the model pharmacy has something to show', () => {
+    const model = [pharmacy(81, 1, 'МАС', 1_000_000, 1_000_000, 4)]
+    expect(shelvesIn(model)[0].state).toBe('fix')
+    expect(exampleComplaints(model)[0].signal.status).toBe('in_work')
+  })
   it('the reviews keep to the real figures of 2GIS', () => {
     const page = exampleReviewsPage(list, 'waiting')
     expect(page.summary).toMatchObject({ month: 180, bad: 90 })

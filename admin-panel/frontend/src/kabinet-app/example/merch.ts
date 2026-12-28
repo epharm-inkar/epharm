@@ -1,7 +1,7 @@
 // Made-up checks of the shelves by photo: what should stand there, what is missing.
 
 import type { Place } from '../api'
-import { chance, HOUR, iso, staffOf, START, upTo } from './base'
+import { chance, HOUR, iso, MODEL, staffOf, START, upTo } from './base'
 
 export interface Shelf extends Place {
   id: string
@@ -25,7 +25,7 @@ export function shelvesIn(places: Place[]): Shelf[] {
   return places.filter((p) => p.manager).map((p) => {
     const s = p.profileId * 29
     const [shelf, goods] = SHELVES[upTo(SHELVES.length, s)]
-    const luck = chance(s + 1)
+    const luck = p.profileId === MODEL ? 0.7 : chance(s + 1)
     const wait = luck > 0.9
     const holes = wait || luck < 0.55 ? 0 : 1 + upTo(3, s + 2)
     const first = upTo(SLOTS, s + 3)

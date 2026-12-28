@@ -17,7 +17,7 @@ export function ShowSwitch({ on }: { on: boolean }) {
   return (
     <label className="show-switch">
       <input type="checkbox" role="switch" checked={on} onChange={(e) => setShow(e.target.checked)} />
-      <span><b>Показ с примерами</b><small>{on ? 'Где стоит метка «пример», данные придуманы. Жалобы и задания в таблицах тоже.' : 'Видно только настоящие данные.'}</small></span>
+      <span><b>Показ с примерами</b><small>{on ? 'Данные с меткой «пример» придуманы, в таблицах это жалобы и задания.' : 'Видно только настоящие данные.'}</small></span>
     </label>
   )
 }

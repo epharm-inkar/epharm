@@ -17,7 +17,7 @@
   --tint: #e2eee8;
   --bad: #b3300f;
   --bad-tint: #fbeae4;
-  --side: 244px;
+  --side: 250px;
   --edge: rgba(16, 40, 46, 0.09);
   --fall: #d4532f;
   --fall-soft: #efb29f;
@@ -54,10 +54,10 @@ button:disabled { cursor: default; }
 
 /* ── The frame ── */
 .frame { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); min-height: 100vh; }
-.side { background: var(--paper); position: sticky; top: 0; height: 100vh; padding: 16px 12px 14px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; border-right: 1px solid var(--line); }
+.side { background: var(--paper); position: sticky; top: 0; height: 100vh; padding: 16px 12px 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden auto; scrollbar-width: thin; border-right: 1px solid var(--line); }
 .brand { font-weight: 600; font-size: 17px; color: var(--ink); text-decoration: none; padding: 0 10px; }
 .side nav { display: grid; gap: 2px; }
-.side nav a { display: flex; align-items: center; gap: 10px; min-height: 37px; padding: 0 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+.side nav a { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
 .side nav a { white-space: nowrap; }
 .side nav a:hover { background: var(--ground); }
 .side nav a.on { background: var(--tint); color: var(--main-dark); font-weight: 600; }
