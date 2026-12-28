@@ -5,19 +5,23 @@
 import { useEffect, useState } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { createClient, useMe, type Me } from './api'
+import { createClient, useMe, useShow, type Me } from './api'
 import { Frame } from './Frame'
 import { useView } from './nav'
 import { enterByLink, onSessionChange, problem, statusOf } from './session'
 import { Empty, Failed, Skeleton, Toasts } from './ui'
 import { Learning } from './screens/Learning'
+import { Listen } from './screens/Listen'
 import { Login } from './screens/Login'
+import { Merch } from './screens/Merch'
 import { Messages } from './screens/Messages'
 import { More } from './screens/More'
 import { Network } from './screens/Network'
 import { NewTask } from './screens/NewTask'
+import { NoSource } from './screens/NoSource'
 import { PharmacyPage } from './screens/PharmacyPage'
 import { ProductPage, Products } from './screens/Products'
+import { Profit } from './screens/Profit'
 import { ReceiverPage } from './screens/ReceiverPage'
 import { Saved } from './screens/Saved'
 import { TaskPage } from './screens/TaskPage'
@@ -38,6 +42,8 @@ function Cabinet() {
 
 function Pages({ me }: { me: Me }) {
   const view = useView({ role: me.role, id: me.scopeId })
+  const show = useShow()
+  const soon = <NoSource title="Данных пока нет" text="Раздел заполнится, когда подключим источник." />
   return (
     <Frame me={me} view={view}>
       <Routes>
@@ -54,6 +60,9 @@ function Pages({ me }: { me: Me }) {
         <Route path="/learning" element={<Learning view={view} />} />
         <Route path="/learning/:id" element={<Learning view={view} />} />
         <Route path="/saved" element={<Saved view={view} />} />
+        <Route path="/listen" element={show.on ? <Listen view={view} /> : soon} />
+        <Route path="/profit" element={show.on ? <Profit view={view} /> : soon} />
+        <Route path="/merch" element={show.on ? <Merch view={view} /> : soon} />
         <Route path="/more" element={<More me={me} />} />
         {me.admin && <Route path="/messages" element={<Messages me={me} />} />}
         <Route path="*" element={<Empty title="Такой страницы нет"><p>Выберите раздел в меню.</p></Empty>} />

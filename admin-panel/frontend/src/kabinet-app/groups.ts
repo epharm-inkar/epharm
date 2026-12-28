@@ -1,6 +1,6 @@
 // The table of the network: the same figures by division, by manager and by pharmacy, all from one list of pharmacies.
 
-import type { Pharmacy, View } from './api'
+import type { Pharmacy, Place, View } from './api'
 import { change, share } from './format'
 
 export type Level = 'division' | 'manager' | 'pharmacy'
@@ -39,6 +39,10 @@ export function headOf(list: { director: string }[]): string {
 
 export const placeOf = (p: { city: string; address: string }) =>
   [p.city, p.address].filter(Boolean).join(', ') || 'адрес не указан'
+
+/** Whether a pharmacy belongs to whose eyes the page is seen with. */
+export const inside = (view: View) => (p: Place) =>
+  view.role === 'division' ? String(p.division) === view.id : view.role === 'manager' ? p.manager === view.id : view.role === 'pharmacy' ? String(p.profileId) === view.id : true
 
 function row(id: string, title: string, sub: string, view: View, list: Pharmacy[]): Row {
   const rated = list.filter((p) => p.rating?.rating != null)

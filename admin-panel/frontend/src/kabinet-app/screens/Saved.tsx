@@ -2,13 +2,14 @@
 
 import { useMemo } from 'react'
 import { ChartNoAxesColumn, List, Table2 } from 'lucide-react'
-import { usePeople, useRescues, type Place, type Rescue, type View } from '../api'
+import { usePeople, useRescues, useShow, type Place, type Rescue, type View } from '../api'
 import { addDays, count, day, money, period, plural, today, when } from '../format'
+import { inside } from '../groups'
 import { groupBy, LEVEL_TITLE, levelsOf, type Group, type Level } from '../levels'
-import { exampleOrders } from '../example'
 import { useParam, useSort } from '../nav'
 import { Columns, Compare, DataTable, Looks, Title, type Column } from '../parts'
-import { Empty, Failed, Skeleton, Tabs } from '../ui'
+import { Failed, Skeleton, Tabs } from '../ui'
+import { NoSource } from './NoSource'
 
 const DAYS = ['28', '7', '90'] as const
 const LOOKS = ['table', 'compare', 'orders'] as const
@@ -16,41 +17,25 @@ const paid = (o: Rescue) => o.status === 'paid' || o.status === 'done'
 const sum = (list: Rescue[]) => list.filter(paid).reduce((a, o) => a + o.amount, 0)
 type Order = Rescue & Place
 
-const inside = (view: View) => (p: Place) =>
-  view.role === 'division' ? String(p.division) === view.id : view.role === 'manager' ? p.manager === view.id : view.role === 'pharmacy' ? String(p.profileId) === view.id : true
-
 export function Saved({ view }: { view: View }) {
+  const show = useShow()
   const [days, setDays] = useParam('days', DAYS, '28')
-  const [example, setExample] = useParam('example', ['no', 'yes'] as const, 'no')
   const q = useRescues(view, Number(days))
   const people = usePeople()
-  const fake = example === 'yes' && !q.data?.connected
   const orders = useMemo<Order[]>(() => {
-    const places = (people.data?.pharmacies ?? []).filter(inside(view))
-    const by = new Map(places.map((p) => [p.profileId, p]))
-    const list = fake ? exampleOrders(places.filter((p) => p.manager), Number(days)) : (q.data?.items ?? [])
-    return list.flatMap((o) => {
+    const by = new Map((people.data?.pharmacies ?? []).filter(inside(view)).map((p) => [p.profileId, p]))
+    return (q.data?.items ?? []).flatMap((o) => {
       const p = by.get(o.profileId)
       return p ? [{ ...p, ...o }] : []
     })
-  }, [people.data, q.data, view, fake, days])
+  }, [people.data, q.data, view])
   if (q.isError) return <Failed error={q.error} again={() => void q.refetch()} />
   return (
     <>
-      <Title help="saved">Спасённые продажи</Title>
+      <Title help="saved" example={show.on}>Спасённые продажи</Title>
       <p className="muted lead">Товара не было на полке, но покупатель купил у нас: фармацевт заказал его из соседней аптеки</p>
-      {q.isPending || people.isPending ? <Skeleton /> : !q.data.connected && !fake ? (
-        <section className="panel soon">
-          <Empty title="Заказов пока нет: кнопка на кассе ещё не включена">
-            <p>Когда фармацевты начнут оформлять заказы из соседних аптек, здесь появится, сколько покупателей и денег они удержали: по дивизионерам, МАС, аптекам и каждому фармацевту.</p>
-            <button className="btn main" onClick={() => setExample('yes')}>Показать на примере</button>
-          </Empty>
-        </section>
-      ) : (
-        <>
-          {fake && <p className="example"><b>Это пример, цифры придуманы.</b> Кнопка на кассах ещё не включена. <button className="link" onClick={() => setExample('no')}>Убрать пример</button></p>}
-          <Orders orders={orders} view={view} days={days} setDays={setDays} />
-        </>
+      {q.isPending || people.isPending ? <Skeleton /> : q.data.connected ? <Orders orders={orders} view={view} days={days} setDays={setDays} /> : (
+        <NoSource title="Заказов пока нет: кнопка на кассе ещё не включена" text="Когда фармацевты начнут оформлять заказы из соседних аптек, здесь появится, сколько покупателей и денег они удержали: по дивизионерам, МАС, аптекам и каждому фармацевту." />
       )}
     </>
   )

@@ -2,10 +2,11 @@
 // eyes the cabinet is seen with.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ChevronDown, ClipboardList, GraduationCap, HandCoins, House, Menu, MessageCircle, MessageSquareWarning, Package, Store } from 'lucide-react'
+import { ChevronDown, ClipboardList, GraduationCap, HandCoins, House, Images, Menu, MessageCircle, MessageSquareWarning, Mic, Package, PiggyBank, Store } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
-import { useOverview, usePeople, type Me, type People, type View } from './api'
+import { useOverview, usePeople, useShow, type Me, type People, type View } from './api'
 import { Go, useGo, viewKey } from './nav'
+import { ShowSwitch } from './screens/NoSource'
 import { Sheet, Skeleton } from './ui'
 
 const SECTIONS = [
@@ -15,6 +16,9 @@ const SECTIONS = [
   { to: 'tasks', title: 'Задания', icon: ClipboardList, phone: true },
   { to: 'products', title: 'Товары', icon: Package, phone: false },
   { to: 'saved', title: 'Спасённые продажи', icon: HandCoins, phone: false },
+  { to: 'listen', title: 'Прослушка', icon: Mic, phone: false, show: true },
+  { to: 'profit', title: 'Прибыльность', icon: PiggyBank, phone: false, show: true },
+  { to: 'merch', title: 'Мерч', icon: Images, phone: false, show: true },
   { to: 'learning', title: 'Обучение', icon: GraduationCap, phone: false },
 ]
 
@@ -37,6 +41,7 @@ export function nameOf(view: View, people: People | undefined): { title: string;
 export function Frame({ me, view, children }: { me: Me; view: View; children: ReactNode }) {
   const { pathname } = useLocation()
   const people = usePeople()
+  const show = useShow()
   const [picking, setPicking] = useState(false)
   // The number at «Отзывы и жалобы» comes with the first page; asking for it here keeps it on every page.
   const overview = useOverview(view)
@@ -69,7 +74,7 @@ export function Frame({ me, view, children }: { me: Me; view: View; children: Re
         <Go to="" className="brand">Кабинет аптек</Go>
         {picker}
         <nav aria-label="Разделы">
-          {SECTIONS.map((s) => (
+          {SECTIONS.filter((s) => !s.show || show.on).map((s) => (
             <Go key={s.to} to={s.to} className={active(pathname, s.to) ? 'on' : ''}>
               <s.icon size={20} aria-hidden="true" />
               {s.title}
@@ -83,7 +88,8 @@ export function Frame({ me, view, children }: { me: Me; view: View; children: Re
             </Go>
           )}
         </nav>
-        {!me.delivery && <p className="test">Тестовый режим. Людям ничего не уходит: ни в WhatsApp, ни на кассы, ни в 2ГИС.</p>}
+        {me.admin && <ShowSwitch on={show.on} />}
+        {!me.delivery && !show.on && <p className="test">Тестовый режим. Людям ничего не уходит: ни в WhatsApp, ни на кассы, ни в 2ГИС.</p>}
       </aside>
       <div className="phone-top">{picker}</div>
       <main className="page">{children}</main>
@@ -97,7 +103,7 @@ export function Frame({ me, view, children }: { me: Me; view: View; children: Re
             {s.short ?? s.title}
           </Go>
         ))}
-        <Go to="more" className={['/more', '/products', '/saved', '/learning', '/messages'].some((p) => pathname.startsWith(p)) ? 'on' : ''}>
+        <Go to="more" className={['/more', '/products', '/saved', '/listen', '/profit', '/merch', '/learning', '/messages'].some((p) => pathname.startsWith(p)) ? 'on' : ''}>
           <span className="ico"><Menu size={22} aria-hidden="true" /></span>
           Ещё
         </Go>

@@ -1,11 +1,12 @@
 import { useParams } from 'react-router-dom'
-import { useComplaints, useLosses, useOverview, useTasks, type View } from '../api'
+import { useComplaints, useLosses, useOverview, useShow, useTasks, type View } from '../api'
 import { change, money, percent, period, share, stars } from '../format'
 import { placeOf } from '../groups'
 import { Go } from '../nav'
 import { Title } from '../parts'
 import { People } from '../team'
 import { Change, Failed, Skeleton } from '../ui'
+import { ExampleTiles } from './AllInOne'
 import { ComplaintLine } from './Voice'
 import { TaskLine } from './Tasks'
 
@@ -17,6 +18,7 @@ export function PharmacyPage({ view }: { view: View }) {
   const losses = useLosses(mine)
   const complaints = useComplaints(mine)
   const tasks = useTasks(mine)
+  const show = useShow()
   if (q.isPending) return <><h1>Аптека № {id}</h1><Skeleton rows={8} /></>
   if (q.isError) return <Failed error={q.error} again={() => void q.refetch()} />
   const p = q.data.pharmacies[0]
@@ -44,16 +46,20 @@ export function PharmacyPage({ view }: { view: View }) {
           <li><span><span>Обучение</span><b>{percent(share(p.coursePassed, p.coursePeople))}</b><small>пройдено {p.coursePassed} из {p.coursePeople}</small></span></li>
         </ul>
       </section>
+      {show.on && <ul className="tiles four">{<ExampleTiles list={q.data.pharmacies} view={mine} from="pharmacy" />}</ul>}
       <h2>Фармацевты</h2>
       <People view={mine} word="" one />
+      <div className="halves"><section>
       <h2>Товары, на которых теряем</h2>
       {losses.isPending ? <Skeleton rows={4} /> : gaps.length ? (
         <ul className="panel list links">{gaps.slice(0, 20).map(({ g, why }) => <li key={g.productId}><Go to={`products/${g.productId}`}><span><b>{g.name}</b><small>{why}</small></span><b className="num bad">{money(g.lost)} в неделю</b></Go></li>)}</ul>
       ) : <p className="panel muted">Весь основной ассортимент продаётся.</p>}
+      </section><section>
       <h2>Задания</h2>
       {live.length ? <ul className="panel list">{live.map((t) => <TaskLine key={t.id} t={t} />)}</ul> : <p className="panel muted">Открытых заданий нет.</p>}
       <h2>Жалобы</h2>
       {open.length ? <ul className="panel list">{open.map((c) => <ComplaintLine key={c.signal.id} c={c} />)}</ul> : <p className="panel muted">Открытых жалоб нет.</p>}
+      </section></div>
     </>
   )
 }
