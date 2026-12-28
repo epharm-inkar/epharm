@@ -145,6 +145,7 @@ public sealed class CustomerScreenTests
     [InlineData("Program Manager", "explorer", "Progman", false)]
     [InlineData("", "explorer", "Shell_SecondaryTrayWnd", false)]
     [InlineData("Дисплей покупателя", "zkassa", "TForm", false)]
+    [InlineData("CompatWindow", "zkassa", "TForm", false)] // Айнабулак-3 88
     [InlineData("Daribar", "msedge", "Chrome_WidgetWin_1", false)]
     [InlineData("Касса", null, "TMainForm", false)]
     public void Windows_that_go_back_to_the_pharmacist(string title, string? process, string windowClass, bool expected) =>

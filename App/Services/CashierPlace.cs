@@ -28,12 +28,14 @@ namespace CustomerDisplay.Services
         }
 
         /// <summary>
-        /// Whose windows go back: everything the pharmacist had open. The desktop itself belongs to every monitor, and the two
-        /// windows made for customers stay where they are.
+        /// Whose windows go back: everything the pharmacist had open. The desktop itself belongs to every monitor, and the
+        /// windows made for customers stay where they are, also Стандарт-Н's own «CompatWindow», as large as the customer
+        /// screen (Айнабулак-3 88): on the work screen it could cover the register.
         /// </summary>
         public static bool GoesBack(string? title, string? process, string? windowClass)
         {
             if (string.IsNullOrEmpty(process) || StandardNCustomerWindow.IsIt(title, process) || ForeignWindows.IsDaribar(title, process)) return false;
+            if (title == "CompatWindow" && string.Equals(process, "zkassa", StringComparison.OrdinalIgnoreCase)) return false;
             switch (windowClass)
             {
                 case "Progman": case "WorkerW": case "Shell_TrayWnd": case "Shell_SecondaryTrayWnd": return false;
