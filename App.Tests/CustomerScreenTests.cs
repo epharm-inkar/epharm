@@ -126,6 +126,55 @@ public sealed class CustomerScreenTests
 
     private static readonly DateTime Start = new(2026, 12, 25, 3, 0, 0, DateTimeKind.Utc);
 
+    private const string BoePanel = @"MONITOR\BOE0C82\{4d36e96e-e325-11ce-bfc1-08002be10318}\0007";
+
+    [Theory]
+    [InlineData(Till, BoePanel, true)] // Титова 33б, Засядко 54, 28.12.2026
+    [InlineData(Till, Till, false)]
+    [InlineData(BoePanel, Till, false)]
+    [InlineData(Till, @"MONITOR\SAM0365\{4d36e96e-e325-11ce-bfc1-08002be10318}\0002", false)] // her own second monitor
+    [InlineData(@"MONITOR\BOE06A5\{4d36e96e-e325-11ce-bfc1-08002be10318}\0001", BoePanel, false)] // another computer
+    [InlineData(null, null, false)]
+    public void Register_is_lost_only_on_the_customer_panel(string? main, string? register, bool expected) =>
+        Assert.Equal(expected, CashierPlace.IsLost(main, register));
+
+    [Theory]
+    [InlineData("Касса v2.2.7.19 Автоматизация Стандарт-Н", "zkassa", "TMainForm", true)]
+    [InlineData("WhatsApp", "chrome", "Chrome_WidgetWin_1", true)]
+    [InlineData("Документы", "explorer", "CabinetWClass", true)]
+    [InlineData("Program Manager", "explorer", "Progman", false)]
+    [InlineData("", "explorer", "Shell_SecondaryTrayWnd", false)]
+    [InlineData("Дисплей покупателя", "zkassa", "TForm", false)]
+    [InlineData("Daribar", "msedge", "Chrome_WidgetWin_1", false)]
+    [InlineData("Касса", null, "TMainForm", false)]
+    public void Windows_that_go_back_to_the_pharmacist(string title, string? process, string windowClass, bool expected) =>
+        Assert.Equal(expected, CashierPlace.GoesBack(title, process, windowClass));
+
+    [Theory]
+    [InlineData(2020, 100, 400, 300, 100, 100)]    // the same distance from the corner
+    [InlineData(1900, -20, 400, 300, 0, 0)]        // over the edge
+    [InlineData(3000, 700, 1800, 1000, 120, 80)]   // large: pulled in whole
+    [InlineData(2000, 0, 2500, 1200, 0, 0)]        // larger than the screen: from its corner
+    public void Window_is_placed_inside_the_work_screen(int left, int top, int width, int height, int expectedLeft, int expectedTop)
+    {
+        var place = CashierPlace.Place(left, top, width, height, new CashierPlace.Area(1920, 0, 1366, 768), new CashierPlace.Area(0, 0, 1920, 1080));
+        Assert.Equal((expectedLeft, expectedTop), (place.Left, place.Top));
+    }
+
+    [Fact]
+    public void Daribar_that_comes_back_goes_down_then_to_the_taskbar()
+    {
+        var daribar = new DaribarRetreat();
+        Assert.Equal(DaribarStep.Raise, daribar.Next(Start));
+        Assert.Equal(DaribarStep.Lower, daribar.Next(Start.AddSeconds(3)));
+        for (var i = 0; i < DaribarRetreat.MaxMinimizes; i++)
+            Assert.Equal(DaribarStep.Minimize, daribar.Next(Start.AddSeconds(6 + 3 * i)));
+        Assert.Equal(DaribarStep.Raise, daribar.Next(Start.AddSeconds(30))); // it is opened again each time: no fight
+        Assert.Equal(DaribarStep.Raise, daribar.Next(Start.AddHours(1)));
+        Assert.Equal(DaribarStep.Lower, daribar.Next(Start.AddHours(1).AddSeconds(3)));
+    }
+
+
     [Fact]
     public void Lamp_is_switched_once_per_request()
     {

@@ -18,7 +18,11 @@ public partial class MainWindow
     private readonly DispatcherTimer _customerScreenGuard = new() { Interval = TimeSpan.FromSeconds(3) };
     private int _secondScreenTicks;
     private string? _lastCovering;
-    private bool _daribarLowered;
+    private readonly DaribarRetreat _daribar = new();
+    private const int MaxRegisterMoves = 3;
+    private static readonly TimeSpan RegisterMovePause = TimeSpan.FromSeconds(5);
+    private int _registerMoves;
+    private DateTime _lastRegisterMove;
     private bool _layoutChanging;
     private int _fillAttempts;
     private System.Drawing.Rectangle _filledArea;
@@ -185,33 +189,61 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Any window is overtaken by raising the clips. Only Daribar's loyalty window, when that did not help, goes under all
-    /// windows, and if it is still there three seconds later, to the taskbar. The log says what the second look has shown.
+    /// Any window is overtaken by raising the clips. Daribar's loyalty window comes back above them by itself, so it is put
+    /// away step by step, see <see cref="DaribarRetreat"/>.
     /// </summary>
     private void KeepClipsOnTop()
     {
         if (CustomerScreen == null || !IsVisible) return;
         var area = CustomerScreen.Bounds;
         var cover = ForeignWindows.Covering(area.Left, area.Top, area.Width, area.Height);
-        if (cover == null) { _daribarLowered = false; return; }
+        if (cover == null) return;
         var left = ForeignWindows.RaiseAndLook(new WindowInteropHelper(this).Handle, area.Left, area.Top, area.Width, area.Height);
-        var outcome = "ролики снова сверху";
-        if (left == null) _daribarLowered = false;
-        else if (!ForeignWindows.IsDaribar(left.Title, left.Process)) outcome = "поднять ролики не удалось";
-        else if (!_daribarLowered)
+        var outcome = left == null ? "ролики снова сверху" : "поднять ролики не удалось";
+        var window = left ?? cover;
+        if (ForeignWindows.IsDaribar(window.Title, window.Process))
         {
-            ForeignWindows.Lower(left.Window);
-            _daribarLowered = true;
-            outcome = "поднять ролики не удалось, убираем его вниз";
+            switch (_daribar.Next(DateTime.UtcNow))
+            {
+                case DaribarStep.Lower:
+                    ForeignWindows.Lower(window.Window);
+                    outcome += ", окно вернулось само, убираем его вниз";
+                    break;
+                case DaribarStep.Minimize:
+                    ForeignWindows.Minimize(window.Window);
+                    outcome += ", окно вернулось само, сворачиваем, раз подряд: " + _daribar.Times;
+                    break;
+                default:
+                    if (_daribar.Times > 1) outcome += ", окно каждый раз возвращается само";
+                    break;
+            }
         }
-        else
-        {
-            ForeignWindows.Minimize(left.Window);
-            outcome = "вниз не ушло, сворачиваем";
-        }
-        var line = $"Экран покупателя закрывало окно {left ?? cover}: {outcome}.";
+        var line = $"Экран покупателя закрывало окно {window}: {outcome}.";
         if (line == _lastCovering) return; // one line per program and outcome, not every three seconds
         _lastCovering = line;
         Log(line);
     }
+
+    /// <summary>
+    /// The screen the pharmacist works on. A register that Windows has carried to the customer panel is brought back, and the
+    /// clips never go to the work panel. If it does not move, the customer screen is switched off: sales come first.
+    /// </summary>
+    private Screen WorkScreenOf(Screen register, ref string source)
+    {
+        var main = Screen.PrimaryScreen;
+        if (main == null || main.DeviceName == register.DeviceName) { _registerMoves = 0; return register; }
+        if (!CashierPlace.IsLost(MainScreenRate.PanelOf(main.DeviceName), MainScreenRate.PanelOf(register.DeviceName))) return register;
+        source += "; касса стоит на экране покупателя, возвращаем на рабочий";
+        var now = DateTime.UtcNow;
+        if (_layoutChanging || now - _lastRegisterMove < RegisterMovePause) return main;
+        _lastRegisterMove = now;
+        if (_registerMoves++ < MaxRegisterMoves)
+            Log($"Касса на экране покупателя {register.DeviceName}: возвращаем на рабочий {main.DeviceName}, окон {CashierPlace.MoveBack(AreaOf(register), AreaOf(main))}.");
+        else if (_registerMoves == MaxRegisterMoves + 1)
+            Log("Касса не вернулась на рабочий экран: выключаем экран покупателя, чтобы можно было продавать, код " + DisplayPaths.ComputerOnly() + ".");
+        return main;
+    }
+
+    private static CashierPlace.Area AreaOf(Screen screen) =>
+        new(screen.Bounds.Left, screen.Bounds.Top, screen.Bounds.Width, screen.Bounds.Height);
 }

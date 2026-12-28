@@ -1241,7 +1241,8 @@ The client is written against this contract (see `docs/02-backend.md`, «Remote 
   lamp switch once no receipt is open. Older tills answer `failed`.
 - `second_screen` (1.1.11): «Расширить» of Win+P, only when one monitor works and another is connected but off. Waits up to
   five minutes for the receipt to be closed. Since 1.1.12 also from «Повторяющийся» (only with the CHR7511 panel), and when
-  Windows makes another screen the main one, the role is given back; the layout goes back only if that fails.
+  Windows makes another screen the main one, the role is given back; the layout goes back only if that fails. Since 1.1.13 the pharmacist's windows are brought back to
+  the main screen too, and the layout is undone if Стандарт-Н stays on the customer screen.
 - Restart: answer `done` first, then restart through the `EpharmPOSM-Watchdog` scheduler task.
 - Diagnostics archive: no device key, passwords or full IIN (mask it), 3 days of logs; above 5 MB send `failed`
   with a message instead of the file.

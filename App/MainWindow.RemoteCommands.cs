@@ -159,15 +159,46 @@ public partial class MainWindow
             }
             await Task.Delay(LayoutSettle);
             if (!MainScreenChoice.IsMain(main))
-            {
-                var back = await Task.Run(() => repeated ? DisplayPaths.Repeat() : DisplayPaths.ComputerOnly());
-                return "Главным стал другой экран (" + (choice ?? "Windows не удержал выбор") + "), " +
-                    (back == 0 ? "вернули как было." : "вернуть не удалось, ошибка " + back + ".");
-            }
+                return "Главным стал другой экран (" + (choice ?? "Windows не удержал выбор") + "), " + await UndoLayoutAsync(repeated);
+            if (!await BringWindowsBackAsync())
+                return "Касса осталась на экране покупателя, " + await UndoLayoutAsync(repeated);
             return DisplayPaths.SecondIsOff() == false && !DisplayPaths.IsRepeated()
                 ? null : "Windows принял команду, но второй экран не включился.";
         }
         finally { _layoutChanging = false; }
+    }
+
+    /// <summary>With one screen Windows carries every window back to it by itself.</summary>
+    private static async Task<string> UndoLayoutAsync(bool repeated)
+    {
+        var back = await Task.Run(() => repeated ? DisplayPaths.Repeat() : DisplayPaths.ComputerOnly());
+        return back == 0 ? "вернули как было." : "вернуть не удалось, ошибка " + back + ".";
+    }
+
+    /// <summary>
+    /// A minute ago there was one desktop, so every window is the pharmacist's and belongs to the main screen. False: the
+    /// register did not come back within five seconds.
+    /// </summary>
+    private async Task<bool> BringWindowsBackAsync()
+    {
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            var main = System.Windows.Forms.Screen.PrimaryScreen;
+            if (main == null) return false;
+            if (attempt % 4 == 0)
+            {
+                var moved = 0;
+                foreach (var other in System.Windows.Forms.Screen.AllScreens)
+                    if (other.DeviceName != main.DeviceName) moved += CashierPlace.MoveBack(AreaOf(other), AreaOf(main));
+                if (moved > 0) Log("ePharm: окон возвращено на рабочий экран: " + moved + ".");
+            }
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            var register = FindStandardNScreen(out _);
+            if (register != null && register.DeviceName != main.DeviceName) continue;
+            if (Array.TrueForAll(System.Windows.Forms.Screen.AllScreens, screen =>
+                screen.DeviceName == main.DeviceName || CashierPlace.RegisterWindows(AreaOf(screen)) == 0)) return true;
+        }
+        return false;
     }
 
     private async Task RunDiagnosticsAsync(TillCommandDto command)
