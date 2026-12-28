@@ -153,6 +153,19 @@ app:
     # only. The AI key is set on its page; the warm-up counts the network and divisions once a day after Standard-N.
     allowed-emails: ${HELPER_ALLOWED_EMAILS:admin@epharm.kz}
     warmup-enabled: ${HELPER_WARMUP_ENABLED:true}
+  kabinet:
+    # The cabinet of division heads and managers (INK-861, owner 28.12.2026: «в тестовом режиме чисто для… администраторов»).
+    # delivery: messages, till notices and answers in 2GIS really leave; people: sign-in by a personal link.
+    allowed-emails: ${KABINET_ALLOWED_EMAILS:admin@epharm.kz}
+    delivery-enabled: ${KABINET_DELIVERY_ENABLED:false}
+    people-enabled: ${KABINET_PEOPLE_ENABLED:false}
+    jobs-enabled: ${KABINET_JOBS_ENABLED:true}
+    # Shared with the WhatsApp service and the site's bot; empty: their calls are refused. At least 24 characters.
+    bridge-key: ${KABINET_BRIDGE_KEY:}
+    reviews:
+      url: ${KABINET_REVIEWS_URL:}
+      login: ${KABINET_REVIEWS_LOGIN:}
+      password: ${KABINET_REVIEWS_PASSWORD:}
   finance:
     sales-premium:
       job:

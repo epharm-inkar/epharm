@@ -939,3 +939,10 @@ and current HQ password, and prepares/downloads at most25 selected rows. It clea
 state immediately on submit/cancel, aborts on session/version/unmount changes, and never
 uses query cache/storage for credential values. Ordinary report export remains separate.
 Errors use a safe status allowlist and never echo Axios request bodies or server details.
+
+## The cabinet at /kabinet/ (INK-861)
+
+`src/kabinet-app/` is an application of its own with its own build (`vite.kabinet.config.ts`, `kabinet/index.html`, into
+`dist/kabinet/`), so the admin's bundles stay as the release verifier knows them. ESLint lets it import from the admin only
+`@/lib/{api,api-types,tokenStore}`: it uses the admin's sign-in. Whose eyes it is seen with is in the address (`?as=division:4`).
+The page of a task's receiver is `/kabinet/t/<token>`. Local: `npx vite --config vite.kabinet.config.ts`.

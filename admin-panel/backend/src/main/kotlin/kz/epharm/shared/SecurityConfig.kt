@@ -131,6 +131,9 @@ class SecurityConfig(
                         // Read-only API for dashboards: every data route checks the key of Settings itself
                         // (X-Api-Key, PublicApiKeyService); the description and its docs page are open.
                         "/api/public/v1/**",
+                        // The cabinet of division heads and managers (INK-861): KabinetAccess checks every call itself (an admin
+                        // token or the person's own session); /t/ is opened by an unguessable link, /bridge/ by its key.
+                        "/api/kabinet/**",
                     ).permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/admin/auth/password").hasAnyRole(*ADMIN_ROLES)
                     // Профиль и logout нужны любой роли HQ-консоли.
