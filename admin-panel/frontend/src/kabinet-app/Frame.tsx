@@ -39,7 +39,7 @@ export function Frame({ me, view, children }: { me: Me; view: View; children: Re
   const [picking, setPicking] = useState(false)
   // The number at «Отзывы и жалобы» comes with the first page; asking for it here keeps it on every page.
   const overview = useOverview(view)
-  const waiting = overview.data?.pharmacies.reduce((n, p) => n + p.openComplaints, 0) ?? 0
+  const waiting = overview.data?.openComplaints ?? 0
   const who = nameOf(view, people.data)
 
   useEffect(() => {

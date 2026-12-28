@@ -99,7 +99,7 @@ class KabinetOverviews(
         return KabinetOverviewDto(
             scope = report.scope, from = report.from, to = report.to, previousFrom = report.previousFrom, previousTo = report.previousTo,
             complete = report.complete, totals = report.totals, daily = report.daily, pharmacies = pharmacies, course = course,
-            todo = todo, ratingsAt = ratings.readAt(),
+            openComplaints = open.count { it.signal.status != "resolved" }, todo = todo, ratingsAt = ratings.readAt(),
         )
     }
 

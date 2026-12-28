@@ -108,6 +108,8 @@ export interface Overview {
   daily: { day: string; amount: number; receipts: number; amountBefore: number }[]
   pharmacies: Pharmacy[]
   course: Course | null
+  /** With those whose pharmacy is not known. */
+  openComplaints: number
   todo: Todo[]
   ratingsAt: string | null
 }

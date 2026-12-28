@@ -140,6 +140,10 @@ class KabinetIntegrationTest {
         assertEquals(listOf(4, 9), people["divisions"].map { it["number"].asInt() })
         assertEquals(setOf("Ким А.", "Ли Б.", "Цой В."), people["managers"].map { it["name"].asText() }.toSet())
         assertEquals(listOf("sig-k-2"), call(get("/api/kabinet/complaints").param("role", "division").param("id", "9"), head).map { it["signal"]["id"].asText() })
+        // One without a pharmacy is the director's: counted for the network, for nobody below.
+        jdbc.update("INSERT INTO helper_signals (id, source, place, received_at, topic, text) VALUES ('sig-k-3', 'site', 'Астана', now(), 'Цена', 'Цена не та')")
+        fun open(role: String, id: String) = call(get("/api/kabinet/overview").param("role", role).param("id", id), head)["openComplaints"].asInt()
+        assertEquals(listOf(3, 1, 0), listOf(open("director", ""), open("division", "4"), open("manager", "Ли Б.")))
         // What to do comes with the urgent first: the expired syrup of this division, not the rudeness of the other one.
         val todo = call(get("/api/kabinet/overview").param("role", "division").param("id", "4"), head)["todo"]
         assertEquals("voice/sig-k-1", todo[0]["to"].asText())
