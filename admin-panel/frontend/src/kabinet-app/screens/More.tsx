@@ -13,8 +13,7 @@ export function More({ me }: { me: Me }) {
         <li><Go to="products"><span><b>Товары</b><small>что перестало продаваться и сколько теряем</small></span><ChevronRight size={18} aria-hidden="true" /></Go></li>
         <li><Go to="saved"><span><b>Спасённые продажи</b><small>товара не было, а покупатель остался</small></span><ChevronRight size={18} aria-hidden="true" /></Go></li>
         {show.on && <>
-          <li><Go to="listen"><span><b>Прослушка</b><small>что говорят на кассе и почему уходят без покупки</small></span><ChevronRight size={18} aria-hidden="true" /></Go></li>
-          <li><Go to="profit"><span><b>Прибыльность</b><small>что остаётся после закупки, аренды и зарплаты</small></span><ChevronRight size={18} aria-hidden="true" /></Go></li>
+          <li><Go to="listen"><span><b>Прослушка</b><small>что покупатели говорят на кассе и чего нет в отчётах</small></span><ChevronRight size={18} aria-hidden="true" /></Go></li>
           <li><Go to="merch"><span><b>Мерч</b><small>фото полок и чего на них не хватает</small></span><ChevronRight size={18} aria-hidden="true" /></Go></li>
         </>}
         <li><Go to="learning"><span><b>Обучение</b><small>кто прошёл курс, а кто нет</small></span><ChevronRight size={18} aria-hidden="true" /></Go></li>

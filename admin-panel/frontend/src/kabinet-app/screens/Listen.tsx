@@ -1,19 +1,21 @@
 // «Прослушка»: what is said at the till. What customers asked for and did not get, where and how they are spoken to, the talks.
 
 import { useEffect, useMemo, useState } from 'react'
-import { MessagesSquare, PackageX, Pause, Play, Users } from 'lucide-react'
+import { Lightbulb, MessagesSquare, PackageX, Pause, Play, Users } from 'lucide-react'
 import { usePeople, type View } from '../api'
 import { heardIn, lostByDay, talksIn, wantedIn, type Heard, type Talk } from '../example/listen'
 import { chance } from '../example/base'
+import { findsIn } from '../example/finds'
 import { count, money, percent, period, plural, share, weekday, when } from '../format'
 import { inside } from '../groups'
 import { groupBy, LEVEL_TITLE, levelsOf, type Group } from '../levels'
 import { Go, useParam, useSort } from '../nav'
 import { AllButton, Columns, DataTable, Looks, Meter, Title, useAll, type Column } from '../parts'
 import { Failed, Sheet, Skeleton, Tabs } from '../ui'
+import { Finds } from './Finds'
 import { NoSource } from './NoSource'
 
-const LOOKS = ['goods', 'people', 'talks'] as const
+const LOOKS = ['finds', 'goods', 'people', 'talks'] as const
 const OUTCOME = { lost: 'Ушёл без покупки', saved: 'Заказали из соседней', sold: 'Купил' } as const
 const OUTCOMES = ['all', 'lost', 'saved', 'sold'] as const
 const add = (list: Heard[], pick: (h: Heard) => number) => list.reduce((a, h) => a + pick(h), 0)
@@ -21,9 +23,10 @@ const task = (title: string, body: string) => `tasks/new?title=${encodeURICompon
 
 export function Listen({ view }: { view: View }) {
   const people = usePeople()
-  const [look, setLook] = useParam('look', LOOKS, 'goods')
+  const [look, setLook] = useParam('look', LOOKS, 'finds')
   const places = useMemo(() => (people.data?.pharmacies ?? []).filter(inside(view)), [people.data, view])
   const heard = useMemo(() => heardIn(places), [places])
+  const finds = useMemo(() => findsIn(places), [places])
   const wanted = useMemo(() => wantedIn(heard), [heard])
   if (people.isError) return <Failed error={people.error} again={() => void people.refetch()} />
   const title = <Title help="listen" example>Прослушка</Title>
@@ -39,7 +42,7 @@ export function Listen({ view }: { view: View }) {
   return (
     <>
       {title}
-      <p className="muted lead">Микрофон на кассе слышит, что спросили и чем закончилось. Слушаем {heard.length} {plural(heard.length, 'аптеку', 'аптеки', 'аптек')}, {period(days[0].day, days[6].day)}</p>
+      <p className="muted lead">Микрофон на кассе слышит то, чего нет в отчётах. Слушаем {heard.length} {plural(heard.length, 'аптеку', 'аптеки', 'аптек')}, {period(days[0].day, days[6].day)}</p>
       <section className="panel week" aria-label="Неделя в цифрах">
         <div className="big">
           <span className="muted">Покупатели ушли с деньгами</span>
@@ -49,15 +52,15 @@ export function Listen({ view }: { view: View }) {
         <Columns tall note="Потери по дням, наведите на столбик" cols={days.map((d) => ({ key: d.day, label: weekday(d.day), value: d.lost, tip: `${money(d.lost)}, без покупки ушли ${count(d.refused)}` }))} />
         <ul className="facts">
           <li><span><span>Разговоров</span><b>{count(talks)}</b><small>без покупки ушли {count(add(heard, (h) => h.refused))}</small></span></li>
-          <li><span><span>Поздоровались</span><b>{percent(mean((h) => h.greeted))}</b><small>из всех разговоров</small></span></li>
+          <li><span><span>Находок</span><b>{count(finds.length)}</b><small>о чём без записи не узнать</small></span></li>
           <li><span><span>Предложили ещё</span><b>{percent(mean((h) => h.offered))}</b><small>совет или товар к покупке</small></span></li>
           <li><span><span>Нет сдачи</span><b className={noChange ? 'bad' : ''}>{count(noChange)}</b><small>{rude ? `и ${count(rude)} ${plural(rude, 'грубый ответ', 'грубых ответа', 'грубых ответов')}` : 'грубых ответов нет'}</small></span></li>
         </ul>
       </section>
       <div className="tools">
-        <Looks value={look} pick={setLook} options={[{ id: 'goods', title: 'Чего не хватило', icon: PackageX }, { id: 'people', title: 'Люди и аптеки', icon: Users }, { id: 'talks', title: 'Разговоры', icon: MessagesSquare }]} />
+        <Looks value={look} pick={setLook} options={[{ id: 'finds', title: 'Находки', icon: Lightbulb }, { id: 'goods', title: 'Чего нет', icon: PackageX }, { id: 'people', title: 'Люди', icon: Users }, { id: 'talks', title: 'Разговоры', icon: MessagesSquare }]} />
       </div>
-      {look === 'goods' ? <Goods wanted={wanted} of={heard.length} /> : look === 'people' ? <People heard={heard} view={view} /> : <Talks list={talksIn(places)} />}
+      {look === 'finds' ? <Finds list={finds} /> : look === 'goods' ? <Goods wanted={wanted} of={heard.length} /> : look === 'people' ? <People heard={heard} view={view} /> : <Talks list={talksIn(places)} />}
     </>
   )
 }

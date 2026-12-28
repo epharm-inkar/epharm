@@ -1,5 +1,5 @@
 // «Показ с примерами»: an administrator shows the cabinet as it will be once everything is connected. The parts without a source
-// yet (complaints, reviews, tasks, saved sales, listening, profit, shelves) are filled with made-up data, each marked as such.
+// yet (complaints, reviews, tasks, saved sales, listening, shelves) are filled with made-up data, each marked as such.
 // Nothing done to an example reaches the server; people who are not administrators never see one.
 
 import { useSyncExternalStore } from 'react'

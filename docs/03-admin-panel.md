@@ -948,7 +948,7 @@ Errors use a safe status allowlist and never echo Axios request bodies or server
 Every page has the «?» window (`help.tsx`), several looks (`parts.tsx`: table, bars, board; `team.tsx`: tree) and keeps the look,
 the sorting and the search in the address.
 **The show** (`show.ts`, `example/`). An administrator sees, by default, the parts whose data does not come yet filled with
-made-up data: complaints, 2GIS review texts, tasks, saved sales, «Прослушка», «Прибыльность», «Мерч» and a WhatsApp chat. Every
+made-up data: complaints, 2GIS review texts, tasks, saved sales, «Прослушка», «Мерч» and a WhatsApp chat. Every
 such place carries the chip «пример». The examples are computed in the browser from the pharmacies on the screen, the same for a
 pharmacy everywhere; actions on them stay in the browser and never reach the server. The switch «Показ с примерами» in the menu
 turns them off; managers and division heads never get them (`useShow` asks for `me.admin`). Who deals with a complaint is in
