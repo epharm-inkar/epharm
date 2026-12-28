@@ -177,6 +177,9 @@ export function ProductPage({ view }: { view: View }) {
   const stopped = of('stopped')
   const missing = of('missing')
   const empty = stopped.filter((p) => p.stock <= 0).length
+  const lostOn = (list: ProductRow[]) => list.reduce((sum, p) => sum + p.lost, 0)
+  // The list of products counts only those who stopped, so the big figure here is the same one.
+  const lost = lostOn(stopped.length ? stopped : missing)
   const rows = show === 'all' ? d.pharmacies : of(show)
   // Where nothing was sold, «usually» is the loss itself and «this week» is zero: those two columns would only repeat it.
   const idle = show === 'stopped' || show === 'missing'
@@ -204,7 +207,8 @@ export function ProductPage({ view }: { view: View }) {
             </>
           ) : missing.length ? <p className="say">{missing.length} {plural(missing.length, 'аптека не продаёт', 'аптеки не продают', 'аптек не продают')} этот товар, хотя он есть в большинстве аптек сети.</p>
             : <p className="say">Продаётся как обычно, потерь нет.</p>}
-          {d.lost > 0 && <p className="big"><span className="muted">Теряем за неделю примерно</span><b className="num bad">{money(d.lost)}</b></p>}
+          {lost > 0 && <p className="big"><span className="muted">Теряем за неделю примерно</span><b className="num bad">{money(lost)}</b></p>}
+          {stopped.length > 0 && missing.length > 0 && <p>Ещё {missing.length} {plural(missing.length, 'аптека не продавала', 'аптеки не продавали', 'аптек не продавали')} его месяц, это примерно {money(lostOn(missing))} в неделю.</p>}
         </div>
         <Columns note="Продажи по неделям, наведите на столбик" cols={d.weeks.map((w) => ({ key: w.from, label: day(w.from).replace(/\u00a0(...).*/, ' $1'), value: w.amount, tip: `${period(w.from, w.to)}: ${money(w.amount)}` }))} />
       </section>

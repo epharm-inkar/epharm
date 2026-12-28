@@ -1591,6 +1591,9 @@ public API leaves it out. New versions of both tables are loaded on the server: 
   pharmacy sold in each of the three weeks before and not once in the last one, at its own previous weekly average; *missing* is
   a core product not sold there in four weeks, at a quarter of the four-week median of the pharmacies that do sell it. `empty`
   says how many have nothing on the shelf. It is an estimate: some customers took a substitute.
+- **Load** (`KabinetGate`): the overview, the losses, the report and a product are counted at most three at a time, the shared
+  part once, and whoever waits holds no database connection. `KabinetWarmup` repeats the first page every 5 minutes.
+- **Names** (`KabinetStaff.shownName`): a card with an identity number in place of the name is shown as «Имя не указано».
 - **Saved sales** (`KabinetRescues`, `kabinet_rescues`): orders of a product missing on the shelf, taken by a pharmacist from
   another pharmacy of the network. The service of those orders posts each one and every change of its state to
   `POST /bridge/rescues`; only `paid` and `done` count, for the pharmacist and pharmacy where the customer asked.

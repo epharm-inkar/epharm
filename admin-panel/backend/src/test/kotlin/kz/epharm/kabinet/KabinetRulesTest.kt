@@ -1,5 +1,9 @@
 package kz.epharm.kabinet
 
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.time.Instant
 import java.time.LocalDate
 import kz.epharm.helper.HelperCore
@@ -141,5 +145,35 @@ class KabinetRulesTest {
         assertEquals(listOf("b"), ids(division, KabinetAudience(pharmacists = listOf("b", "c"))))
         assertEquals(listOf("a", "b"), ids(division, KabinetAudience(managers = listOf("Ким А."), pharmacists = listOf("b"))))
         assertEquals("Асель, № 1, Астана, Абая, 1", KabinetTasks.people(staff, places, division, KabinetAudience(pharmacies = listOf(1))).single().title)
+    }
+
+    @Test
+    fun `an identity number in place of a name is never shown`() {
+        listOf("000000000000", "Иванова 000000000000", "  ", "", null, "-").forEach { assertEquals(KabinetStaff.NAMELESS, KabinetStaff.shownName(it)) }
+        assertEquals("Ким Анна", KabinetStaff.shownName(" Ким Анна "))
+        assertEquals("Ким Анна 2", KabinetStaff.shownName("Ким Анна 2"))
+    }
+
+    @Test
+    fun `the shared part is counted once and only a few views are counted at a time`() {
+        val ready = AtomicBoolean(false)
+        val warmed = AtomicInteger()
+        val gate = KabinetGate({ ready.get() }) {
+            warmed.incrementAndGet()
+            Thread.sleep(50)
+            ready.set(true)
+        }
+        val now = AtomicInteger()
+        val most = AtomicInteger()
+        val pool = Executors.newFixedThreadPool(20)
+        val done = (1..20).map { n ->
+            pool.submit<Int> { gate.run("view$n") { most.accumulateAndGet(now.incrementAndGet(), ::maxOf); Thread.sleep(20); now.decrementAndGet(); n } }
+        }.map { it.get(20, TimeUnit.SECONDS) }
+        pool.shutdown()
+        assertEquals((1..20).toList(), done)
+        assertEquals(1, warmed.get())
+        assertTrue(most.get() in 1..KabinetGate.SLOTS)
+        runCatching { gate.run("view1") { error("no database") } }
+        assertEquals("free again", gate.run("view1") { "free again" })
     }
 }

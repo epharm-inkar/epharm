@@ -47,6 +47,7 @@ class KabinetController(
     private val products: KabinetProducts,
     private val pharmacists: KabinetPharmacists,
     private val rescues: KabinetRescues,
+    private val gate: KabinetGate,
 ) {
     @GetMapping("/me")
     fun me(@AuthenticationPrincipal who: AdminPrincipal?, @CookieValue(COOKIE, required = false) session: String?): KabinetMeDto {
@@ -75,25 +76,25 @@ class KabinetController(
     fun overview(
         @AuthenticationPrincipal who: AdminPrincipal?, @CookieValue(COOKIE, required = false) session: String?,
         @RequestParam(required = false) role: HelperRole?, @RequestParam(required = false) id: String?,
-    ): KabinetOverviewDto = overviews.overview(scope(who, session, role, id))
+    ): KabinetOverviewDto = scope(who, session, role, id).let { gate.run("overview|${it.key}") { overviews.overview(it) } }
 
     @GetMapping("/report")
     fun report(
         @AuthenticationPrincipal who: AdminPrincipal?, @CookieValue(COOKIE, required = false) session: String?,
         @RequestParam(required = false) role: HelperRole?, @RequestParam(required = false) id: String?, @RequestParam(defaultValue = "7") days: Int,
-    ): HelperReportDto = scope(who, session, role, id).let { reports.report(it.dto.role, it.dto.id, days) }
+    ): HelperReportDto = scope(who, session, role, id).let { gate.run("report|${it.key}|$days") { reports.report(it.dto.role, it.dto.id, days) } }
 
     @GetMapping("/products/{product}")
     fun product(
         @AuthenticationPrincipal who: AdminPrincipal?, @CookieValue(COOKIE, required = false) session: String?, @PathVariable product: Int,
         @RequestParam(required = false) role: HelperRole?, @RequestParam(required = false) id: String?,
-    ): KabinetProductDto = products.product(scope(who, session, role, id), product)
+    ): KabinetProductDto = scope(who, session, role, id).let { gate.run("product|$product") { products.product(it, product) } }
 
     @GetMapping("/losses")
     fun losses(
         @AuthenticationPrincipal who: AdminPrincipal?, @CookieValue(COOKIE, required = false) session: String?,
         @RequestParam(required = false) role: HelperRole?, @RequestParam(required = false) id: String?,
-    ): KabinetLossesDto = losses.of(scope(who, session, role, id))
+    ): KabinetLossesDto = scope(who, session, role, id).let { gate.run("losses|${it.key}") { losses.of(it) } }
         ?: throw AppException(ErrorCode.NOT_FOUND, "Продажи Стандарт-Н ещё не загружены", HttpStatus.NOT_FOUND)
 
     @GetMapping("/pharmacists")

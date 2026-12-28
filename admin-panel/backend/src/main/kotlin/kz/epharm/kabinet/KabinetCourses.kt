@@ -43,7 +43,7 @@ class KabinetCourses(private val jdbc: JdbcTemplate) {
                 personId = rs.getString("person_id"),
                 programId = rs.getString("program_id"),
                 program = rs.getString("program"),
-                person = rs.getString("person").trim(),
+                person = KabinetStaff.shownName(rs.getString("person")),
                 profileId = rs.getLong("profile_id"),
                 passed = rs.getBoolean("passed"),
                 started = rs.getBoolean("started"),

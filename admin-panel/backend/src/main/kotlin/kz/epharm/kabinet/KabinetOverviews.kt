@@ -115,19 +115,20 @@ class KabinetOverviews(
     }
 }
 
-/** Counts the first page of the network ahead of the first visitor: after a restart it took up to a minute. */
+/** Counts the first page of the network ahead of the first visitor: after a restart or a new read of the stock it took up to a minute. */
 @Component
 class KabinetWarmup(
     private val overviews: KabinetOverviews,
     private val reports: HelperReports,
+    private val gate: KabinetGate,
     @org.springframework.beans.factory.annotation.Value("\${app.kabinet.jobs-enabled:true}") private val enabled: Boolean,
 ) {
     private val log = org.slf4j.LoggerFactory.getLogger(javaClass)
 
-    @org.springframework.scheduling.annotation.Scheduled(initialDelayString = "PT90S", fixedDelayString = "PT30M")
+    @org.springframework.scheduling.annotation.Scheduled(initialDelayString = "PT90S", fixedDelayString = "PT5M")
     fun warm() {
         if (!enabled) return
-        runCatching { overviews.overview(reports.scope(kz.epharm.helper.HelperRole.director, null)) }
+        runCatching { reports.scope(kz.epharm.helper.HelperRole.director, null).let { gate.run("overview|${it.key}") { overviews.overview(it) } } }
             .onFailure { log.warn("kabinet: warm-up failed: {}", it.message) }
     }
 }
