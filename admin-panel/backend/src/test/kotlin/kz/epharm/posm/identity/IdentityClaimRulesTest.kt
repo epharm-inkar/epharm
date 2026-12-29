@@ -13,6 +13,18 @@ import org.junit.jupiter.params.provider.ValueSource
 
 /** What a pharmacist may type about themselves: synthetic IINs and names only. */
 class IdentityClaimRulesTest {
+    // ── the same person ─────────────────────────────────────────────────────
+
+    @Test fun `the directory name is the same person by surname, given name and patronymic, case and ё aside`() {
+        assertTrue(IdentityClaimRules.isSamePerson("Касымова Алёна Болатовна", "КАСЫМОВА  Алена Болатовна"))
+        assertTrue(IdentityClaimRules.isSamePerson("Касымова Алёна Болатовна", "Касымова Алена"))
+        assertTrue(IdentityClaimRules.isSamePerson("Касымова Алёна", "Касымова Алена Болатовна"))
+        assertFalse(IdentityClaimRules.isSamePerson("Касымова Алёна Болатовна", "Касымова Алена Ермековна"))
+        assertFalse(IdentityClaimRules.isSamePerson("Касымова Алёна Болатовна", "Касымова Айгерим Болатовна"))
+        assertFalse(IdentityClaimRules.isSamePerson("Касымова Алёна Болатовна", "Касымова"))
+        assertFalse(IdentityClaimRules.isSamePerson("Касымова Алёна Болатовна", null))
+    }
+
     // ── IIN ─────────────────────────────────────────────────────────────────
 
     @ParameterizedTest

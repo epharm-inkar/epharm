@@ -148,7 +148,7 @@ class IdentityClaimAutoConfirmIntegrationTest {
         assertEquals(0, count("posm_pharmacist_mappings WHERE pharmacy_id = ?", pharmacy))
     }
 
-    @Test fun `an IIN the Standard-N directory holds for another user waits for HQ`() {
+    @Test fun `an IIN the Standard-N directory holds under another name waits for HQ`() {
         jdbc.update(
             """INSERT INTO standardn_pharmacist_directory(directory_key,source_profile_id,source_user_id,iin,full_name,source_status,profile_name)
                VALUES ('7201:44', 7201, 44, ?, 'Другой Человек Иванович', 0, 'Synthetic')""",
@@ -156,6 +156,29 @@ class IdentityClaimAutoConfirmIntegrationTest {
         )
         assertEquals("pending", submission.tillSubmit(device, idRequest()).state)
         assertEquals(0, count("pharmacists WHERE iin = ?", iinA))
+    }
+
+    @Test fun `an IIN the directory holds under the same name at another pharmacy is taken at once`() {
+        directoryRow(profile = 7202, user = 44, name = "БУЗУРБАЕВА Лаура")
+        assertEquals("known", submission.tillSubmit(device, idRequest()).state)
+        assertEquals(nameA, jdbc.queryForObject("SELECT name FROM pharmacists WHERE iin = ?", String::class.java, iinA))
+        assertEquals("confirmed", claimStatus("18"))
+        assertEquals(1, count("posm_pharmacist_mappings WHERE pharmacy_id = ? AND external_user_id = '18' AND active", pharmacy))
+    }
+
+    @Test fun `one other name among the directory names of the IIN is enough to wait for HQ`() {
+        directoryRow(profile = 7202, user = 44, name = nameA)
+        directoryRow(profile = 7203, user = 45, name = "Другой Человек Иванович")
+        assertEquals("pending", submission.tillSubmit(device, idRequest()).state)
+        assertEquals(0, count("pharmacists WHERE iin = ?", iinA))
+    }
+
+    private fun directoryRow(profile: Int, user: Int, name: String) {
+        jdbc.update(
+            """INSERT INTO standardn_pharmacist_directory(directory_key,source_profile_id,source_user_id,iin,full_name,source_status,profile_name)
+               VALUES (?, ?, ?, ?, ?, 0, 'Synthetic')""",
+            "$profile:$user", profile, user, iinA, name,
+        )
     }
 
     @Test fun `an IIN another open claim names waits for HQ, both stay open`() {

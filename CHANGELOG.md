@@ -55,6 +55,9 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Changed
 
+- «ИИН указали сами»: a claim whose IIN the Standard-N directory holds under the same name is taken at once. Such a claim (a
+  pharmacist Standard-N knows only at another pharmacy) waited for HQ, and the HQ window left the menu on 21.12, so it waited for
+  nobody: 11 days for a pharmacist in Astana. Another name for the IIN still stops it. INK-817 (owner, 29.12.2026).
 - The cabinet's home puts an unfinished course due within 14 days first, with one large card and days left; the rest,
   overdue ones included, follow. On a phone the courses come before the balance. INK-681.
 - «Аналитика» loads faster: tips are counted in SQL (was up to 21.8 s), coverage reads daily sums (was up to 35.5 s), the

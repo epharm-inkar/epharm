@@ -5,6 +5,7 @@ import kz.epharm.shared.error.AppException
 import kz.epharm.shared.error.ErrorCode
 import org.springframework.http.HttpStatus
 import java.text.Normalizer
+import java.util.Locale
 
 /**
  * What a pharmacist may type about themselves (owner, 26.11.2026) and the statuses of such a claim. Pure: no
@@ -51,6 +52,21 @@ object IdentityClaimRules {
 
     /** A card name of fewer than two words (a surname alone, a nickname) is the case the cabinet lets a person fix. */
     fun isIncompleteName(name: String?): Boolean = wordCount(name) < 2
+
+    /**
+     * The Standard-N directory's [known] name of an IIN is the person who typed [typed]: the same surname and given name,
+     * and the same patronymic when both have one. Case and ё/е do not count. A directory name of one word proves nothing.
+     */
+    fun isSamePerson(typed: String?, known: String?): Boolean {
+        val a = nameWords(typed)
+        val b = nameWords(known)
+        if (a.size < 2 || b.size < 2) return false
+        val compared = minOf(a.size, b.size)
+        return a.take(compared) == b.take(compared)
+    }
+
+    private fun nameWords(raw: String?): List<String> =
+        normalizeName(raw).lowercase(Locale.ROOT).replace('ё', 'е').split(' ').filter { it.isNotEmpty() }
 
     /** Why [raw] is not a full name, or null when it is one. */
     fun fullNameProblem(raw: String?): String? {
