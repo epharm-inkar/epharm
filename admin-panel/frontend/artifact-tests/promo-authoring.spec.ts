@@ -27,7 +27,8 @@ test('built artifact opens the trigger-first modal with all four trigger kinds',
   }
   await expect(dialog.getByPlaceholder(/Поиск товара/)).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: /Создать черновик/ })).toBeDisabled()
-  const scripts = await page.locator('script[src]').evaluateAll((nodes) => nodes.map((node) => (node as HTMLScriptElement).src))
+  // old-browser.js is the one plain file: it speaks to browsers that cannot run the bundles.
+  const scripts = await page.locator('script[src]:not([src="/old-browser.js"])').evaluateAll((nodes) => nodes.map((node) => (node as HTMLScriptElement).src))
   expect(scripts.length).toBeGreaterThan(0)
   expect(scripts.every((src) => /\/assets\/[^/]+-[\w-]+\.js$/.test(new URL(src).pathname))).toBe(true)
 })
