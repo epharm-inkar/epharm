@@ -61,8 +61,10 @@ class IdentityClaimAdminService(
 
     /**
      * A till claim is taken at once, without HQ (owner, 26.11.2026: «Автоматизируй это»), when nothing in it needs a
-     * person to look: no card holds the IIN, no other open claim names it, the Standard-N directory does not know it,
-     * HQ never rejected this person or this IIN, and the pharmacy is active. Everything else waits for HQ as before.
+     * person to look: no card holds the IIN, no other open claim names it, the Standard-N directory does not know it or
+     * knows it under the same name (owner, 29.12.2026: «здесь человек не нужен», the claim of someone Standard-N has at
+     * another pharmacy waited 11 days), HQ never rejected this person or this IIN, and the pharmacy is active.
+     * Everything else waits for HQ as before.
      * Returns the card, or null when the claim stays open. It refuses by returning null, never by throwing, so the
      * till's transaction that called it is not spoiled.
      */
@@ -77,7 +79,8 @@ class IdentityClaimAdminService(
             .singleOrNull() == true
         if (!pharmacyActive) return null
         if (pharmacists.findByIin(claim.iin) != null) return null
-        if (store.directoryNamesOf(claim.iin).isNotEmpty() || directory.find(pharmacyId, userId) != null) return null
+        if (directory.find(pharmacyId, userId) != null) return null
+        if (store.directoryNamesOf(claim.iin).any { !IdentityClaimRules.isSamePerson(claim.fullName, it) }) return null
         if (store.otherOpenWithIin(claim.iin, claim.id) || store.rejectedBefore(pharmacyId, userId, claim.iin)) return null
         if (mappings.findByPharmacyIdAndExternalUserId(pharmacyId, userId)?.active == true) return null
         confirmPerson(claim, actorId = null, reason = IdentityClaimRules.AUTO_CONFIRMED)
