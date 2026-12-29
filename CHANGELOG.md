@@ -79,6 +79,8 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Fixed
 
+- The cabinet opened from a till with an old Windows 10 (Edge of 2017, Кызылжарская 19) says that the browser is too old and how
+  to get in from the phone or in Chrome, instead of a white page. 21 of 325 tills have such a Windows. INK-817.
 - The cabinet's home on a till: «Начать курс» fits the first screen again (it was 160-430 px below it at 1024-1366 px wide),
   the New Year greeting is a low strip, snow and lights rest after 12 seconds on a computer. INK-681.
 
