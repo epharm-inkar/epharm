@@ -134,6 +134,9 @@ class SecurityConfig(
                         // The cabinet of division heads and managers (INK-861): KabinetAccess checks every call itself (an admin
                         // token or the person's own session); /t/ is opened by an unguessable link, /bridge/ by its key.
                         "/api/kabinet/**",
+                        // The cabinet of a course's owner (INK-942): CoursePartnerController checks the owner's own session on
+                        // every call; a token of the console or of a pharmacist opens nothing here, and theirs opens nothing there.
+                        "/api/partner/**",
                     ).permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/admin/auth/password").hasAnyRole(*ADMIN_ROLES)
                     // Профиль и logout нужны любой роли HQ-консоли.

@@ -1,5 +1,55 @@
 [
   {
+    "api": "GET /api/admin/training/partners",
+    "permission": {
+      "module": "training",
+      "subsection": "programs",
+      "action": "edit",
+      "kind": "ORDINARY"
+    },
+    "mode": "ALL_ONLY"
+  },
+  {
+    "api": "POST /api/admin/training/partners",
+    "permission": {
+      "module": "training",
+      "subsection": "programs",
+      "action": "edit",
+      "kind": "ORDINARY"
+    },
+    "mode": "ALL_ONLY"
+  },
+  {
+    "api": "POST /api/admin/training/partners/{id}/password",
+    "permission": {
+      "module": "training",
+      "subsection": "programs",
+      "action": "edit",
+      "kind": "ORDINARY"
+    },
+    "mode": "ALL_ONLY"
+  },
+  {
+    "api": "PUT /api/admin/training/partners/{id}/programs/{programId}",
+    "permission": {
+      "module": "training",
+      "subsection": "programs",
+      "action": "edit",
+      "kind": "ORDINARY"
+    },
+    "mode": "ALL_ONLY"
+  },
+  {
+    "api": "DELETE /api/admin/training/partners/{id}/programs/{programId}",
+    "permission": {
+      "module": "training",
+      "subsection": "programs",
+      "action": "edit",
+      "kind": "ORDINARY"
+    },
+    "mode": "ALL_ONLY"
+  },
+  {
     "api": "DELETE /api/admin/ai-exam/questions/{id}",
     "permission": {
       "module": "training",

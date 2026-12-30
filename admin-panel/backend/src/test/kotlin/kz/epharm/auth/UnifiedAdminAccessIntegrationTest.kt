@@ -369,8 +369,9 @@ class UnifiedAdminAccessIntegrationTest {
         // the three routes of «ИИН указали сами» (identity claims, 26.11.2026), NOT_READY like the seller mappings; 288 with
         // the four routes of «Сейчас за кассой» and of the course and people choice for notices (26.11.2026), NOT_READY too;
         // 289 with GET /api/admin/training/exports/progress.xlsx (readable training progress, 17.12.2026);
-        // 291 with the preview and the file of «Отчёты» in the training section (INK-705, 22.12.2026).
-        assertThat(catalog.routes).hasSize(291)
+        // 291 with the preview and the file of «Отчёты» in the training section (INK-705, 22.12.2026);
+        // 296 with the five routes of course owners' accesses («Доступ клиенту», INK-942, 30.12.2026).
+        assertThat(catalog.routes).hasSize(296)
         val premiumRoutes = catalog.routes.filter { it.permission.subsection == "sales_premium" }
         assertThat(premiumRoutes.map { it.api }).containsExactlyInAnyOrder(
             "POST /api/admin/finance/sales-premium/import",
