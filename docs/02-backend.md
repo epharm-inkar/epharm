@@ -1604,3 +1604,17 @@ public API leaves it out. New versions of both tables are loaded on the server: 
 - **WhatsApp**: the service lives beside the site's bot (repository aptekasosklada-instagram-bot, `whatsapp/`) and asks
   `/api/kabinet/bridge/{state,next,done}`; the bot posts complaints to `/bridge/complaints`. Both show `KABINET_BRIDGE_KEY`
   (at least 24 characters; empty answers nobody). Messages go from 09:00 to 20:00, 3 a day to a person (urgent ones besides), 200 a day.
+
+## The cabinet of a course's owner (INK-942)
+
+`kz.epharm.training.partner`, tables `course_partners`, `course_partner_programs`, `course_partner_sessions` (V154).
+
+- `/api/partner/{login,logout,me}`, `/api/partner/courses/{id}/{report,report.xlsx,content}`: `permitAll` in `SecurityConfig`,
+  every call checks the owner's own session (`CoursePartnerAccounts.viewer`): a random token, SHA-256 in the database, 30 days.
+  It is not a JWT, so the console and the pharmacist's cabinet do not know it, and their tokens open nothing here. Another
+  owner's course answers 404. Tries of the password: 10 per address and 20 per login in 15 minutes.
+- `/api/admin/training/partners/**` (`training.programs.edit`, SYSTEM_ADMIN and TRAINING_MANAGER): create, new password, open and
+  close a course. The password is returned once; a new one and closing the last course end the sessions. Each step is in
+  `training_audit_log` (`course_partner`).
+- `CoursePartnerReports`: the people of `PeopleReportReader` (one row per person, no test cards), counted by day of Almaty, city,
+  pharmacy and lesson, kept for 45 seconds. Names, phones and IIN are never in the answer.

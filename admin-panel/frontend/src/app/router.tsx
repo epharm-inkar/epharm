@@ -42,6 +42,8 @@ const StaffAccess = lazy(() => import('@/features/merch/StaffAccessPage'))
 const AdminStaffAccess = lazy(() => import('@/features/merch/AdminStaffAccessPage'))
 const MerchPortal = lazy(() => import('@/features/merch/MerchPortalPage'))
 const ProducerLogin = lazy(() => import('@/features/merch/ProducerLoginPage'))
+const Partner = lazy(() => import('@/features/partner/PartnerPage'))
+const PartnerDemo = lazy(() => import('@/features/partner/PartnerDemoPage'))
 const Producer = lazy(() => import('@/features/merch/ProducerPage'))
 
 function PageFallback() {
@@ -80,6 +82,9 @@ export function AppRouter() {
       <Route path="/staff" element={publicPortal(<StaffAccess />)} />
       <Route path="/merch/staff" element={publicPortal(<StaffAccess />)} />
       <Route path="/merch/portal" element={publicPortal(<MerchPortal />)} />
+      {/* The owner of a course watches its results (INK-942); a realm of its own, outside the console. */}
+      <Route path="/partner" element={publicPortal(<Partner />)} />
+      <Route path="/partner/demo" element={publicPortal(<PartnerDemo />)} />
       <Route path="/producer" element={publicPortal(<Producer />)} />
       <Route path="/learn" element={withSuspense(<LearnerTraining />)} />
       <Route path="/learn/enter" element={withSuspense(<LearnerOneTimeEntry />)} />

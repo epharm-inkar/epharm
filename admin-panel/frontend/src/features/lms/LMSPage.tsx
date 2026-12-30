@@ -24,6 +24,7 @@ import { CourseEditorDrawer } from './CourseEditorDrawer'
 import { CertificateEditorModal } from './CertificateEditorModal'
 import { CreateCourseModal, ImportCourseModal } from './CourseModals'
 import { CourseCards } from './CourseCards'
+import { PartnerAccessModal } from './access/PartnerAccessModal'
 import { CertificatesSearch } from './CertificatesSearch'
 
 /**
@@ -61,6 +62,7 @@ export default function LMSPage() {
   const [settingsTarget, setSettingsTarget] = useState<TrainingProgramDto | null>(null)
   const [openCourseId, setOpenCourseId] = useState<string | null>(null)
   const [assignTarget, setAssignTarget] = useState<TrainingProgramDto | null>(null)
+  const [accessTarget, setAccessTarget] = useState<TrainingProgramDto | null>(null)
   const [certificateEditorOpen, setCertificateEditorOpen] = useState(false)
 
   const dashboardQuery = useTrainingDashboard()
@@ -173,6 +175,8 @@ export default function LMSPage() {
           onOpenToPharmacists={(course) => setOpenCourseId(course.id)}
           onAssign={setAssignTarget}
           onOpenReport={openReport}
+          canGiveAccess={editProgram}
+          onGiveAccess={setAccessTarget}
         />
       ) : tab === 'reports' ? (
         <TrainingReport
@@ -209,6 +213,13 @@ export default function LMSPage() {
           canPublish={publishProgram}
           canConfigureBonus={allow('programs.configure_bonus', true)}
           canUpload={allow('programs.upload', true)}
+        />
+      )}
+      {accessTarget && editProgram && (
+        <PartnerAccessModal
+          key={`access-${accessTarget.id}`}
+          program={accessTarget}
+          onClose={() => setAccessTarget(null)}
         />
       )}
       {assignTarget && assignTraining && (

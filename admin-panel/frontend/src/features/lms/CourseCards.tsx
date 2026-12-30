@@ -93,6 +93,8 @@ export interface CourseCardsProps {
   onOpenToPharmacists: (course: CourseDto) => void
   onAssign: (program: TrainingProgramDto) => void
   onOpenReport: (program: TrainingProgramDto) => void
+  canGiveAccess: boolean
+  onGiveAccess: (program: TrainingProgramDto) => void
 }
 
 export function CourseCards({
@@ -108,6 +110,8 @@ export function CourseCards({
   onOpenToPharmacists,
   onAssign,
   onOpenReport,
+  canGiveAccess,
+  onGiveAccess,
 }: CourseCardsProps) {
   const [showArchive, setShowArchive] = useState(false)
   const models = useMemo(
@@ -146,6 +150,8 @@ export function CourseCards({
               onOpenToPharmacists={onOpenToPharmacists}
               onAssign={onAssign}
               onOpenReport={onOpenReport}
+              canGiveAccess={canGiveAccess}
+              onGiveAccess={onGiveAccess}
             />
           ))}
         </ul>
@@ -173,6 +179,8 @@ function CourseCard({
   onOpenToPharmacists,
   onAssign,
   onOpenReport,
+  canGiveAccess,
+  onGiveAccess,
 }: { model: CourseCardModel } & Omit<
   CourseCardsProps,
   'courses' | 'programs' | 'certificates' | 'loading'
@@ -247,6 +255,11 @@ function CourseCard({
         {program && program.status === 'published' && canAssign && (
           <Button size="sm" variant="outline" onClick={() => onAssign(program)}>
             Назначить
+          </Button>
+        )}
+        {program && canGiveAccess && (
+          <Button size="sm" variant="outline" onClick={() => onGiveAccess(program)}>
+            Доступ клиенту
           </Button>
         )}
         {!program && course.status !== 'archived' && canOpenToPharmacists && (

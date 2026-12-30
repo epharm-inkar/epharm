@@ -17,15 +17,21 @@ const COURSE_SCREEN = 'course'
 export default function CoursePreview({
   course,
   loading = false,
+  lessonId: controlled,
+  onLessonChange,
 }: {
   course: CourseDto
   loading?: boolean
+  /** The open lesson when the page around the phone also chooses it (null: the course screen). */
+  lessonId?: string | null
+  onLessonChange?: (lessonId: string | null) => void
 }) {
   const lessons = useMemo(
     () => [...(course.lessonItems ?? [])].sort((a, b) => a.order - b.order),
     [course.lessonItems],
   )
-  const [chosen, setChosen] = useState<string | null>(null)
+  const [own, setOwn] = useState<string | null>(null)
+  const chosen = controlled === undefined ? own : controlled
   // A lesson deleted while the preview is open falls back to the course screen.
   const lessonId = chosen && lessons.some((lesson) => lesson.id === chosen) ? chosen : null
 
@@ -45,7 +51,10 @@ export default function CoursePreview({
   // as the buttons inside the phone.
   const steps: Array<string | null> = [null, ...lessons.map((lesson) => lesson.id)]
   const position = steps.indexOf(lessonId)
-  const go = (next: string | null) => setChosen(next)
+  const go = (next: string | null) => {
+    setOwn(next)
+    onLessonChange?.(next)
+  }
 
   return (
     <div className="flex flex-col gap-4" data-testid="course-preview">
