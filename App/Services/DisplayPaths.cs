@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -139,6 +140,17 @@ namespace CustomerDisplay.Services
                 return true;
             }
             return false;
+        }
+
+        /// <summary>Models of all connected monitors, used or not, written as MONITOR\\CHR7511\\.</summary>
+        public static IReadOnlyList<string> ConnectedPanels()
+        {
+            byte[] paths;
+            uint topology;
+            var panels = new List<string>();
+            if (!Query(AllPaths, out paths, out topology)) return panels;
+            foreach (var target in Connected(paths)) panels.Add("MONITOR\\" + NameOf(target).Split(' ').Last() + "\\");
+            return panels;
         }
 
         private static string NameOf(Target target)

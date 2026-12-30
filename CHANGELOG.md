@@ -11,6 +11,9 @@ All notable production changes to Epharm are recorded here. The format follows
   table «По дивизионерам и МАС», and a click opens a division into its managers and a manager into the pharmacies; the
   filters stand on top, columns and sheets open on request. «Продажи», «Замены по подсказкам» and «Отчёт по фармацевтам»
   add up by МАС too; the Excel of the latter has both sheets. INK-741 (owner).
+- Till 1.1.14: an all-in-one till gives the customer screen back by itself when Win+P has it off or repeating the work screen:
+  three minutes later, never with a receipt open, twice a day at most. Курмангазы 3 was switched on from afar on 27.12.2026 and
+  was off again by 30.12, Серкебаева 146 went to «Повторяющийся» overnight. INK-738 (owner).
 - Till 1.1.13: `second_screen` brings the pharmacist's windows back to her screen. On Титова 33б and Засядко 54 Windows made the
   customer screen the main one for a second and carried Стандарт-Н there; the clips then covered the work screen until a reboot
   (28.12.2026). If the register does not come back, the layout is undone, and the clips never go to the work panel of an all-in-one
