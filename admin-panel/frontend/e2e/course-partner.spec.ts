@@ -1,12 +1,36 @@
 // The whole way of a course owner's access (INK-942) on the real server: HQ gives a login, the client signs in on a phone and on
 // a computer and sees their course and nothing else, HQ closes the access.
-import { ACCOUNTS, BACKEND_URL, expect, test } from './fixtures'
+import type { APIRequestContext } from '@playwright/test'
+import { ACCOUNTS, BACKEND_URL, expect, getBearer, test } from './fixtures'
 
-// The permanent introduction course comes with a migration (V138), so every database has it.
-const COURSE = 'Как работает ePharm'
+const COURSE = 'Курс клиента'
+
+/** A published course with two lessons, open to pharmacists by a program of the same name. */
+async function addCourse(request: APIRequestContext, title: string): Promise<string> {
+  const headers = { Authorization: await getBearer(request, ACCOUNTS.lms) }
+  const send = async (method: 'post' | 'patch', path: string, data: object) => {
+    const response = await request[method](`${BACKEND_URL}/api/admin/${path}`, { headers, data })
+    expect(response.ok(), await response.text()).toBe(true)
+    return (await response.json()) as { id: string }
+  }
+  const course = await send('post', 'lms/courses', { title })
+  await send('post', `lms/courses/${course.id}/lessons`, { title: 'Первый урок', content: 'Текст первого урока', durationMin: 3 })
+  await send('post', `lms/courses/${course.id}/lessons`, { title: 'Второй урок', content: 'Текст второго урока', durationMin: 4 })
+  await send('patch', `lms/courses/${course.id}`, { status: 'published' })
+  const program = await send('post', 'training/programs', {
+    name: title,
+    allowedFormats: ['online'],
+    status: 'published',
+    onlineCourseId: course.id,
+    stages: [{ key: 'online_course', type: 'online_course', title, order: 0 }],
+  })
+  return program.id
+}
 
 test('владелец курса входит по выданному логину и видит только свой курс', async ({ freshPage, browser, request }, info) => {
   test.setTimeout(90_000)
+  await addCourse(request, COURSE)
+  const foreign = await addCourse(request, 'Чужой курс')
   await freshPage.goto('/login')
   await freshPage.getByLabel(/Email/i).fill(ACCOUNTS.lms.email)
   await freshPage.getByLabel(/Пароль/i).fill(ACCOUNTS.lms.password)
@@ -48,6 +72,8 @@ test('владелец курса входит по выданному логи�
 
     await client.getByRole('button', { name: 'Курс', exact: true }).click()
     await expect(client.getByRole('heading', { name: 'Из чего состоит курс' })).toBeVisible()
+    await client.getByRole('button', { name: /Второй урок/ }).first().click()
+    await expect(client.frameLocator('iframe').getByText('Текст второго урока')).toBeVisible()
     await expect(client.getByTestId('phone-frame')).toBeVisible()
     await client.screenshot({ path: info.outputPath(`${name}-course.png`), fullPage: true })
     expect(await client.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
@@ -57,7 +83,7 @@ test('владелец курса входит по выданному логи�
     const headers = { Authorization: `Bearer ${token}` }
     for (const path of ['/api/admin/lms/courses', '/api/admin/training/partners', '/api/mobile/training/assignments'])
       expect((await request.get(`${BACKEND_URL}${path}`, { headers })).status()).toBe(401)
-    const foreign = '00000000-0000-4000-8000-000000000942'
+    await expect(client.getByText('Чужой курс')).toHaveCount(0)
     expect((await request.get(`${BACKEND_URL}/api/partner/courses/${foreign}/report`, { headers })).status()).toBe(404)
     await client.goto('/lms')
     await expect(client).toHaveURL(/\/login$/)
