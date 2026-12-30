@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -32,6 +33,7 @@ public partial class MainWindow
     private static readonly TimeSpan LampSettle = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan LampPause = TimeSpan.FromSeconds(3);
     private readonly LampSwitch _lamp = new();
+    private readonly SecondScreenReturn _screenReturn = new(SecondScreenReturn.DefaultPath);
 
     private void StartCustomerScreenGuard()
     {
@@ -88,7 +90,7 @@ public partial class MainWindow
         if (Screen.AllScreens.Length < 2)
         {
             _secondScreenTicks = 0;
-            if (_customerHidden) return;
+            if (_customerHidden) { ReturnSecondScreen(); return; }
             // Windows moves the window to the pharmacist's monitor, over Стандарт-Н: hide it at once.
             ApplyScreenMode();
             _mediaPlayer?.SetPause(true);
@@ -96,6 +98,7 @@ public partial class MainWindow
             return;
         }
 
+        _screenReturn.SeenOn();
         if (_customerHidden)
         {
             // Two ticks in a row: a monitor flickers in the list while Windows changes the layout.
@@ -115,6 +118,28 @@ public partial class MainWindow
         LightCustomerScreen();
         FillCustomerScreen();
         KeepClipsOnTop();
+    }
+
+    /// <summary>
+    /// The customer screen is there, but Win+P has it off or repeating the work screen: the till does what HQ's
+    /// «second_screen» does, by itself. See <see cref="SecondScreenReturn"/> for when.
+    /// </summary>
+    private async void ReturnSecondScreen()
+    {
+        if (!_screenReturn.IsDue(DateTime.UtcNow, ReceiptItems.Count > 0 || _standardNDocumentId.HasValue)) return;
+        // HQ's command may be changing the same screens, and it must not start in the middle of this one.
+        if (Interlocked.Exchange(ref _commandRunning, 1) == 1) return;
+        try
+        {
+            var repeated = DisplayPaths.IsRepeated();
+            var fits = SecondScreenReturn.IsAllInOne(DisplayPaths.ConnectedPanels()) && (repeated || DisplayPaths.SecondIsOff() == true);
+            if (!_screenReturn.Begin(DateTime.UtcNow, fits) || !fits) return;
+            var error = await SwitchSecondScreenOnAsync(repeated);
+            Log("Экран покупателя был " + (repeated ? "в режиме «Повторяющийся»" : "выключен в Windows") + ", касса включает его сама: " +
+                (error ?? "готово") + ".");
+        }
+        catch (Exception failure) { Log("Экран покупателя: включить самой кассе не удалось: " + failure.Message); }
+        finally { Interlocked.Exchange(ref _commandRunning, 0); }
     }
 
     /// <summary>
@@ -240,7 +265,10 @@ public partial class MainWindow
         if (_registerMoves++ < MaxRegisterMoves)
             Log($"Касса на экране покупателя {register.DeviceName}: возвращаем на рабочий {main.DeviceName}, окон {CashierPlace.MoveBack(AreaOf(register), AreaOf(main))}.");
         else if (_registerMoves == MaxRegisterMoves + 1)
+        {
+            _screenReturn.GiveUpToday(now);
             Log("Касса не вернулась на рабочий экран: выключаем экран покупателя, чтобы можно было продавать, код " + DisplayPaths.ComputerOnly() + ".");
+        }
         return main;
     }
 

@@ -57,6 +57,8 @@ pharmacy stock and hides such offers.
   «Все кассы → Перезапуск». Whether the lamp glows cannot be read from Windows: only a photo or the pharmacist tells.
 - **Layout.** A second monitor counts only with «Расширить» (Win+P). With «Повторяющийся» or «Только экран компьютера»
   Windows reports one monitor: `screens.txt` then shows the layout and the connected monitor that is not used.
+  Since 1.1.14 an all-in-one till (CHR7511 with BOE0C82 or AUO105C) puts «Расширить» back by itself after three minutes, never
+  with a receipt open, twice a day at most; the count is in `%LOCALAPPDATA%\Epharm\second-screen-returns.txt`.
 - **Diagnostics.** «Диагностика» in «Все кассы» adds `standardn-stock-schema.txt` (columns and indexes of `WAREBASE` and
   `PARTS` in this release) and `standardn-stock.csv` (every non-zero lot with price, supplier document and dates), for
   research only. `state.txt` has the line «Остатки Стандарт-Н».
