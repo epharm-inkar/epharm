@@ -82,9 +82,13 @@ export function DaysChart({ days }: { days: PartnerDay[] }) {
               {shown && picked !== null && (
                 <div
                   role="status"
-                  className="pointer-events-none absolute -top-2 z-10 w-36 -translate-y-full rounded-lg bg-ink-900 px-3 py-2 text-[12px] leading-5 text-white shadow-elevated"
-                  // Over the bar, but never past the edges of the plot.
-                  style={{ left: `clamp(0px, calc(${((picked + 0.5) * 100) / bars.length}% - 72px), calc(100% - 144px))` }}
+                  className="pointer-events-none absolute top-0 z-10 w-32 rounded-lg bg-ink-900 px-3 py-2 text-[12px] leading-5 text-white shadow-elevated"
+                  // Beside the bar, on the side with more room, so neither the bar nor the heading is covered.
+                  style={
+                    picked < bars.length / 2
+                      ? { left: `calc(${((picked + 1) * 100) / bars.length}% + 6px)` }
+                      : { right: `calc(${((bars.length - picked) * 100) / bars.length}% + 6px)` }
+                  }
                 >
                   <div className="text-white/70">{barLabel(shown)}</div>
                   <div>

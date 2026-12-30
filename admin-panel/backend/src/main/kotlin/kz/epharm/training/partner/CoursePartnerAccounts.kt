@@ -16,7 +16,6 @@ import kz.epharm.shared.error.AppException
 import kz.epharm.shared.error.ErrorCode
 import kz.epharm.training.access.TrainingAdministrativeAccess
 import org.springframework.beans.factory.annotation.Value
-import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -55,14 +54,11 @@ class CoursePartnerAccounts(
         val id = UUID.randomUUID()
         val login = request.login.trim().lowercase()
         val password = password()
-        try {
-            jdbc.update(
-                "INSERT INTO course_partners (id, company, login, password_hash, created_by) VALUES (?, ?, ?, ?, ?)",
-                id, request.company.trim(), login, encoder.encode(password), actor.userId,
-            )
-        } catch (e: DuplicateKeyException) {
-            throw AppException(ErrorCode.CONFLICT, "Логин $login уже занят, придумайте другой", HttpStatus.CONFLICT)
-        }
+        val added = jdbc.update(
+            "INSERT INTO course_partners (id, company, login, password_hash, created_by) VALUES (?, ?, ?, ?, ?) ON CONFLICT (login) DO NOTHING",
+            id, request.company.trim(), login, encoder.encode(password), actor.userId,
+        )
+        if (added == 0) throw AppException(ErrorCode.CONFLICT, "Логин $login уже занят, придумайте другой", HttpStatus.CONFLICT)
         link(id, request.programId)
         audit(actor, "partner_created", id)
         return CoursePartnerPasswordDto(get(id), password)

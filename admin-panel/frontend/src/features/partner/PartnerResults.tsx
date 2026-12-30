@@ -100,7 +100,7 @@ function Lessons({ report }: { report: PartnerReport }) {
                 <p className="mt-1 text-[12px] text-ink-500">
                   Тест: в среднем {row.averageScore} из 100
                   {row.averageAttempts !== null &&
-                    `, попыток ${row.averageAttempts.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}`}
+                    `, попыток в среднем ${row.averageAttempts.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}`}
                 </p>
               )}
             </li>
