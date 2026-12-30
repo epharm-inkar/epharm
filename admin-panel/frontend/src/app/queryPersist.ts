@@ -31,6 +31,8 @@ export function mayPersistQuery(key: readonly unknown[]): boolean {
   return (
     typeof first === 'string' &&
     first !== 'promo-changes' &&
+    // The cabinet of a course's owner is not a page of the console.
+    first !== 'partner' &&
     first !== 'recommendation-rewards' &&
     // A list of a thousand people per set of ticked boxes: always read fresh.
     !(first === 'training' && key[1] === 'report') &&

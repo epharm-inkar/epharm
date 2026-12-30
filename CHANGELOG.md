@@ -7,6 +7,9 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Added
 
+- The owner of a course (a producer) has their own cabinet at `/partner`: login and password from «Обучение → Курсы → Доступ
+  клиенту», the course as the pharmacist sees it without editing, how many passed, by day, lesson, city and pharmacy, Excel.
+  No names of pharmacists. An example with made-up figures is at `/partner/demo`. INK-942 (owner).
 - Reports by division head and by network manager (МАС): «Обучение → Отчёты» has both as sheets, columns and filters, a ready
   table «По дивизионерам и МАС», and a click opens a division into its managers and a manager into the pharmacies; the
   filters stand on top, columns and sheets open on request. «Продажи», «Замены по подсказкам» and «Отчёт по фармацевтам»

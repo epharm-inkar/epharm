@@ -18009,5 +18009,66 @@
       "Серый WhatsApp могут заблокировать: лимиты и часы заданы в KabinetNotices"
     ],
     "owner": "ePharm post-deploy integration owner"
+  },
+  {
+    "id": "H01.09",
+    "group": "H01",
+    "name": "Кабинет владельца курса: свой логин, состав курса, результаты без имён, Excel",
+    "source": {
+      "repo": "epharm-inkar/epharm",
+      "revision": "feat/ink942-course-owner-cabinet (INK-942, 30.12.2026)",
+      "ui": [
+        "admin-panel/frontend/src/features/partner/PartnerPage.tsx",
+        "admin-panel/frontend/src/features/lms/access/PartnerAccessModal.tsx"
+      ],
+      "api": [
+        "POST /api/partner/login",
+        "POST /api/partner/logout",
+        "GET /api/partner/me",
+        "GET /api/partner/courses/{id}/report",
+        "GET /api/partner/courses/{id}/report.xlsx",
+        "GET /api/partner/courses/{id}/content",
+        "GET /api/admin/training/partners",
+        "POST /api/admin/training/partners",
+        "POST /api/admin/training/partners/{id}/password",
+        "PUT /api/admin/training/partners/{id}/programs/{programId}",
+        "DELETE /api/admin/training/partners/{id}/programs/{programId}"
+      ],
+      "jobs": [],
+      "data": [
+        "course_partners",
+        "course_partner_programs",
+        "course_partner_sessions",
+        "training_assignments",
+        "training_lesson_progress",
+        "course_lessons"
+      ],
+      "files": [
+        "admin-panel/backend/src/main/kotlin/kz/epharm/training/partner/CoursePartnerAccounts.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/training/partner/CoursePartnerAdminController.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/training/partner/CoursePartnerController.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/training/partner/CoursePartnerDtos.kt",
+        "admin-panel/backend/src/main/kotlin/kz/epharm/training/partner/CoursePartnerReports.kt"
+      ]
+    },
+    "target": {
+      "section": "Обучение",
+      "subsection": "Доступ клиенту",
+      "actions": [
+        "Дать и закрыть доступ, новый пароль",
+        "Смотреть состав и результаты своего курса",
+        "Скачать Excel"
+      ],
+      "scope": "Отдельный вход: только курсы, открытые этому клиенту; без имён, телефонов и ИИН; выдают доступ те, кто может менять программы"
+    },
+    "state": "source_confirmed",
+    "acceptance": [
+      "Чужой курс отвечает 404, токен кабинета не открывает админку и кабинет фармацевта",
+      "Новый пароль и закрытие последнего курса завершают вход"
+    ],
+    "risks": [
+      "Результаты курса видит другая компания: только числа"
+    ],
+    "owner": "ePharm post-deploy integration owner"
   }
 ]

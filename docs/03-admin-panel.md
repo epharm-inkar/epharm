@@ -961,3 +961,15 @@ request leaves the page, a kept sign-in is not read, and the search engines are 
 «Камеры» (`example/cameras.ts`, `screens/Cameras.tsx`). Never import real names or figures into `demo/` or `example/`.
 
 The page of a task's receiver is `/kabinet/t/<token>`. Local: `npx vite --config vite.kabinet.config.ts`.
+
+## The cabinet of a course's owner at /partner (INK-942)
+
+`features/partner/`: a producer signs in with a login and a password and watches their own course. «Результаты»: the share that
+passed, days, lessons, cities and pharmacies, Excel; the figures are read again every minute. «Курс»: the lessons and the
+pharmacist's screens on a phone (`CoursePreview`, preview mode). Nothing can be changed. The session token lives in
+`epharm.partner.session.v1` and goes only to `/api/partner/**`; the query keys start with `partner` and are never persisted.
+`/partner/demo` is the same page over `demo.ts`: made-up figures, no request, to show before a course exists. Never put real
+names or figures there.
+
+HQ gives the access on a course card: «Доступ клиенту» (`features/lms/access/`), for those who may edit programs. The password
+is shown once. One client may have several courses; closing the last one closes the access.
