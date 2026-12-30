@@ -38,7 +38,7 @@ export function PartnerLogin({ ended, onSignedIn }: { ended: boolean; onSignedIn
         </span>
         <h1 className="text-[26px] font-bold tracking-[-0.02em] text-ink-900">Кабинет курса</h1>
         <p className="mt-2 text-[14px] leading-6 text-ink-500">
-          Результаты вашего курса в ePharm: кто его проходит и как
+          Состав вашего курса и как его проходят фармацевты
         </p>
         <form className="mt-6 flex flex-col gap-4" aria-label="Вход в кабинет курса" noValidate onSubmit={submit}>
           {ended && !error && (
