@@ -157,6 +157,8 @@ function SheetTable({ sheet, onOpen }: { sheet: TrainingReportSheetDto; onOpen?:
                     className={`px-2 py-2 align-top text-ink-900 ${
                       isFigure(column) || column.type === 'TIME' ? 'num whitespace-nowrap' : ''
                     } ${isFigure(column) ? 'text-right' : ''} ${column.key === 'pharmacy' || (column.key === 'city' && onOpen) ? 'min-w-[220px]' : ''} ${
+                      column.key === 'manager' ? 'min-w-[150px]' : ''
+                    } ${
                       column.key === 'id' ? 'whitespace-nowrap text-[12px]' : ''
                     }`}
                   >
