@@ -58,8 +58,8 @@
   "overrides": {
     "postcss-selector-parser": "7.1.8",
     "source-map-js": "1.2.2",
-    "minimatch": "11.0.25",
+    "minimatch": "11.0.26",
     "follow-redirects": "1.16.2",
-    "glob": "14.0.7"
+    "glob": "15.0.14"
   }
 }
