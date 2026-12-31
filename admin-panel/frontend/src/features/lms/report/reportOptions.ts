@@ -40,11 +40,16 @@ export interface ReportFilters {
 
 export const NO_FILTERS: ReportFilters = { divisions: [], managers: [], cities: [], networks: [] }
 
-const PERSON: Option[] = [
+/** Who answers for the pharmacy and where it stands: ticked on the page itself, not behind «Настроить» (INK-992). */
+export const HEAD_COLUMNS: Option[] = [
   { key: 'division', label: 'Дивизион' },
-  { key: 'director', label: 'Дивизионер' },
+  { key: 'director', label: 'Дивизионер (ДД)' },
   { key: 'manager', label: 'МАС' },
   { key: 'city', label: 'Город' },
+]
+
+const PERSON: Option[] = [
+  ...HEAD_COLUMNS,
   { key: 'pharmacy', label: 'Аптека' },
   { key: 'network', label: 'Юрлицо' },
   { key: 'fio', label: 'ФИО' },
@@ -113,16 +118,16 @@ export const PRESETS: Record<ReportKind, ReportPreset[]> = {
     {
       id: 'passed',
       label: 'Кто прошёл: город и аптека',
-      hint: 'Только прошедшие, без ФИО',
+      hint: 'Только прошедшие, без ФИО фармацевтов',
       groups: ['passed'],
-      columns: ['city', 'pharmacy', 'id', 'completed'],
+      columns: ['director', 'manager', 'city', 'pharmacy', 'id', 'completed'],
       sheets: ['people', 'pharmacies', 'cities'],
       split: false,
     },
     {
       id: 'producer',
       label: 'Отчёт производителю',
-      hint: 'Сводка, баллы и сертификаты, без ФИО',
+      hint: 'Сводка, баллы и сертификаты, без ФИО, ДД и МАС',
       groups: ['passed', 'started', 'not_started'],
       columns: ['city', 'pharmacy', 'network', 'id', 'status', 'completed', 'score', 'certificate', 'certificateLink'],
       sheets: ['summary', 'people', 'pharmacies', 'cities', 'networks'],
@@ -133,7 +138,7 @@ export const PRESETS: Record<ReportKind, ReportPreset[]> = {
       label: 'Кому напомнить',
       hint: 'Не начали или не закончили, с ФИО',
       groups: ['started', 'not_started'],
-      columns: ['city', 'pharmacy', 'fio', 'status', 'progress', 'last', 'due'],
+      columns: ['director', 'manager', 'city', 'pharmacy', 'fio', 'status', 'progress', 'last', 'due'],
       sheets: ['people', 'pharmacies'],
       split: true,
     },
@@ -153,7 +158,7 @@ export const PRESETS: Record<ReportKind, ReportPreset[]> = {
       label: 'Кто пользуется',
       hint: 'Заходили в кабинет за период',
       groups: ['visited'],
-      columns: ['city', 'pharmacy', 'fio', 'visitDays', 'lastVisit', 'coursesPassed'],
+      columns: ['director', 'manager', 'city', 'pharmacy', 'fio', 'visitDays', 'lastVisit', 'coursesPassed'],
       sheets: ['people', 'pharmacies', 'cities'],
       split: false,
     },
@@ -162,7 +167,7 @@ export const PRESETS: Record<ReportKind, ReportPreset[]> = {
       label: 'Кто ещё не заходил',
       hint: 'С продажами на кассе, чтобы видеть, кто работает',
       groups: ['absent'],
-      columns: ['city', 'pharmacy', 'fio', 'saleDays'],
+      columns: ['director', 'manager', 'city', 'pharmacy', 'fio', 'saleDays'],
       sheets: ['people', 'pharmacies'],
       split: false,
     },
@@ -176,16 +181,32 @@ export const choiceOf = ({ groups, columns, sheets, split }: ReportChoice): Repo
 const known = (value: unknown, options: Option[]): string[] | null =>
   Array.isArray(value) ? options.map((o) => o.key).filter((key) => value.includes(key)) : null
 
+/** Tables saved since the ready ones name the heads; an older save has no version. */
+const SAVED_VERSION = 2
+
+/** A ready table saved before INK-992 had no ДД and МАС: it opens as it is now. Own tables stay as they were made. */
+function upgraded(kind: ReportKind, saved: ReportChoice): ReportChoice {
+  const preset = PRESETS[kind].find(
+    (p) =>
+      p.columns.includes('manager') &&
+      same(p.columns.filter((key) => key !== 'director' && key !== 'manager'), saved.columns) &&
+      same(p.groups, saved.groups) &&
+      same(p.sheets, saved.sheets),
+  )
+  return preset ? { ...saved, columns: preset.columns } : saved
+}
+
 /** The table the admin put together last time on this computer; anything unreadable falls back to the first preset. */
 export function loadChoice(kind: ReportKind): ReportChoice {
   const fallback = choiceOf(PRESETS[kind][0])
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey(kind)) ?? 'null') as Partial<ReportChoice> | null
+    const saved = JSON.parse(localStorage.getItem(storageKey(kind)) ?? 'null') as (Partial<ReportChoice> & { v?: number }) | null
     const groups = known(saved?.groups, GROUPS[kind])
     const columns = known(saved?.columns, COLUMNS[kind])
     const sheets = known(saved?.sheets, SHEETS)
     if (!groups?.length || !columns?.length || !sheets?.length) return fallback
-    return { groups, columns, sheets, split: saved?.split === true }
+    const choice = { groups, columns, sheets, split: saved?.split === true }
+    return saved?.v === SAVED_VERSION ? choice : upgraded(kind, choice)
   } catch {
     return fallback
   }
@@ -193,7 +214,7 @@ export function loadChoice(kind: ReportKind): ReportChoice {
 
 export function saveChoice(kind: ReportKind, choice: ReportChoice): void {
   try {
-    localStorage.setItem(storageKey(kind), JSON.stringify(choice))
+    localStorage.setItem(storageKey(kind), JSON.stringify({ ...choice, v: SAVED_VERSION }))
   } catch {
     // A full or closed storage only means the boxes start from the preset next time.
   }

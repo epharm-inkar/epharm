@@ -7,6 +7,9 @@ All notable production changes to Epharm are recorded here. The format follows
 
 ### Added
 
+- «Обучение → Отчёты»: ДД (дивизионный директор), МАС (менеджер аптечной сети), the division and the city are ticked right on
+  the page, with the letters spelled out; every ready table except the one for a producer has ДД, МАС and the city by default.
+  The sheets «По дивизионерам» and «По МАС» name the cities each of them answers for. INK-992 (Елдар, Дана).
 - The owner of a course (a producer) has their own cabinet at `/partner`: login and password from «Обучение → Курсы → Доступ
   клиенту», the course as the pharmacist sees it without editing, how many passed, by day, lesson, city and pharmacy, Excel.
   No names of pharmacists. An example with made-up figures is at `/partner/demo`. INK-942 (owner).

@@ -80,19 +80,32 @@ class PeopleReportTest {
     fun `divisions and managers are rows even with nobody passed, and name their head`() {
         val report = led("city", "divisions,managers")
         val (divisions, managers) = report.sheets
-        assertThat(divisions.columns.map { it.key }).containsExactly("division", "director", "pharmacies", "people", "passed", "share")
+        assertThat(divisions.columns.map { it.key }).containsExactly("division", "director", "city", "pharmacies", "people", "passed", "share")
         assertThat(divisions.rows).containsExactly(
-            listOf(1, "Глава Один", 1, 2, 1, 0.5), listOf(10, "Глава Десять", 2, 3, 1, 1.0 / 3),
-            listOf(null, "Дивизион не указан", 1, 1, 0, 0.0),
+            listOf(1, "Глава Один", "Алматы", 1, 2, 1, 0.5), listOf(10, "Глава Десять", "Астана", 2, 3, 1, 1.0 / 3),
+            listOf(null, "Дивизион не указан", "Семей", 1, 1, 0, 0.0),
         )
-        assertThat(divisions.total).isEqualTo(listOf("Итого", "", 4, 6, 2, 2.0 / 6))
-        assertThat(managers.rows.map { it.take(4) }).containsExactly(
-            listOf("Вторая Б. Б.", "Глава Десять", 1, 2), listOf("Первая А. А.", "Глава Один", 1, 2),
-            listOf("МАС не указан", "Дивизион не указан", 1, 1), listOf("Третья В. В.", "Чужая Глава", 1, 1),
+        assertThat(divisions.total).isEqualTo(listOf("Итого", "", "", 4, 6, 2, 2.0 / 6))
+        assertThat(managers.rows.map { it.take(5) }).containsExactly(
+            listOf("Вторая Б. Б.", "Глава Десять", "Астана", 1, 2), listOf("Первая А. А.", "Глава Один", "Алматы", 1, 2),
+            listOf("МАС не указан", "Дивизион не указан", "Семей", 1, 1), listOf("Третья В. В.", "Чужая Глава", "Астана", 1, 1),
         )
         assertThat(report.divisions).containsExactly(
             ReportDivisionDto(1, "Глава Один"), ReportDivisionDto(10, "Глава Десять"), ReportDivisionDto(0, "Дивизион не указан"))
         assertThat(report.managers.map { it.name }).containsExactly("Вторая Б. Б.", "Первая А. А.", "Третья В. В.", "МАС не указан")
+    }
+
+    @Test
+    fun `a head of several cities has them all, the one with most pharmacies first, wrapped in the file`() {
+        val wide = led.map { it.copy(division = 1, director = "Глава Один", manager = "Первая А. А.") }
+        val report = PeopleReport.build(PeopleReportRequest.of("course", "passed", "", "managers", false, null, null),
+            "Петровакс", wide, 0, { emptyList() }, null, null, now)
+        assertThat(report.sheets[0].rows.single().take(4)).isEqualTo(listOf("Первая А. А.", "Глава Один", "Астана, Алматы, Семей", 4))
+        XSSFWorkbook(ByteArrayInputStream(PeopleReport.render(report))).use { book ->
+            val sheet = book.getSheet("По МАС")
+            assertThat(sheet.getRow(0).map { it.stringCellValue }.take(3)).containsExactly("МАС", "Дивизионер (ДД)", "Города")
+            assertThat(sheet.getRow(1).getCell(2).cellStyle.wrapText).isTrue()
+        }
     }
 
     @Test
