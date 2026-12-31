@@ -18,7 +18,9 @@ The owner: little text, numbers that show at a glance what is good and what is b
     without a program (creates the program with this course). Archived courses sit behind «Архив · N».
   - «Отчёты» (`report/TrainingReport.tsx`, INK-705, 22.12.2026): one course or «Кто пользуется ePharm», a period, the
     groups (passed, began and did not finish, did not begin), ready tables or own columns and sheets, cities and legal
-    entities, a preview of the file and Excel. The last own table is kept in this browser. Server: `docs/02-backend.md`.
+    entities, a preview of the file and Excel. The last own table is kept in this browser. Since
+    31.12.2026 (INK-992) «Кто отвечает за аптеку и где она» (Дивизион, ДД, МАС, Город) is always on the page; the ready
+    tables have ДД, МАС and the city, except «Отчёт производителю». Server: `docs/02-backend.md`.
   - «Сертификаты» (`CertificatesSearch.tsx`): one search over number, pharmacist, course and issue date (every word must
     match, ё = е), course and period filters, column sorting (on, reversed, off), 25 per page; cards on a phone.
   - Removed: dashboard, «Назначения», offline events, attendance, results and exams, training analytics, training

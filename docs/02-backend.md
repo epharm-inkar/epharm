@@ -1562,6 +1562,9 @@ or a manager with nobody passed is still a row. The names of heads stand in the 
 are ticked, so a table for a producer has none. The same `manager` goes to the dashboard reports (`PharmacyPlaces`); the
 public API leaves it out. New versions of both tables are loaded on the server: names of people do not belong in this public repository.
 
+The sheets `divisions` and `managers` also list the cities (INK-992, 31.12.2026), the one with the most pharmacies first: the
+cities of the people in this report, so a filter narrows them too.
+
 - `kind=course&programId=…`: groups `passed`, `started` (began, not finished), `not_started`. `from`/`to` are whole Almaty
   days: passed by the day of finishing, started by the day of starting; not started is always as of now. One person is one
   row: of several assignments of a course the finished one wins, then the started one.

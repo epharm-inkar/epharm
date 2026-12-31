@@ -18,6 +18,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook
  * both are made here from the same list of people.
  *
  * 23.12.2026 (INK-741): by division head and by pharmacy network manager (МАС), as sheets, columns and filters.
+ * 31.12.2026 (INK-992): the sheets of the heads name the cities they answer for.
  */
 enum class PeopleReportKind(val key: String) { COURSE("course"), USAGE("usage") }
 
@@ -156,9 +157,11 @@ object PeopleReport {
         ReportGroup(ABSENT, "Не заходили", "Не заходил"),
     )
     private val PLACE_HEADS = listOf(
-        ReportColumn("division", "Дивизион", ReportCell.NUMBER, 11), ReportColumn("director", "Дивизионер", width = 24),
+        ReportColumn("division", "Дивизион", ReportCell.NUMBER, 11), ReportColumn("director", "Дивизионер (ДД)", width = 24),
         ReportColumn("manager", "МАС", width = 24),
     )
+    /** One head may have pharmacies in many cities: a wide column whose text wraps. */
+    private val CITIES = ReportColumn("city", "Города", width = 44)
     private val PERSON = PLACE_HEADS + listOf(
         ReportColumn("city", "Город", width = 18), ReportColumn("pharmacy", "Аптека", width = 46),
         ReportColumn("network", "Юрлицо", width = 22), ReportColumn("fio", "ФИО", width = 36),
@@ -214,8 +217,8 @@ object PeopleReport {
             when (key) {
                 "summary" -> listOf(summary(request, title, people, groups, excluded, from, to, now))
                 "people" -> lists(request, people, chosen)
-                "divisions" -> listOf(places(request, key, people, chosen, listOf("division", "director"), { it.divisionKey }, heads = true))
-                "managers" -> listOf(places(request, key, people, chosen, listOf("manager", "director"), { it.managerName }, heads = true))
+                "divisions" -> listOf(places(request, key, people, chosen, listOf("division", "director", "city"), { it.divisionKey }, heads = true))
+                "managers" -> listOf(places(request, key, people, chosen, listOf("manager", "director", "city"), { it.managerName }, heads = true))
                 // Names of heads stand by a pharmacy only when their columns are ticked: a table for a producer has none.
                 "pharmacies" -> listOf(places(request, key, people, chosen,
                     PLACE_HEADS.map { it.key }.filter { it in request.columns } + listOf("city", "pharmacy", "network"), { it.pharmacyId }))
@@ -239,6 +242,11 @@ object PeopleReport {
     /** The table names one head for a whole division; a slip in one pharmacy does not split it in two. */
     private fun director(people: List<ReportPerson>): String =
         people.groupingBy { it.directorName }.eachCount().maxWith(compareBy({ it.value }, { it.key })).key
+
+    /** The city with the most pharmacies comes first. */
+    private fun cities(people: List<ReportPerson>): String =
+        people.groupBy { it.city }.mapValues { (_, some) -> some.distinctBy { it.pharmacyId }.size }.entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).joinToString { it.key }
 
     private fun lists(request: PeopleReportRequest, people: List<ReportPerson>, chosen: List<ReportGroup>): List<ReportSheetDto> {
         val columns = columns(request.kind).filter { it.key in request.columns }
@@ -274,7 +282,8 @@ object PeopleReport {
 
     /**
      * A place without anybody from the ticked groups is not a row: «только те, кто прошёл». A division or a manager
-     * ([heads]) always is: the one with nobody is the first to be asked. They also say how many pharmacies they hold.
+     * ([heads]) always is: the one with nobody is the first to be asked. They also say in which cities they work and
+     * how many pharmacies they hold, both only over the people of this report.
      */
     private fun places(
         request: PeopleReportRequest, key: String, people: List<ReportPerson>, chosen: List<ReportGroup>,
@@ -282,7 +291,7 @@ object PeopleReport {
     ): ReportSheetDto {
         val lead = chosen.first().key
         val share = lead == PASSED || lead == VISITED
-        val columns = names.map { name -> PERSON.first { it.key == name } } +
+        val columns = names.map { name -> if (heads && name == "city") CITIES else PERSON.first { it.key == name } } +
             (if (heads) listOf(ReportColumn("pharmacies", "Аптек", ReportCell.NUMBER, 10)) else emptyList()) +
             ReportColumn("people", if (request.kind == PeopleReportKind.COURSE) "Назначено" else "Фармацевтов", ReportCell.NUMBER, 14) +
             chosen.map { ReportColumn(it.key, it.name, ReportCell.NUMBER, 14) } +
@@ -295,6 +304,7 @@ object PeopleReport {
         }
         fun named(some: List<ReportPerson>): List<Any?> = names.map { name ->
             when {
+                heads && name == "city" -> cities(some)
                 name != "director" -> place(some.first(), name)
                 key == "managers" -> some.groupBy { it.divisionKey }.toSortedMap().values.map(::director).distinct().joinToString()
                 else -> director(some)
@@ -368,6 +378,7 @@ object PeopleReport {
                             cell.cellStyle = styles.time
                         }
                         if (column.type == ReportCell.PERCENT && value is Number) cell.cellStyle = styles.percent
+                        if (column == CITIES) cell.cellStyle = styles.wrapped
                     }
                 }
                 // After an empty row, outside the filter: sorting in Excel never moves it.
@@ -388,6 +399,7 @@ object PeopleReport {
         private var headerStyle: XSSFCellStyle? = null
         val time: XSSFCellStyle = book.createCellStyle().apply { dataFormat = format.getFormat("dd.mm.yyyy hh:mm") }
         val percent: XSSFCellStyle = book.createCellStyle().apply { dataFormat = format.getFormat("0.0%") }
+        val wrapped: XSSFCellStyle = book.createCellStyle().apply { wrapText = true }
         val total: XSSFCellStyle = book.createCellStyle().apply { bold() }
         val totalPercent: XSSFCellStyle = book.createCellStyle().apply { bold(); dataFormat = format.getFormat("0.0%") }
 

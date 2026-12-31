@@ -2,6 +2,7 @@
 // period and Excel. The owner: one course, not all of them, and the admin puts the table together herself.
 // 23.12.2026 (INK-741): by division head and by network manager (МАС); the filters stand on top, the table right under
 // the ready-made choices, and the boxes for columns and sheets open on request.
+// 31.12.2026 (INK-992): ДД, МАС and the city are ticked right on the page, and the abbreviations are spelled out.
 
 import { useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -18,6 +19,7 @@ import { ReportPreview, type HeadKind } from './ReportPreview'
 import {
   COLUMNS,
   GROUPS,
+  HEAD_COLUMNS,
   NO_FILTERS,
   PRESETS,
   SHEETS,
@@ -335,11 +337,22 @@ export function TrainingReport({
                 )
               })}
             </div>
+            <CheckGroup
+              legend="Кто отвечает за аптеку и где она"
+              options={HEAD_COLUMNS}
+              chosen={choice.columns}
+              onToggle={(key) => choose({ ...choice, columns: toggled(choice.columns, key) })}
+            >
+              <p className="text-[12.5px] text-ink-500">
+                ДД: дивизионный директор, он же дивизионер. МАС: менеджер аптечной сети. Отмеченное
+                стоит у каждого фармацевта и в листе «По аптекам»
+              </p>
+            </CheckGroup>
             {tuning && (
               <div id="report-tuning" className="flex flex-col gap-4">
                 <CheckGroup
-                  legend="Колонки списка"
-                  options={COLUMNS[kind]}
+                  legend="Остальные колонки списка"
+                  options={COLUMNS[kind].filter((column) => !HEAD_COLUMNS.includes(column))}
                   chosen={choice.columns}
                   onToggle={(key) => choose({ ...choice, columns: toggled(choice.columns, key) })}
                 />
@@ -357,9 +370,6 @@ export function TrainingReport({
                     />
                   )}
                 </CheckGroup>
-                <p className="text-[12.5px] text-ink-500">
-                  Дивизион, дивизионер и МАС, если отмечены, стоят и в листе «По аптекам»
-                </p>
               </div>
             )}
             {problem && (

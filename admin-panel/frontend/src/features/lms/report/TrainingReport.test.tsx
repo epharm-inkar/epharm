@@ -87,7 +87,7 @@ describe('TrainingReport', () => {
     expect(screen.getByText('40')).toBeInTheDocument()
     expect(lastQuery().get('programId')).toBe('p1')
     expect(lastQuery().get('groups')).toBe('passed')
-    expect(lastQuery().get('columns')).toBe('city,pharmacy,id,completed')
+    expect(lastQuery().get('columns')).toBe('director,manager,city,pharmacy,id,completed')
     expect(lastQuery().has('from')).toBe(false)
   })
 
@@ -106,6 +106,23 @@ describe('TrainingReport', () => {
     expect(loadChoice('course').groups).toEqual(['passed', 'started'])
     await userEvent.click(screen.getByRole('button', { name: 'Убрать: Астана' }))
     await waitFor(() => expect(lastQuery().has('city')).toBe(false))
+  })
+
+  it('ticks ДД, МАС and the city on the page itself and says what the letters mean', async () => {
+    open()
+    await screen.findByText('164')
+    expect(screen.getByText(/МАС: менеджер аптечной сети/)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Дивизионер (ДД)' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Город' })).toBeChecked()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'МАС' }))
+    await waitFor(() => expect(lastQuery().get('columns')).toBe('director,city,pharmacy,id,completed'))
+    // One box for one column: the full list does not repeat them.
+    await userEvent.click(screen.getByRole('button', { name: 'Настроить колонки и листы' }))
+    expect(screen.getAllByRole('checkbox', { name: 'МАС' })).toHaveLength(1)
+    // The table for a producer names no heads.
+    await userEvent.click(screen.getByRole('button', { name: /Отчёт производителю/ }))
+    expect(screen.getByRole('checkbox', { name: 'Дивизионер (ДД)' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'МАС' })).not.toBeChecked()
   })
 
   it('starts with division heads and managers, and opens a head into the managers and the pharmacies', async () => {
@@ -226,6 +243,18 @@ describe('report options', () => {
     expect(name({ divisions: ['3'], managers: ['Первая А. А.'] })).toBe('Курс, Первая А. А., на 22.12.2026.xlsx')
     expect(name({ divisions: ['3', '4'] })).toBe('Курс, на 22.12.2026.xlsx')
     expect(name({ divisions: ['0'] })).toBe('Курс, на 22.12.2026.xlsx')
+  })
+
+  it('adds ДД and МАС to a ready table saved before, and leaves an own table alone', () => {
+    const key = 'epharm.training-report.course'
+    const old = { groups: ['passed'], columns: ['city', 'pharmacy', 'id', 'completed'], sheets: passed.sheets, split: false }
+    localStorage.setItem(key, JSON.stringify(old))
+    expect(loadChoice('course')).toEqual(choiceOf(passed))
+    localStorage.setItem(key, JSON.stringify({ ...old, columns: ['city', 'pharmacy', 'fio'] }))
+    expect(loadChoice('course').columns).toEqual(['city', 'pharmacy', 'fio'])
+    // Unticked by hand after the change: stays unticked.
+    saveChoice('course', old)
+    expect(loadChoice('course').columns).toEqual(old.columns)
   })
 
   it('falls back to the first preset when the saved table is broken', () => {
